@@ -178,7 +178,7 @@ flowchart LR
 | Its own esbuild script builds one file per function, and the stack uploads that folder (`build.mjs`) | Each service builds to `dist/`, and SAM `CodeUri` points at it |
 | `smoke.sh` checks a live deployment from outside and prints PASS or FAIL | `scripts/smoke.mjs` is the live check for every phase |
 | One JSON log line per event, and metrics from log lines (`log.ts`) | Section 5.9, plus the dashboard in A5 |
-| Mail sent as a Gmail address landed in spam, and SES starts in a sandbox (decisions 12 and 16) | We send no mail of our own. A2 tests the Cognito code email on a real college inbox |
+| Mail sent as a Gmail address landed in spam, and SES starts in a sandbox (decisions 12 and 16) | We send no mail of our own. A2 tests the Cognito invitation email with the owner's own address, and the phone sign-up of release R2 tests the code email |
 | `docs/decisions.md` records what was chosen, why, and what it costs | Lane D keeps the same file. It feeds the writeup |
 | Every choice is priced, with no NAT gateway and no load balancer | No VPC at all |
 
@@ -262,7 +262,7 @@ When a job leaves OPEN, the other pending offers are shown as closed because the
 
 ### 5.4 HTTP API
 
-Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email` and `name` from the verified claims. The campus is the email's domain.
+Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email` and `name` from the verified claims. The campus is the email's domain. A token whose `token_use` is not `id` gets 401 `UNAUTHENTICATED` from both services. The JWT authorizer also accepts a Cognito access token, and that token has no `email` claim (`docs/P1-PLAN.md`, fact 6 and section 3 row 11).
 
 | Method and path | Body | Success | Errors |
 |---|---|---|---|
@@ -284,7 +284,7 @@ Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. T
 
 ### 5.5 Errors
 
-Every error body has this shape. `fields` appears on 400. `current` appears on 409. On 422 BAD_CODE, `current` carries `triesLeft`.
+Every error body that a function writes has this shape. `fields` appears on 400. `current` appears on 409. On 422 BAD_CODE, `current` carries `triesLeft`.
 
 ```json
 { "error": { "code": "JOB_NOT_OPEN", "message": "Someone else took this job.", "requestId": "...",
@@ -292,6 +292,8 @@ Every error body has this shape. `fields` appears on 400. `current` appears on 4
 ```
 
 Other codes: 401 UNAUTHENTICATED, 403 FORBIDDEN, 429 RATE_LIMITED, 500 INTERNAL.
+
+API Gateway answers some requests itself, before any function runs, and those answers do not have this shape (`docs/P1-PLAN.md`, section 3 row 19). It answers a missing token with 401 and the body `{"message":"Unauthorized"}`. It also answers a malformed token with 401, and its own 404, 429 and 5xx carry a `message` key and no `error` key. The prototype measured the body for a missing token only. Nobody has read the body for a malformed or an expired token, so lane C's client reads a body with no `error` key by its status alone.
 
 ### 5.6 Table keys
 
@@ -327,11 +329,12 @@ The API uses `nextActions` to authorise a request, and the web app uses it to de
 
 ### 5.8 Names
 
-- **Stack:** `oddjobs-<stage>`. Stages are `prod` and `dev-<name>`.
+- **Stack:** `oddjobs-<stage>`. Stages are `prod` and `dev-<name>`. P1 has three dev stages. `dev-<name>` is track A's. `dev-<name>d` is track D's. `dev-<name>r` is the rehearsal stage, and only a release deploys to it (section 2).
 - **Resources:** `Table`, `UserPool`, `UserPoolClient`, `PreSignUpFunction`, `HttpApi`, `ApiFunction`, `AssistFunction`.
-- **Stack outputs:** `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `TableName`.
-- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `your-college.ac.in`), `AllowedOrigins`, `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`.
-- **Lambda environment:** `TABLE_NAME`, `STAGE`, `ALLOWED_ORIGINS`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`.
+- **Stack outputs:** `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `TableName`, `BuildSha`, `ApiLogGroupName`, `AssistLogGroupName`, `PreSignUpLogGroupName`, and from A3 `WebUrl` and `WebAppId`.
+- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `your-college.ac.in`), `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`, `BuildSha`, and from A5 `ShowDashboard`. No `AllowedOrigins` parameter exists. The template lists the allowed origins itself: `http://localhost:5173` and the stack's own Amplify origin.
+- **Lambda environment:** `TABLE_NAME`, `STAGE`, `BUILD_SHA`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`. Every function has `BUILD_SHA`. No function reads `ALLOWED_ORIGINS` or sets a CORS header, because API Gateway adds the CORS headers and ignores CORS headers from a function.
+- **Stack policy:** `infra/stack-policy.json`. On prod it makes CloudFormation refuse an update that would replace or delete `Table` or `UserPool`.
 - **Web build environment:** `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID`, `VITE_REGION`.
 
 ### 5.9 Log events
@@ -344,13 +347,13 @@ The API uses `nextActions` to authorise a request, and the web app uses it to de
 | `offer.move` and `offer.move_refused` | jobId, runnerId, move, round, reason |
 | `policy.blocked` | category |
 | `assist.model_call` | adapter, ms, outcome |
-| `weather.fetch` | cache (hit or miss), ms |
+| `weather.fetch` | cache (hit, miss or stale), ms, cacheError (get or put, only when a cache call failed) |
 
-Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`.
+Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`. `stale` means that Open-Meteo failed and the route served a reading up to 3 hours old.
 
 ### 5.10 Smoke steps
 
-`node scripts/smoke.mjs` runs these against `API_URL` with eleven seeded users, a poster and ten runners. It prints PASS or FAIL per step and exits with the number of failures.
+`node scripts/smoke.mjs --stage <stage>` runs these against the stack of that stage, and reads the API URL and the pool from the stack outputs. It runs with eleven seeded users, a poster and ten runners, on the reserved domain `smoke.oddjobs.test`. The pre-sign-up trigger allows that domain only for a user that the admin API creates, so a smoke job never reaches a real student's feed. It prints PASS or FAIL per step and exits with the number of failures.
 
 1. `GET /health` answers 200.
 2. `GET /v1/jobs` with no token answers 401.
@@ -370,9 +373,9 @@ It then prints the p95 time of 20 feed reads.
 ```
 .github/            lane A   workflows/ci.yml, CODEOWNERS
 .gitignore, .nvmrc  lane A
-amplify.yml         lane A
-infra/              lane A   template.yaml, samconfig.toml, README.md, queries/
-scripts/            lane A   smoke.mjs, seed.mjs, check-lane.mjs
+amplify.yml         lane A   no such file exists, and the path stays lane A's
+infra/              lane A   template.yaml, stack-policy.json, README.md, queries/
+scripts/            lane A   deploy.mjs, deploy-web.mjs, smoke.mjs, seed.mjs, check-lane.mjs
 services/auth-trigger/  lane A
 packages/contracts/ lane B
 services/api/       lane B
@@ -387,6 +390,8 @@ README.md, LICENSE  lane D
 No path belongs to two lanes. Branches are named `lane-a/...`, `lane-b/...`, `lane-c/...` and `lane-d/...`. `scripts/check-lane.mjs` reads the branch prefix and fails CI when the diff against `main` touches a path outside that lane.
 
 A person may own more than one lane. `.github/CODEOWNERS` maps each lane path to its person, from the first table of `docs/TEAM.md`.
+
+The Amplify app is a resource in `infra/template.yaml`, and `scripts/deploy-web.mjs` builds the web app and uploads a zip, so the repo has no `amplify.yml`. `scripts/deploy.mjs` holds every deploy flag, so the repo has no `infra/samconfig.toml` (`docs/P1-PLAN.md`, section 3 rows 6 and 7).
 
 `infra/template.yaml` has one writer, lane A. A lane that needs a new permission or environment variable opens an issue labelled `infra`.
 

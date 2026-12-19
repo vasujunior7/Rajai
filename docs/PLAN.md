@@ -19,7 +19,7 @@
 - **One language.** TypeScript in strict mode, Node.js 22, vitest for tests.
 - **Lanes own paths.** A lane edits only the paths section 6 gives it. CI fails a pull request that touches another lane's path.
 - **Separate lockfiles.** Each lane directory has its own `package.json` and lockfile. The repo has no root workspace, so two lanes never edit one lockfile.
-- **The contract is frozen at CP0.** A later change to `packages/contracts` is its own pull request labelled `contract`, and all four people acknowledge it in the team chat before it merges.
+- **The contract is frozen at CP0.** A later change to `packages/contracts` is its own pull request labelled `contract`, and all three people acknowledge it in the team chat before it merges.
 - **One Region.** Every AWS resource goes in the Region of the project that deploys it. The template names no Region and no account id. No VPC, NAT gateway, EC2 instance or RDS database.
 - **Closed by default.** Every route except `GET /health` needs a Cognito token. No IAM statement pairs a write action with `Resource: "*"`. CORS allows only the hosted web origin and `http://localhost:5173`.
 - **Logging is part of every task.** One JSON line per event from section 5.9, each with `requestId`. Never log tokens, emails, names, handoff codes, job text or exact drop-off places.
@@ -89,12 +89,12 @@ All times are IST. If Phase 0 starts late, move CP1. Never move the freeze.
 
 Lane D tracks these in `demo/gates.md`. Each one can block the entry.
 
-- [ ] All four people are registered and checked in on the event page, each with their own account, in one team.
+- [ ] All three people are registered and checked in on the event page, each with their own account, in one team.
 - [ ] Each person has verified student status on AWS Builder Center and saved a screenshot. The event page says this can wait until after submitting. The rules page says it must be done before the hackathon for the interview track. Do it today.
 - [ ] The submission form is found. On 19 December at 12:17 the public page linked none, so look behind "Check in" after signing in. Copy its fields into `demo/submission.md` and write down whether an entry can be edited after it is submitted.
-- [ ] A new public GitHub repo exists and all four people can push branches.
+- [ ] A new public GitHub repo exists and all three people can push branches.
 - [ ] The AWS project owner has confirmed the Region in AWS Settings (View all projects, Overview, Additional Info, Region). A probe on 19 December found `ap-southeast-2` allowed and three other Regions denied.
-- [ ] The owner has either invited the other three as team members in AWS Settings, or each person has their own AWS project for a dev stack. Only the owner's project holds `oddjobs-prod`.
+- [ ] The owner has either invited the other two as team members in AWS Settings, or each person has their own AWS project for a dev stack. Only the owner's project holds `oddjobs-prod`.
 - [ ] Someone has opened the Bedrock playground in the owner's project. See section 9.
 - [ ] Lanes are assigned. The AWS project owner takes lane A.
 
@@ -355,13 +355,15 @@ README.md, LICENSE  lane D
 
 No path belongs to two lanes. Branches are named `lane-a/...`, `lane-b/...`, `lane-c/...` and `lane-d/...`. `scripts/check-lane.mjs` reads the branch prefix and fails CI when the diff against `main` touches a path outside that lane.
 
+A person may own more than one lane. `.github/CODEOWNERS` maps each lane path to its person, from the first table of `docs/TEAM.md`.
+
 `infra/template.yaml` has one writer, lane A. A lane that needs a new permission or environment variable opens an issue labelled `infra`.
 
 The web app and both services import `packages/contracts` and `packages/policy` as source through a path alias. Each consumer's bundler resolves `zod` from the consumer's own `node_modules`.
 
 ## 7. Landing order and dependencies
 
-Pull requests from different lanes never share a file, so any two of them can be open at once. Inside a lane they land in number order. A pull request merges when CI is green. The review-gated set waits for a teammate to use it on a phone first: **C2, C3, C4 and C6**.
+Pull requests from different lanes never share a file, so any two of them can be open at once. Inside a lane they land in number order. A pull request merges when CI is green. The review-gated set waits for a teammate to use it on a phone first: **C2, C3, C4 and C6**. P1 or P2, whoever is free, tries each one on a phone.
 
 | PR | Lane | Depends on | Phase |
 |---|---|---|---|

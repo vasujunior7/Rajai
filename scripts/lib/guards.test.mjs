@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import {
   buildOverrides,
   parameterDrift,
+  parseDeployArgs,
+  parseReady,
   parseStage,
   prodGuard,
   protectedChanges,
@@ -12,7 +14,9 @@ import {
   samResult,
   stackAction,
   stackName,
+  stubSource,
   templatePath,
+  webMode,
 } from './guards.mjs';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
@@ -483,4 +487,160 @@ test('samResult is failed for every other ending', () => {
   ]) {
     assert.deepEqual(samResult(lines), { status: 'failed' }, JSON.stringify(lines));
   }
+});
+
+// ----------------------------------------------------------- parseDeployArgs
+
+test('parseDeployArgs reads every flag of the deploy script', () => {
+  const options = parseDeployArgs([
+    '--stage', 'dev-x', '--domains', 'a.ac.in,b.ac.in', '--lat', '26.94', '--lon', '75.92',
+    '--param', 'ShowDashboard=on', '--param', 'AssistModelId=m', '--stub', 'api', '--stub', 'assist',
+    '--ready', 'api,weather', '--template', 'infra/template.scratch.yaml',
+    '--allow-replace', '--stack-policy', '--confirm-prod', '--check',
+  ]);
+  assert.deepEqual(options, {
+    stage: 'dev-x', domains: 'a.ac.in,b.ac.in', lat: '26.94', lon: '75.92',
+    ready: ['api', 'weather'], template: 'infra/template.scratch.yaml',
+    params: ['ShowDashboard=on', 'AssistModelId=m'], stub: ['api', 'assist'],
+    check: true, allowReplace: true, stackPolicy: true, confirmProd: true,
+  });
+});
+
+test('parseDeployArgs leaves every switch off when only the stage is given', () => {
+  assert.deepEqual(parseDeployArgs(['--stage', 'prod']), {
+    stage: 'prod', domains: undefined, lat: undefined, lon: undefined, ready: [], template: undefined,
+    params: [], stub: [], check: false, allowReplace: false, stackPolicy: false, confirmProd: false,
+  });
+});
+
+test('parseDeployArgs takes a value that starts with a dash', () => {
+  assert.equal(parseDeployArgs(['--stage', 'dev-x', '--lat', '-33.87']).lat, '-33.87');
+});
+
+test('parseDeployArgs throws on an argument that it does not know', () => {
+  for (const argv of [
+    ['--stage', 'dev-x', '--confirm-prd'],
+    ['--stage', 'dev-x', '--allow-replac'],
+    ['--stage', 'dev-x', 'extra'],
+    ['--stage', 'dev-x', '--dir', 'web/dist'],
+    ['--stage=dev-x'],
+  ]) {
+    assert.throws(() => parseDeployArgs(argv), /not one that deploy.mjs knows/, argv.join(' '));
+  }
+});
+
+test('parseDeployArgs throws on a missing stage, a bad stage, a missing value and a repeat', () => {
+  assert.throws(() => parseDeployArgs([]), /--stage is missing/);
+  assert.throws(() => parseDeployArgs(['--check']), /--stage is missing/);
+  assert.throws(() => parseDeployArgs(['--stage', 'proto']), /stage/);
+  assert.throws(() => parseDeployArgs(['--stage']), /needs a value/);
+  assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--lat']), /needs a value/);
+  assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--stage', 'prod']), /more than once/);
+  assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--lat', '1', '--lat', '2']), /more than once/);
+});
+
+test('parseDeployArgs takes --stub for api and assist only, each once', () => {
+  assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--stub', 'auth-trigger']), /--stub/);
+  assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--stub', 'api,assist']), /--stub/);
+  assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--stub', 'api', '--stub', 'api']), /more than once/);
+});
+
+test('parseReady takes api, weather and parse, each once', () => {
+  assert.deepEqual(parseReady(undefined), []);
+  assert.deepEqual(parseReady('api'), ['api']);
+  assert.deepEqual(parseReady('api,weather,parse'), ['api', 'weather', 'parse']);
+  for (const bad of ['', 'api,', 'assist', 'api weather', 'API', 'api,api']) {
+    assert.throws(() => parseReady(bad), /--ready/, JSON.stringify(bad));
+  }
+});
+
+// ------------------------------------------------------------------- webMode
+
+const TEMPLATE_WITHOUT_WEB = 'Resources:\n  Table:\n    Type: AWS::DynamoDB::Table\nOutputs:\n  ApiUrl:\n    Value: x\n';
+const TEMPLATE_WITH_WEB = `${TEMPLATE_WITHOUT_WEB}  WebUrl:\n    Value: y\n`;
+
+test('webMode is absent when nothing asks for a web origin', () => {
+  assert.equal(webMode({ templateText: TEMPLATE_WITHOUT_WEB, hadWebUrl: false, hasDeployWeb: false }), 'absent');
+});
+
+test('webMode is required when any one of the three tests holds', () => {
+  assert.equal(webMode({ templateText: TEMPLATE_WITH_WEB, hadWebUrl: false, hasDeployWeb: false }), 'required');
+  assert.equal(webMode({ templateText: TEMPLATE_WITHOUT_WEB, hadWebUrl: true, hasDeployWeb: false }), 'required');
+  assert.equal(webMode({ templateText: TEMPLATE_WITHOUT_WEB, hadWebUrl: false, hasDeployWeb: true }), 'required');
+  assert.equal(webMode({ templateText: TEMPLATE_WITH_WEB.replaceAll('\n', '\r\n'), hadWebUrl: false, hasDeployWeb: false }), 'required');
+});
+
+test('webMode reads WebUrl only as an output', () => {
+  const asResource = 'Resources:\n  WebUrl:\n    Type: AWS::Logs::LogGroup\nOutputs:\n  ApiUrl:\n    Value: x\n';
+  assert.equal(webMode({ templateText: asResource, hadWebUrl: false, hasDeployWeb: false }), 'absent');
+  const commented = `${TEMPLATE_WITHOUT_WEB}#  WebUrl:\n`;
+  assert.equal(webMode({ templateText: commented, hadWebUrl: false, hasDeployWeb: false }), 'absent');
+});
+
+// ---------------------------------------------------------------- stubSource
+
+async function loadStub(service) {
+  const module = await import(`data:text/javascript,${encodeURIComponent(stubSource(service))}`);
+  return module.handler;
+}
+
+const stubEvent = (method, rawPath, tokenUse) => ({
+  rawPath,
+  requestContext: {
+    requestId: 'req-1',
+    http: { method },
+    ...(tokenUse ? { authorizer: { jwt: { claims: { token_use: tokenUse, sub: 'u1' } } } } : {}),
+  },
+});
+
+test('the stub answers as the deploy section says, and logs one JSON line per call', async (t) => {
+  const lines = [];
+  t.mock.method(process.stdout, 'write', (chunk) => {
+    lines.push(String(chunk));
+    return true;
+  });
+  const savedStage = process.env.STAGE;
+  process.env.STAGE = 'dev-x';
+  t.after(() => {
+    if (savedStage === undefined) delete process.env.STAGE;
+    else process.env.STAGE = savedStage;
+  });
+
+  const api = await loadStub('api');
+  const assist = await loadStub('assist');
+
+  const health = await api(stubEvent('GET', '/health'));
+  const accessToken = await api(stubEvent('GET', '/v1/jobs', 'access'));
+  const noClaims = await api(stubEvent('GET', '/v1/jobs'));
+  const jobs = await api(stubEvent('GET', '/v1/jobs', 'id'));
+  const weather = await assist(stubEvent('GET', '/v1/assist/weather', 'id'));
+  const postHealth = await api(stubEvent('POST', '/health', 'id'));
+  t.mock.restoreAll();
+
+  assert.equal(health.statusCode, 200);
+  assert.deepEqual(JSON.parse(health.body), { ok: true, stage: 'dev-x' });
+
+  assert.equal(accessToken.statusCode, 401);
+  assert.equal(JSON.parse(accessToken.body).error.code, 'UNAUTHENTICATED');
+  assert.equal(noClaims.statusCode, 401);
+
+  assert.equal(jobs.statusCode, 501);
+  assert.deepEqual(JSON.parse(jobs.body), {
+    error: { code: 'INTERNAL', message: 'api: not implemented', requestId: 'req-1' },
+  });
+  assert.equal(weather.statusCode, 501);
+  assert.equal(JSON.parse(weather.body).error.message, 'assist: not implemented');
+  assert.equal(postHealth.statusCode, 501);
+  assert.equal(jobs.headers['content-type'], 'application/json');
+
+  assert.equal(lines.length, 6);
+  assert.deepEqual(JSON.parse(lines[3]), {
+    event: 'http.request', requestId: 'req-1', stage: 'dev-x', method: 'GET', route: '/v1/jobs', status: 501, stub: 'api',
+  });
+  for (const line of lines) assert.ok(line.endsWith('\n'));
+});
+
+test('stubSource exists for api and assist only', () => {
+  assert.throws(() => stubSource('auth-trigger'), /api and assist/);
+  assert.throws(() => stubSource("x'; process.exit(1); '"), /api and assist/);
 });

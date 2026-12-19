@@ -205,3 +205,120 @@ export function samResult(lines) {
   }
   return { status: 'failed' };
 }
+
+const SERVICES_WITH_A_STUB = ['api', 'assist'];
+const FEATURES = ['api', 'weather', 'parse'];
+
+const VALUE_FLAGS = {
+  '--stage': 'stage',
+  '--domains': 'domains',
+  '--lat': 'lat',
+  '--lon': 'lon',
+  '--ready': 'ready',
+  '--template': 'template',
+};
+const REPEAT_FLAGS = { '--param': 'params', '--stub': 'stub' };
+const SWITCHES = {
+  '--check': 'check',
+  '--allow-replace': 'allowReplace',
+  '--stack-policy': 'stackPolicy',
+  '--confirm-prod': 'confirmProd',
+};
+
+// The comma-separated features of --ready, as a list. Throws on a name outside
+// api, weather and parse, and on a repeat.
+export function parseReady(text) {
+  if (text === undefined) return [];
+  const names = String(text).split(',');
+  for (const name of names) {
+    if (!FEATURES.includes(name)) throw new Error(`--ready takes ${FEATURES.join(', ')}, separated by commas`);
+  }
+  if (new Set(names).size !== names.length) throw new Error('--ready names a feature more than once');
+  return names;
+}
+
+// The arguments of scripts/deploy.mjs. Throws on an argument that it does not
+// know, so a mistyped --confirm-prod or --allow-replace never passes in silence.
+export function parseDeployArgs(argv) {
+  const options = {
+    stage: undefined, domains: undefined, lat: undefined, lon: undefined, ready: undefined, template: undefined,
+    params: [], stub: [], check: false, allowReplace: false, stackPolicy: false, confirmProd: false,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (Object.hasOwn(SWITCHES, arg)) {
+      options[SWITCHES[arg]] = true;
+    } else if (Object.hasOwn(VALUE_FLAGS, arg) || Object.hasOwn(REPEAT_FLAGS, arg)) {
+      i += 1;
+      const value = argv[i];
+      if (value === undefined) throw new Error(`${arg} needs a value`);
+      if (Object.hasOwn(REPEAT_FLAGS, arg)) {
+        options[REPEAT_FLAGS[arg]].push(value);
+      } else {
+        if (options[VALUE_FLAGS[arg]] !== undefined) throw new Error(`${arg} is given more than once`);
+        options[VALUE_FLAGS[arg]] = value;
+      }
+    } else {
+      throw new Error('an argument is not one that deploy.mjs knows');
+    }
+  }
+  if (options.stage === undefined) throw new Error('--stage is missing');
+  parseStage(options.stage);
+  for (const service of options.stub) {
+    if (!SERVICES_WITH_A_STUB.includes(service)) throw new Error('--stub takes api or assist');
+  }
+  if (new Set(options.stub).size !== options.stub.length) throw new Error('--stub names a service more than once');
+  options.ready = parseReady(options.ready);
+  return options;
+}
+
+// Whether the probe must find a hosted web origin. The third test has no
+// memory to lose: once the web deploy script is in the checkout, a template
+// that drops the WebUrl output fails probe check 5 on every run.
+export function webMode({ templateText, hadWebUrl, hasDeployWeb }) {
+  let inOutputs = false;
+  let templateHasWebUrl = false;
+  for (const line of String(templateText).split(/\r?\n/)) {
+    if (/^\S/.test(line)) inOutputs = /^Outputs\s*:/.test(line);
+    else if (inOutputs && /^\s+WebUrl\s*:/.test(line)) templateHasWebUrl = true;
+  }
+  return templateHasWebUrl || hadWebUrl === true || hasDeployWeb === true ? 'required' : 'absent';
+}
+
+// The source of the stand-in that a dev stage runs for a service with no code
+// yet. It answers /health, refuses a token that is not an ID token, and says
+// 501 with the service's name to every other call.
+export function stubSource(service) {
+  if (!SERVICES_WITH_A_STUB.includes(service)) throw new Error('a stub exists for api and assist only');
+  return `// Written by scripts/deploy.mjs. A stand-in for the ${service} service on a dev stage.
+const SERVICE = '${service}';
+
+const json = (statusCode, body) => ({
+  statusCode,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+export const handler = async (event) => {
+  const requestId = event?.requestContext?.requestId ?? 'unknown';
+  const stage = process.env.STAGE ?? 'unknown';
+  const method = event?.requestContext?.http?.method ?? 'unknown';
+  const route = event?.rawPath ?? 'unknown';
+  const tokenUse = event?.requestContext?.authorizer?.jwt?.claims?.token_use;
+
+  let res;
+  if (method === 'GET' && route === '/health') {
+    res = json(200, { ok: true, stage });
+  } else if (tokenUse !== 'id') {
+    res = json(401, { error: { code: 'UNAUTHENTICATED', message: 'Send the ID token.', requestId } });
+  } else {
+    res = json(501, { error: { code: 'INTERNAL', message: SERVICE + ': not implemented', requestId } });
+  }
+
+  process.stdout.write(
+    JSON.stringify({ event: 'http.request', requestId, stage, method, route, status: res.statusCode, stub: SERVICE }) + '\\n',
+  );
+  return res;
+};
+`;
+}

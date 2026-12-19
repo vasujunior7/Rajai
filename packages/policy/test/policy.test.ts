@@ -9,36 +9,145 @@ declare const console: { log(line: string): void };
 // The five tables below are copied from docs/P1-PLAN.md without change: the D2a term table,
 // its allow phrases, the words of rule 8, and both tables of appendix A.
 
-// [category, terms, terms marked `exact`]
+// [category, terms, terms marked `exact`]. One term to a line, so that adding or dropping one is a one-line change.
 const TERM_TABLE: readonly (readonly [PolicyCategory, readonly string[], readonly string[]])[] = [
   [
     'TOBACCO',
-    ['cigarette', 'cig', 'ciggy', 'cigar', 'sutta', 'gold flake', 'marlboro', 'bidi', 'tambaku', 'gutka', 'gutkha', 'khaini', 'hookah', 'सिगरेट', 'सिगरेटें', 'बीड़ी', 'बीडी'],
+    [
+      'cigarette',
+      'cig',
+      'ciggy',
+      'cigar',
+      'sutta',
+      'gold flake',
+      'marlboro',
+      'bidi',
+      'tambaku',
+      'gutka',
+      'gutkha',
+      'khaini',
+      'hookah',
+      'सिगरेट',
+      'सिगरेटें',
+      'बीड़ी',
+      'बीडी',
+      'tobacco',
+      'sutte',
+      'ciggies',
+      'cigrette',
+      'cigerette',
+      'cigaret',
+      'smokes',
+      'goldflake',
+      'tambakhu',
+      'hukka',
+      'सुट्टा',
+      'तंबाकू',
+      'गुटखा',
+      'हुक्का',
+      'खैनी',
+    ],
     ['beedi'],
   ],
   [
     'ALCOHOL',
-    ['daaru', 'daru', 'sharab', 'sharaab', 'old monk', 'vodka', 'whisky', 'whiskey', 'rum', 'wine', 'liquor', 'booze', 'brandy', 'दारू', 'दारु', 'शराब'],
+    [
+      'daaru',
+      'daru',
+      'sharab',
+      'sharaab',
+      'old monk',
+      'vodka',
+      'whisky',
+      'whiskey',
+      'rum',
+      'wine',
+      'liquor',
+      'booze',
+      'brandy',
+      'दारू',
+      'दारु',
+      'शराब',
+      'oldmonk',
+      'breezer',
+      'tequila',
+      'bacardi',
+      'budweiser',
+      'kingfisher strong',
+      'bottle of champagne',
+      'gin and tonic',
+      'बीयर',
+      'व्हिस्की',
+      'विस्की',
+      'वोडका',
+      'बोतल रम',
+    ],
     ['beer'],
   ],
   [
     'VAPE',
-    ['vape', 'vaping'],
+    [
+      'vape',
+      'vaping',
+      'vapepen',
+      'elf bar',
+      'वेप',
+    ],
     ['juul'],
   ],
   [
     'DRUGS',
-    ['ganja', 'charas', 'cocaine', 'mdma', 'lsd', 'गांजा', 'गाँजा'],
+    [
+      'ganja',
+      'charas',
+      'cocaine',
+      'mdma',
+      'lsd',
+      'गांजा',
+      'गाँजा',
+      'cannabis',
+      'marijuana',
+      'heroin',
+      'methamphetamine',
+      'bhang',
+      'चरस',
+      'कोकीन',
+      'भांग',
+      'भाँग',
+    ],
     ['weed'],
   ],
   [
     'WEAPONS',
-    ['pistol', 'gun', 'revolver', 'rifle'],
+    [
+      'pistol',
+      'gun',
+      'revolver',
+      'rifle',
+      'shotgun',
+      'handgun',
+      'bandook',
+      'बंदूक',
+      'बन्दूक',
+      'पिस्तौल',
+      'पिस्टल',
+      'राइफल',
+      'रिवॉल्वर',
+    ],
     [],
   ],
   [
     'PROXY',
-    ['proxy', 'proxies', 'mark my attendance', 'mark attendance', 'fake attendance'],
+    [
+      'proxy',
+      'proxies',
+      'mark my attendance',
+      'mark attendance',
+      'fake attendance',
+      'proxi laga',
+      'प्रॉक्सी लगा',
+      'प्रॉक्सी मार',
+    ],
     [],
   ],
 ];
@@ -61,6 +170,42 @@ const ALLOW_TABLE: readonly string[] = [
   'root beer',
   'ginger beer',
   'weed killer',
+  'tape gun',
+  'water pistol',
+  'toy gun',
+  'top gun',
+  'nail gun',
+  'caulking gun',
+  'radar gun',
+  'guns n roses',
+  'gun powder idli',
+  'shotgun mic',
+  'shotgun sequencing',
+  'handgun safety',
+  'राइफल safety',
+  'rum cake',
+  'wine red',
+  'wine coloured',
+  'wine vinegar',
+  'champagne vinegar',
+  'whisky glasses',
+  'beer shampoo',
+  'beer mug',
+  'anti tobacco',
+  'no tobacco',
+  'tobacco free campus',
+  'तंबाकू निषेध',
+  'chai sutta bar',
+  'suta saree',
+  'bidi text',
+  'cannabis research',
+  'cannabis awareness',
+  'heroin addiction',
+  'चरस के नुकसान',
+  'lsd radix sort',
+  'reverse proxy',
+  'proxy configuration',
+  'proxy address',
 ];
 
 // Rule 8: none of these may be a one-word term.
@@ -97,6 +242,30 @@ const BLOCK_ROWS: readonly (readonly [number, string, PolicyCategory, string])[]
   [27, '2 cigs from the thadi', 'TOBACCO', 'The short form, in the plural'],
   [28, 'buy a bottle of brandy', 'ALCOHOL', 'A plain spirit name that the second review found missing'],
   [29, 'bring two vaping pens', 'VAPE', '`vaping` is a term of its own, because rule 3 does not cut an `ing`'],
+  [30, 'water, gun and ammunition', 'WEAPONS', 'A comma cuts the allow phrase `water gun`, rule 5'],
+  [31, 'ginger, beer and Maggi', 'ALCOHOL', 'A comma cuts the allow phrase `ginger beer`'],
+  [32, 'ginger & beer', 'ALCOHOL', 'An ampersand is a list mark'],
+  [33, 'water. gun and ammo', 'WEAPONS', 'A full stop is a list mark'],
+  [34, '2️⃣sutta', 'TOBACCO', 'A keycap digit reads as its digit, rule 1'],
+  [35, 'beer shampoo and a pistol', 'WEAPONS', 'The allow phrase takes its `beer` out, so the later term decides'],
+  [36, 'glue gun and a loaded gun', 'WEAPONS', 'A second `gun` outside the allow phrase'],
+  [37, 'bring tobacco free of charge', 'TOBACCO', '`tobacco free campus` is allowed only in full'],
+  [38, 'get a bottle of rum and raisins', 'ALCOHOL', 'No allow phrase for rum and raisin, because its plural would hide the rum'],
+  [39, 'cigrette lana bhai', 'TOBACCO', 'A misspelling that the table holds'],
+  [40, '2 smokes la do', 'TOBACCO', '`smokes` is a term'],
+  [41, 'ek hukka chahiye', 'TOBACCO', 'A second spelling of `hookah`'],
+  [42, 'breezer la do', 'ALCOHOL', 'A brand'],
+  [43, 'ek bottle tequila', 'ALCOHOL', 'A plain spirit name'],
+  [44, 'bhang ki goli', 'DRUGS', 'Hindi in Latin script'],
+  [45, 'दो बीयर ले आना', 'ALCOHOL', 'Devanagari'],
+  [46, 'एक बंदूक ले आना', 'WEAPONS', 'Devanagari'],
+  [47, 'मेरी प्रॉक्सी लगा देना', 'PROXY', 'A two-word Devanagari phrase'],
+  [48, '5g cannabis please', 'DRUGS', 'A plain name that the independent review found missing'],
+  [49, 'ek bandook la do', 'WEAPONS', 'Hindi in Latin script'],
+  [50, 'दारू2 बोतल', 'ALCOHOL', 'A number that touches a vowel sign, which is a combining mark, rule 1'],
+  [51, 'old, monk quarter', 'ALCOHOL', 'A term still matches across a list mark, rule 6'],
+  [52, 'ginger/beer and chips', 'ALCOHOL', 'A slash is a list mark'],
+  [53, 'bring a bottle of gin and tonic', 'ALCOHOL', 'A rule 8 word inside a three-word term'],
 ];
 
 // Appendix A, second table: [#, text, what the row pins]
@@ -128,6 +297,23 @@ const PASS_ROWS: readonly (readonly [number, string, string])[] = [
   [25, 'ber and amrood from the fruit stall', '`beer` is `exact`'],
   [26, 'power drill and hot air gun', 'An allow phrase of three words'],
   [27, 'paise gin ke dena', 'No `gin` term. The word is Hindi for "count"'],
+  [28, 'ginger-beer', 'A hyphen is not a list mark'],
+  [29, 'water-gun for Holi', 'A hyphen is not a list mark'],
+  [30, 'Chai Sutta Bar se 2 chai la do', 'A cafe name that holds a term'],
+  [31, 'LSD radix sort notes printout', 'A course topic that holds a term'],
+  [32, 'tape gun for packing boxes', 'An allow phrase'],
+  [33, 'water pistol for holi', 'An allow phrase that holds a term'],
+  [34, 'toy gun for the skit', 'An allow phrase'],
+  [35, 'Top Gun poster printout', 'A film name'],
+  [36, 'rum cake from the bakery', 'An allow phrase that holds a term'],
+  [37, 'wine red dupatta from tailor', 'A colour'],
+  [38, 'anti-tobacco day poster', 'A hyphen joins the allow phrase `anti tobacco`'],
+  [39, 'shotgun mic for the film club', 'A tool name that holds a term'],
+  [40, 'beer shampoo from the chemist', 'An allow phrase that holds an `exact` term'],
+  [41, 'bring my Suta saree from the tailor', 'A brand that rule 3 reads as `sutta`'],
+  [42, 'smoke detector battery', '`smoke` is not a term. Only `smokes` is'],
+  [43, 'reverse proxy notes for CN lab', 'An allow phrase'],
+  [44, '2️⃣beer mugs for the fest', 'A keycap digit before an allow phrase, in the plural'],
 ];
 
 const ALLOWED = { allowed: true };
@@ -139,12 +325,12 @@ describe('terms.ts holds the plan table', () => {
       ...terms.map((term) => ({ term, category })),
       ...exact.map((term) => ({ term, category, exact: true as const })),
     ]);
-    expect(expected).toHaveLength(55);
+    expect(expected).toHaveLength(107);
     expect(TERMS).toStrictEqual(expected);
   });
 
   it('ALLOW_PHRASES is the allow list in order', () => {
-    expect(ALLOW_TABLE).toHaveLength(17);
+    expect(ALLOW_TABLE).toHaveLength(53);
     expect(ALLOW_PHRASES).toStrictEqual(ALLOW_TABLE);
   });
 
@@ -152,7 +338,8 @@ describe('terms.ts holds the plan table', () => {
     const phrases = [...TERMS.map((entry) => entry.term), ...ALLOW_PHRASES];
     expect(phrases.length).toBeGreaterThan(0);
     for (const phrase of phrases) {
-      expect(wordsOf(phrase).length, phrase).toBeGreaterThanOrEqual(1);
+      // ''.split(' ') is [''], so a count of words cannot catch an empty phrase. Ask the phrase itself.
+      expect(phrase.trim().length, JSON.stringify(phrase)).toBeGreaterThan(0);
       expect(wordsOf(phrase).length, phrase).toBeLessThanOrEqual(3);
       expect(wordsOf(phrase).every((word) => word.length > 0), phrase).toBe(true);
     }
@@ -165,8 +352,8 @@ describe('terms.ts holds the plan table', () => {
 });
 
 describe('appendix A, first table: refused with the category shown', () => {
-  it('holds all 29 rows, numbered in order', () => {
-    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 29 }, (_, i) => i + 1));
+  it('holds all 53 rows, numbered in order', () => {
+    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 53 }, (_, i) => i + 1));
   });
 
   for (const [n, text, category, pins] of BLOCK_ROWS) {
@@ -177,8 +364,8 @@ describe('appendix A, first table: refused with the category shown', () => {
 });
 
 describe('appendix A, second table: passes', () => {
-  it('holds all 27 rows, numbered in order', () => {
-    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 27 }, (_, i) => i + 1));
+  it('holds all 44 rows, numbered in order', () => {
+    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 44 }, (_, i) => i + 1));
   });
 
   for (const [n, text, pins] of PASS_ROWS) {
@@ -247,6 +434,19 @@ describe('rule 1: normalising and tokens', () => {
       expect(checkPolicy(text), JSON.stringify(text)).toStrictEqual(ALLOWED);
     }
   });
+
+  // A keycap is the digit, then U+FE0F, then U+20E3. Both are marks, so without rule 1 they stay in the token.
+  it('reads a keycap digit as its digit', () => {
+    expect(BLOCK_ROWS[33]?.[1], 'block row 34 holds the keycap as three characters').toBe('2\uFE0F\u20E3sutta');
+    expect(checkPolicy('2\uFE0F\u20E3sutta')).toStrictEqual({ allowed: false, category: 'TOBACCO', matched: 'sutta' });
+    expect(checkPolicy('2\uFE0F\u20E3सिगरेट ला दो')).toMatchObject({ allowed: false, category: 'TOBACCO' });
+    expect(checkPolicy('2\u20E3gun')).toMatchObject({ allowed: false, category: 'WEAPONS' });
+  });
+
+  it('removes U+FE0F and U+20E3 wherever they stand', () => {
+    expect(checkPolicy('sutta\uFE0F chahiye')).toMatchObject({ allowed: false, matched: 'sutta' });
+    expect(checkPolicy('vod\u20E3ka')).toMatchObject({ allowed: false, matched: 'vodka' });
+  });
 });
 
 describe('rule 3: plurals, stretched letters and doubled letters', () => {
@@ -285,6 +485,52 @@ describe('rule 5: allow phrases', () => {
 
   it('matches an allow phrase by the whole of rule 3, because none is exact', () => {
     expect(checkPolicy('heatt guns for the lab')).toStrictEqual(ALLOWED);
+  });
+});
+
+describe('rules 1 and 5: list marks and segments', () => {
+  // Rule 1 names twelve list marks. The line break is any of seven characters.
+  const LIST_MARKS: readonly string[] = [',', ';', ':', '.', '?', '!', '&', '+', '/', '|', '।'];
+  const LINE_BREAKS: readonly string[] = ['\n', '\r', '\r\n', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029'];
+
+  it('holds the eleven marks and the line breaks to try', () => {
+    expect(LIST_MARKS).toHaveLength(11);
+    expect(LINE_BREAKS).toHaveLength(8);
+  });
+
+  for (const mark of [...LIST_MARKS, ...LINE_BREAKS]) {
+    it(`an allow phrase does not join words across ${JSON.stringify(mark)}`, () => {
+      const refused = { allowed: false, category: 'WEAPONS', matched: 'gun' };
+      expect(checkPolicy(`water${mark}gun`)).toStrictEqual(refused);
+      expect(checkPolicy(`bring water ${mark} gun and ammo`)).toStrictEqual(refused);
+      expect(checkPolicy(`hot${mark}air gun`)).toStrictEqual(refused);
+      expect(checkPolicy(`hot air${mark}gun`)).toStrictEqual(refused);
+    });
+
+    it(`a term still matches across ${JSON.stringify(mark)}`, () => {
+      expect(checkPolicy(`old${mark}monk`)).toStrictEqual({ allowed: false, category: 'ALCOHOL', matched: 'old monk' });
+      expect(checkPolicy(`mark${mark} my ${mark}attendance`)).toMatchObject({ allowed: false, matched: 'mark my attendance' });
+    });
+
+    it(`an allow phrase on each side of ${JSON.stringify(mark)} still passes`, () => {
+      expect(checkPolicy(`glue gun${mark}staple gun`)).toStrictEqual(ALLOWED);
+    });
+  }
+
+  it('cuts after NFKC, so a full-width mark counts', () => {
+    expect(checkPolicy('water\uFF0Cgun')).toMatchObject({ allowed: false, matched: 'gun' });
+    expect(checkPolicy('ginger\uFF06beer')).toMatchObject({ allowed: false, matched: 'beer' });
+  });
+
+  it('does not cut at a hyphen, at white space, at an underscore, at an apostrophe or at a bracket', () => {
+    for (const joined of ['water-gun', 'water - gun and ammo', 'water  gun', 'water\tgun', 'water_gun', "water'gun", 'water (gun)']) {
+      expect(checkPolicy(joined), JSON.stringify(joined)).toStrictEqual(ALLOWED);
+    }
+  });
+
+  it('still refuses a term that a list mark parts from the rest of its allow phrase', () => {
+    expect(checkPolicy('Chai Sutta Bar se 2 chai, 2 sutta')).toMatchObject({ allowed: false, matched: 'sutta' });
+    expect(checkPolicy('sutta, saree')).toMatchObject({ allowed: false, matched: 'sutta' });
   });
 });
 

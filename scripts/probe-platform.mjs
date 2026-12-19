@@ -12,7 +12,7 @@
 
 import { randomBytes } from 'node:crypto';
 
-import { aws } from './lib/aws.mjs';
+import { aws, resolveProfile } from './lib/aws.mjs';
 import { ensureUser, signIn } from './lib/cognito.mjs';
 import { parseReady, parseStage, SMOKE_DOMAIN } from './lib/guards.mjs';
 import { stack, stackResources } from './lib/stack.mjs';
@@ -36,13 +36,16 @@ const EXPECTED_ROUTES = {
 };
 
 const WEATHER_ONLY = ['dynamodb:GetItem', 'dynamodb:PutItem'];
-// TransactWriteItems is no IAM action of its own. DynamoDB authorises a
-// transaction through the item actions and ConditionCheckItem, so that one is
-// in the list beside the name that the plan gives.
+// DynamoDB authorises a transaction through the item actions and
+// ConditionCheckItem, so that one is in the list.
 const NEVER = [
   'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:BatchGetItem',
-  'dynamodb:BatchWriteItem', 'dynamodb:TransactWriteItems', 'dynamodb:ConditionCheckItem',
+  'dynamodb:BatchWriteItem', 'dynamodb:ConditionCheckItem',
 ];
+// The simulator takes this name only in a call of its own, and it answers an
+// invented name in the same way (measured on 20 December). So this row is the
+// plan's, and it proves nothing beyond the item actions above.
+const TRANSACT = ['dynamodb:TransactWriteItems'];
 
 const print = (line) => process.stdout.write(`${line}\n`);
 
@@ -421,6 +424,12 @@ async function main() {
     const tableArn = (await aws(['dynamodb', 'describe-table', '--table-name', tableName]))?.Table?.TableArn;
     if (typeof roleArn !== 'string' || typeof tableArn !== 'string') return { pass: false, detail: 'the role or the table could not be read' };
 
+    // The simulator also applies the organization's policies. This project's
+    // policy denies every call whose context names no Region, an invented
+    // action included (measured on 20 December). So the context carries the
+    // Region that the function runs in, and a deny that the organization
+    // decided fails the check, because it says nothing about the role.
+    const { region } = await resolveProfile();
     const simulate = async (leadingKey, actions, resourceArn) => {
       const answer = await aws([
         'iam', 'simulate-principal-policy',
@@ -429,35 +438,43 @@ async function main() {
         '--resource-arns', resourceArn,
         '--context-entries', JSON.stringify([
           { ContextKeyName: 'dynamodb:LeadingKeys', ContextKeyValues: [leadingKey], ContextKeyType: 'stringList' },
+          { ContextKeyName: 'aws:RequestedRegion', ContextKeyValues: [region], ContextKeyType: 'string' },
         ]),
       ]);
-      const decisions = new Map((answer?.EvaluationResults ?? []).map((e) => [e.EvalActionName, e.EvalDecision]));
-      return actions.map((action) => ({ action, decision: decisions.get(action) }));
+      const byAction = new Map((answer?.EvaluationResults ?? []).map((e) => [e.EvalActionName, e]));
+      return actions.map((action) => ({
+        name: `${leadingKey} ${action}`,
+        decision: byAction.get(action)?.EvalDecision,
+        byOrganization: byAction.get(action)?.OrganizationsDecisionDetail?.AllowedByOrganizations === false,
+      }));
     };
 
-    let simulated;
+    let allowed;
+    let denied;
     try {
-      simulated = {
-        weatherAllowed: await simulate('WEATHER#x', WEATHER_ONLY, tableArn),
-        weatherDenied: await simulate('WEATHER#x', NEVER, tableArn),
-        weatherIndex: await simulate('WEATHER#x', ['dynamodb:Query'], `${tableArn}/index/*`),
-        job: await simulate('JOB#x', [...WEATHER_ONLY, ...NEVER], tableArn),
-      };
+      allowed = await simulate('WEATHER#x', WEATHER_ONLY, tableArn);
+      denied = [
+        ...(await simulate('WEATHER#x', NEVER, tableArn)),
+        ...(await simulate('WEATHER#x', TRANSACT, tableArn)),
+        ...(await simulate('WEATHER#x', ['dynamodb:Query'], `${tableArn}/index/*`)).map((e) => ({ ...e, name: `${e.name} on index/*` })),
+        ...(await simulate('JOB#x', [...WEATHER_ONLY, ...NEVER], tableArn)),
+        ...(await simulate('JOB#x', TRANSACT, tableArn)),
+      ];
     } catch (error) {
       if (!/^AccessDenied/.test(error.name)) throw error;
       return staticRoleCheck(roleArn, tableArn);
     }
 
     const wrong = [
-      ...simulated.weatherAllowed.filter((e) => e.decision !== 'allowed').map((e) => `WEATHER#x ${e.action}=${e.decision}`),
-      ...[...simulated.weatherDenied, ...simulated.weatherIndex, ...simulated.job]
-        .filter((e) => e.decision !== 'implicitDeny' && e.decision !== 'explicitDeny')
-        .map((e) => `${e.action}=${e.decision}`),
+      ...allowed.filter((e) => e.decision !== 'allowed').map((e) => `${e.name}=${e.decision}`),
+      ...denied.filter((e) => e.decision !== 'implicitDeny' && e.decision !== 'explicitDeny').map((e) => `${e.name}=${e.decision}`),
+      ...denied.filter((e) => e.byOrganization).map((e) => `${e.name} was denied by the organization and not by the role`),
     ];
+    const count = (key) => denied.filter((e) => e.name.startsWith(key)).length;
     return {
       pass: wrong.length === 0,
       detail: wrong.length === 0
-        ? `form=simulator WEATHER#x allowed=${WEATHER_ONLY.length} denied=${NEVER.length + 1} JOB#x denied=${WEATHER_ONLY.length + NEVER.length}`
+        ? `form=simulator context=LeadingKeys,RequestedRegion WEATHER#x allowed=${allowed.length} denied=${count('WEATHER#x')} JOB#x denied=${count('JOB#x')}`
         : short(wrong.join('; ')),
     };
   });

@@ -280,7 +280,7 @@ Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. T
 | POST `/v1/jobs/{jobId}/handoff` | `{ code }` | 200 `{ job }` | 422 BAD_CODE, 423 CODE_LOCKED, 409 BAD_STATE |
 | POST `/v1/jobs/{jobId}/release` and `/cancel` | | 200 `{ job }` | 409 BAD_STATE |
 | POST `/v1/assist/parse` | `{ text }` | 200 `{ draft, blocked? }` | 400 VALIDATION_FAILED |
-| GET `/v1/assist/weather` | | 200 `{ tempC, condition, coldTip, at }` | 503 UPSTREAM_DOWN |
+| GET `/v1/assist/weather?lat=&lon=` | | 200 `{ tempC, condition, coldTip, at }`. Both values are optional: the route rounds them to one decimal, and with neither it falls back to the stack's default place | 400 VALIDATION_FAILED, 503 UPSTREAM_DOWN |
 
 ### 5.5 Errors
 
@@ -303,7 +303,7 @@ The template creates one table with `PK`, `SK` and three indexes named `GSI1`, `
 |---|---|---|---|---|---|
 | Job | `JOB#<jobId>` | `META` | `OPEN#<campus>` and `<createdAt>#<jobId>`, set only while OPEN | `USER#<posterId>` and `<createdAt>#JOB#<jobId>` | `USER#<runnerId>` and `<updatedAt>#JOB#<jobId>`, set once a runner is assigned |
 | Offer | `JOB#<jobId>` | `OFFER#<runnerId>` | | `USER#<runnerId>` and `<createdAt>#OFFER#<jobId>` | |
-| Weather cache | `WEATHER#<campus>` | `LATEST` | | | |
+| Weather cache | `WEATHER#<lat>,<lon>`, rounded to one decimal | `LATEST` | | | |
 
 The feed queries GSI1 and drops expired jobs in code. "Mine" queries GSI2 for jobs posted and offers made, and GSI3 for jobs being run.
 
@@ -347,7 +347,8 @@ The API uses `nextActions` to authorise a request, and the web app uses it to de
 | `offer.move` and `offer.move_refused` | jobId, runnerId, move, round, reason |
 | `policy.blocked` | category |
 | `assist.model_call` | adapter, ms, outcome |
-| `weather.fetch` | cache (hit, miss or stale), ms, cacheError (get or put, only when a cache call failed) |
+| `weather.fetch` | cache (hit, miss or stale), place (query or default), ms, cacheError (get or put, only when a cache call failed), cacheErrorName |
+| `weather.upstream_error` | reason, upstreamStatus, ms |
 
 Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`. `stale` means that Open-Meteo failed and the route served a reading up to 3 hours old.
 

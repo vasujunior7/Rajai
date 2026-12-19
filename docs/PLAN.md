@@ -14,14 +14,14 @@
 
 ## Global constraints
 
-- **Deadline.** The form closes Sunday 20 December at midnight IST with no late entries. We submit by 20:00. Feature freeze is Sunday 13:00.
+- **Deadline.** The form closes Sunday 20 December at midnight IST with no late entries. We submit by 20:00. Feature freeze is Sunday 13:00. After the freeze, only a fix for a failing smoke step merges, and the documents of task D6: the files under `demo/`, `README.md` and `docs/decisions.md`.
 - **New work only.** Every commit falls on 19 or 20 December. Copy no file from an older repo. Credit each library in the README.
-- **One language.** TypeScript in strict mode, Node.js 22, vitest for tests.
+- **One language.** TypeScript in strict mode, Node.js 22, vitest for tests. One exception: the files in `scripts/` and the two checkers in `docs/` are plain `.mjs` and use `node --test`. The deploy script must run on a clean machine before any `npm ci` (`docs/P1-PLAN.md`, section 3 row 17).
 - **Lanes own paths.** A lane edits only the paths section 6 gives it. CI fails a pull request that touches another lane's path.
 - **Separate lockfiles.** Each lane directory has its own `package.json` and lockfile. The repo has no root workspace, so two lanes never edit one lockfile.
 - **The contract is frozen at CP0.** A later change to `packages/contracts` is its own pull request labelled `contract`, and all three people acknowledge it in the team chat before it merges.
 - **One Region.** Every AWS resource goes in the Region of the project that deploys it. The template names no Region and no account id. No VPC, NAT gateway, EC2 instance or RDS database.
-- **Closed by default.** Every route except `GET /health` needs a Cognito token. No IAM statement pairs a write action with `Resource: "*"`. CORS allows only the hosted web origin and `http://localhost:5173`.
+- **Closed by default.** Every route except `GET /health` needs a Cognito token. No IAM statement pairs a write action with `Resource: "*"`. The rule covers the statements this repo writes. SAM attaches the AWS managed policy `AWSLambdaBasicExecutionRole` to each function role, and that policy allows `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` on `*`. `DynamoDBCrudPolicy` on the api role also allows `Scan`, `DeleteItem` and batch writes, on the one table. **Waiting for the team's answer:** the team says yes or no to this exception on the D0 pull request, and release R1 waits for the answer. If the team says no, lane A opens a pull request that writes the three roles (`docs/P1-PLAN.md`, section 3 row 18). CORS allows only the hosted web origin and `http://localhost:5173`.
 - **Logging is part of every task.** One JSON line per event from section 5.9, each with `requestId`. Never log tokens, emails, names, handoff codes, job text or exact drop-off places.
 - **No weakened checks.** Never edit, skip or delete a test to get a green run. If a test or a rule in this plan looks wrong, stop and say so in the team chat.
 - **No secrets in the repo.** `.env*` files are ignored by git. Docs contain no AWS account id.
@@ -70,20 +70,36 @@ All times are IST. If Phase 0 starts late, move CP1. Never move the freeze.
 | When | What | Exit condition |
 |---|---|---|
 | Sat 13:00 to 15:00 | Phase 0: gates, repo, contract, skeleton | CP0 |
-| Sat 15:00 to 22:00 | Phase 1: four lanes build the core loop | CP1 at 18:30 |
+| Sat 15:00 to 22:00 | Phase 1: four lanes build the core loop | CP1 |
 | Sat 22:00 to 23:30 | Integrate on the real stack | CP2 |
-| Sun 08:30 to 13:00 | Phase 2: P1, pilot with real students, polish | CP3 at 11:00 |
-| Sun 13:00 | Feature freeze | Only fixes for a failing smoke step merge after this |
+| Sun 08:30 to 13:00 | Phase 2: P1, pilot with real students, polish | CP3 |
+| Sun 13:00 | Feature freeze | Only fixes for a failing smoke step merge after this, and the documents of task D6 (the files under `demo/`, `README.md` and `docs/decisions.md`) |
 | Sun 13:00 to 18:00 | Record, edit, writeup, README | Video file under 3 minutes |
 | Sun 18:00 to 20:00 | Upload, check the link signed out, fill the form | Entry submitted |
 | Sun 20:00 to 23:59 | Buffer | Nothing is planned here |
 
-**Checkpoints.** All four people join each one for 20 minutes.
+**Checkpoints.** All three people join each one for 20 minutes. The four checkpoint times that this plan first gave have passed, and so have the phase times in the table above. The table below gives the latest times that still reach the freeze. It is the checkpoint table of section 4.1 of `docs/P1-PLAN.md`, and pull request D0 proposes its times to the team. A time with no day is IST on Sunday 20 December.
 
-- [ ] **CP0, Sat 15:00.** The repo is public. The contract is merged. `curl <ApiUrl>/health` answers 200 and `curl <ApiUrl>/v1/jobs` answers 401. The web shell builds. `demo/submission.md` lists the form's fields.
-- [ ] **CP1, Sat 18:30.** Each lane shows one thing that runs. B: the claim race test, green on a real table. C: post and feed on mocks on a phone. A: sign-up on the hosted URL. D: the refusal tests, green, and the form located.
-- [ ] **CP2, Sat 23:30.** `node scripts/smoke.mjs` prints PASS for all ten steps against `oddjobs-prod`. Two real phones complete the loop on the Amplify URL. The screen recording of that run is saved as the safety take.
-- [ ] **CP3, Sun 11:00.** P1 work is merged or cut. Anything that does not run by now is removed from the app and from the script.
+| Checkpoint | This plan first said | Latest time now | What must be true |
+|---|---|---|---|
+| CP0 | Saturday 15:00 | 08:00 | The repo is public. The contract is merged. `/health` answers 200 and `/v1/jobs` answers 401 on a deployed stack. The web shell builds |
+| CP1 | Saturday 18:30 | 10:30 | Each lane shows one thing. Releases R1 and R2 are done |
+| CP3 | Sunday 11:00 | 11:30 | Each open task is merged or cut, with one exception. A5 may still be open if it started before 11:30, and it ends by 12:30. P1 cuts D3b here if it is not merged. An A5 that has not started ships as its two query files |
+| CP2 | Saturday 23:30 | 12:30 | Release R3 is done |
+| Freeze | Sunday 13:00 | 13:00 | After it, only a fix for a failing smoke step merges, and the documents of task D6 |
+
+**Releases to prod.** No pull request deploys to prod, and a merge publishes nothing. Prod changes only in the four releases below. P1 runs each one from P1's machine, so two releases never overlap. A release names one commit of `origin/main` and has four parts: a preflight, a rehearsal on the stage `dev-<name>r`, the owner's yes to that commit, and then prod. P2 and P3 ask P1 for a release, and P1 writes "hold your merges" in the team chat while one runs. Section 4.2 of `docs/P1-PLAN.md` has the four parts and the commands. The table is the release table of that section, so "section 3" and "section A2" in it are sections of `docs/P1-PLAN.md`.
+
+| Release | Starts when | Done when | Latest start |
+|---|---|---|---|
+| R1, the prod skeleton | A2, D2b and lane B's B1 are merged. The Astra 6.3 review of A2 is done. The team answered row 18 of section 3. If the pool uses the email fallback of section A2, both services carry the domain check | The probe prints `SUMMARY 20 of 20 checks passed` on the rehearsal stage and on prod, with no stub. Termination protection is on. `aws cloudformation get-stack-policy` returns the policy of `infra/stack-policy.json` | 09:00 |
+| R2, prod hosting | A3 and lane C's C1 are merged | The probe prints `SUMMARY 21 of 21 checks passed` on both stages. `deploy-web.mjs` prints `RELEASE <id> live` on both. The owner signs up on a phone at the prod `WebUrl`, enters the code and signs in. If A2's invitation test recorded `not arrived`, or the code email does not arrive within 5 minutes, P1 confirms that user by hand in place of the code (section A2), and the release note says that no code email was proven. `npx lighthouse` reports the Largest Contentful Paint, which closes A3's perf box | 10:00 |
+| R3, integration | A4, lane B's B5 and lane C's C5 are merged. The Astra 6.3 review of A4 is done | Smoke prints `SUMMARY 10 of 10 passed` on the rehearsal stage and on prod. Two team members finish one job on their own phones at the prod `WebUrl`. The query of `infra/queries/job-timeline.txt` finds the `job.transition` lines for the job id in the phone's address bar, which a mock cannot write, and the last line has `to` equal to `DONE`. The smoke `PERF` line closes A4's perf box | 11:30 |
+| R4, each later change | A change that merged after R3 and that the team wants in the video. Once more at the freeze | Smoke prints `SUMMARY 10 of 10 passed` on the rehearsal stage and on prod | 13:00 for the last one |
+
+R3 is the team's CP2. The screen recording of its two-phone run is the safety take. Start that recording after both people have signed in, so that no email address is in the frame.
+
+Prod refuses a stub, so R1 cannot run before lane B's B1 is merged. If B1 is not merged by 09:00, P1 tells the team at once. P3 builds against the mock server until R1 is done, and every later release moves by the same delay.
 
 ## 3. Gates only a person can pass
 
@@ -97,6 +113,21 @@ Lane D tracks these in `demo/gates.md`. Each one can block the entry.
 - [ ] The owner has either invited the other two as team members in AWS Settings, or each person has their own AWS project for a dev stack. Only the owner's project holds `oddjobs-prod`.
 - [ ] Someone has opened the Bedrock playground in the owner's project. See section 9.
 - [ ] Lanes are assigned. The AWS project owner takes lane A.
+
+### 3.1 Machine check
+
+Run this block on every machine that deploys. It is the block of section 1.2 of `docs/P1-PLAN.md`.
+
+```
+aws --version                                    # 2.32.0 or later. `aws login` needs it
+aws configure set region ap-southeast-2 --profile winterhacks
+sam --version                                    # 1.175.0 or later
+node --version                                   # v22
+gh auth status                                   # signed in with push access to the repo
+node scripts/deploy.mjs --stage dev-<name> --check   # after A2. Prints the profile, the Region and the last four digits of the account. Deploys nothing
+```
+
+The Region and the profile in the block are those of P1's project. A teammate who deploys to a project of their own uses that project's Region and their own profile name, and sets `AWS_PROFILE` to that name before any script. Section 1.2 of `docs/P1-PLAN.md` has the other notes for the block.
 
 ## 4. Architecture and decisions
 

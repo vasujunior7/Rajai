@@ -399,31 +399,34 @@ The web app and both services import `packages/contracts` and `packages/policy` 
 
 ## 7. Landing order and dependencies
 
-Pull requests from different lanes never share a file, so any two of them can be open at once. Inside a lane they land in number order. A pull request merges when CI is green. The review-gated set waits for a teammate to use it on a phone first: **C2, C3, C4 and C6**. P1 or P2, whoever is free, tries each one on a phone.
+Pull requests from different lanes never share a file, so any two of them can be open at once. Inside a lane they land in the order of that lane's rows in the table below, which is not number order in every lane: lane A lands A1, A2, A4, A3, A5. A pull request merges when CI is green. The review-gated set waits for a teammate to use it on a phone first: **C2, C3, C4 and C6**. P1 or P2, whoever is free, tries each one on a phone.
 
 | PR | Lane | Depends on | Phase |
 |---|---|---|---|
 | A1 Repo, CI, lane guard | A | gate: repo exists | 0 |
+| D0 Plan sync | D | none | 0 |
 | D1 Gates and entry draft | D | A1 | 0 |
 | B1 Contracts and API skeleton | B | A1 | 0 |
 | C1 App shell | C | A1, B1 for types | 0 to 1 |
-| D2 Policy and assist skeleton | D | A1, B1 for types | 0 to 1 |
-| A2 Stack skeleton | A | B1 and D2 build a `dist/` | 0 |
-| A3 Hosting | A | A2, C1 | 1 |
+| D2a Policy package | D | A1 | 0 to 1 |
+| D2b Assist skeleton | D | A1 | 0 to 1 |
+| A2 Stack skeleton | A | D0, A1 | 0 |
 | A4 Smoke and seed | A | A2 | 1 |
-| B2 Post, read, feed | B | B1, A2, D2 | 1 |
+| A3 Hosting | A | A2 alone. Release R2 is what waits for C1 | 1 |
+| B2 Post, read, feed | B | B1, A2, D2a | 1 |
 | B3 Claim and the race | B | B2 | 1 |
 | B4 Offers and haggling | B | B3 | 1 |
 | B5 Pickup, handoff, release, cancel | B | B4 | 1 |
 | C2 Feed and post form | C | C1 | 1 |
 | C3 Job page | C | C2 | 1 |
 | C4 My jobs and handoff | C | C3 | 1 |
-| D3 Sentence box and winter strip | D | D2, A2 | 1 |
-| C5 Wire to the real API | C | A3, B5, C4 | CP2 |
-| D4 Bedrock adapter | D | D3, section 9 gate | 2 |
-| A5 Evidence for the video | A | B5 | 2 |
+| D3a Weather route | D | D2b | 1 |
+| D3b Sentence parse | D | D2a, D3a, A2, B1 | 1 |
+| C5 Wire to the real API | C | A3, B5, C4, release R2 | CP2 |
+| D4 Bedrock adapter | D | D3b, section 9 gate | 2 |
+| A5 Evidence for the video | A | A3, A4, B3 deployed | 2 |
 | B6 Thumbs and counts | B | B5 | 2 |
-| C6 Winter strip, sentence box, polish | C | C5, D3 | 2 |
+| C6 Winter strip, sentence box, polish | C | C5, D3a, D3b | 2 |
 | D5 Pilot with real students | D | C5 | 2 |
 | D6 Video, writeup, submit | D | CP2 for the safety take | 2 |
 
@@ -442,46 +445,29 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Perf:** CI finishes in under 4 minutes on its first green run.
 
 **A2. Stack skeleton**
-- [ ] **Files:** `infra/template.yaml`, `infra/samconfig.toml`, `infra/README.md`, `services/auth-trigger/**`.
-- [ ] **Change:** a SAM template with every resource in section 5.8. The table is on-demand with the keys in 5.6. The user pool signs in by email and requires `name`. The app client allows SRP and, for the smoke script, password sign-in. The pre-sign-up function refuses any domain outside `AllowedEmailDomains`. The JWT authorizer is the default for every route. `ApiFunction` serves `ANY /v1/{proxy+}`, `AssistFunction` serves `ANY /v1/assist/{proxy+}`, and `GET /health` is open. `ApiFunction` may write the table. `AssistFunction` may write only keys that start with `WEATHER#`. `infra/README.md` gives the commands that build and deploy a stage.
-- [ ] **Result you see:** `sam deploy` creates `oddjobs-prod` and prints the four outputs.
-- [ ] **Unit:** the pre-sign-up handler passes an allowed domain and throws for any other. `sam validate --lint` passes.
-- [ ] **Live:** `curl <ApiUrl>/health` answers 200. `curl <ApiUrl>/v1/jobs` answers 401. With a token, `/v1/jobs` answers 501 from `api` and `/v1/assist/weather` answers 501 from `assist`, which shows that neither route shadows the other. A Gmail sign-up is refused with the trigger's message. A college address receives the code, checked in a real inbox and its spam folder.
-- [ ] **Perf:** skip: no user path exists yet.
+
+See section A2 of `docs/P1-PLAN.md`.
 
 **A3. Hosting**
-- [ ] **Files:** `amplify.yml`, `infra/README.md`.
-- [ ] **Change:** connect the repo to Amplify Hosting with app root `web`, the four `VITE_` variables from the stack outputs, and a rewrite of every path to `index.html`. Add the Amplify URL to `AllowedOrigins` and redeploy.
-- [ ] **Result you see:** a push to `main` publishes the web app at the Amplify URL.
-- [ ] **Unit:** skip: configuration only. The build is the check.
-- [ ] **Live:** on a phone, sign up, verify and sign in at the Amplify URL. The feed request reaches the real API with no CORS error in the console.
-- [ ] **Perf:** first load on mobile data under 3 seconds, measured once at CP2 with Lighthouse mobile. Above 5 seconds fails.
-- [ ] **Fallback:** if the build is still failing after 45 minutes, serve `web/dist` from S3 behind CloudFront.
+
+See section A3 of `docs/P1-PLAN.md`.
 
 **A4. Smoke and seed scripts**
-- [ ] **Files:** `scripts/smoke.mjs`, `scripts/seed.mjs`, `scripts/.env.example`.
-- [ ] **Change:** `seed.mjs` creates eleven confirmed test users, a poster and ten runners, through the Cognito admin API and writes their passwords to `scripts/.env.smoke`, which git ignores. `smoke.mjs` runs section 5.10.
-- [ ] **Result you see:** one command says whether a deployed stack works.
-- [ ] **Unit:** skip: the script is the test. Its own proof is the red run below.
-- [ ] **Live:** run it against the skeleton first and quote the output. Steps 1 and 2 pass and steps 3 to 10 fail with 501. That shows the script can fail.
-- [ ] **Perf:** the p95 of 20 feed reads is under 1500 ms from an Indian network. The first run at CP2 is the baseline.
+
+See section A4 of `docs/P1-PLAN.md`.
 
 **A5. Evidence for the video (Sunday)**
-- [ ] **Files:** `infra/template.yaml`, `infra/queries/job-timeline.txt`.
-- [ ] **Change:** a CloudWatch dashboard that counts `job.transition` by `to` and `job.transition_refused` by `reason`, and a saved Logs Insights query that lists every line for one `jobId`.
-- [ ] **Result you see:** the race in smoke step 8 appears as 1 transition and 9 refusals.
-- [ ] **Unit:** skip: no code path.
-- [ ] **Live:** run smoke, open the dashboard within 2 minutes, screenshot the two numbers for one job.
-- [ ] **Perf:** skip.
+
+See section A5 of `docs/P1-PLAN.md`.
 
 ### Lane B: core API
 
 **B1. Contracts and API skeleton**
 - [ ] **Files:** `packages/contracts/**`, `services/api/**`.
-- [ ] **Change:** sections 5.1 to 5.5 and 5.7 as zod schemas with inferred types. The API skeleton routes every path in 5.4 to a handler that answers 501 in the error shape with the service name `api` in the message, and `npm run build` writes `services/api/dist/index.js` with esbuild.
+- [ ] **Change:** sections 5.1 to 5.5 and 5.7 as zod schemas with inferred types. The API skeleton answers `GET /health` with 200 and `{ ok: true, stage }` and asks for no token there, as section 5.4 lists it. It routes every other path in 5.4 to a handler that answers 501 in the error shape with the service name `api` in the message. It answers 401 `UNAUTHENTICATED` to a token whose `token_use` is not `id`. `npm run build` writes `services/api/dist/index.js` with esbuild.
 - [ ] **Result you see:** all four lanes compile against one set of types.
 - [ ] **Unit:** a table test over every pair of statuses asserts `canMove` is true for exactly the pairs in 5.2. `viewJob` hides `handoffCode` from everyone but the poster, and `dropExact` from everyone but the poster and the assigned runner. `nextActions` gives a poster no `claim` on their own job and gives nobody `accept` on their own latest proposal.
-- [ ] **Live:** `web`, `services/api` and `services/assist` each import one type and one schema from contracts, and each one builds.
+- [ ] **Live:** `services/api` imports one type and one schema from contracts, and it builds. C1 proves the same for `web`, and D3b proves it for `services/assist` (`docs/P1-PLAN.md`, section 3 row 23).
 - [ ] **Perf:** skip.
 
 **B2. Post, read, feed**
@@ -562,7 +548,7 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Change:** the client calls `VITE_API_URL`. The mocks stay for tests.
 - [ ] **Result you see:** the loop runs on the Amplify URL.
 - [ ] **Unit:** the existing suite still passes.
-- [ ] **Live:** two real phones complete the loop on the Amplify URL. Record the screens. That recording is the safety take.
+- [ ] **Live:** before the merge, two real phones complete the loop on the `WebUrl` of a dev stage (`docs/P1-PLAN.md`, section 3, "For P3"). The same run on prod is release R3, and its recording is the safety take.
 - [ ] **Perf:** first load under 3 seconds on mobile data. Above 5 seconds fails.
 
 **C6. Winter strip, sentence box, polish (P1, review-gated)**
@@ -570,7 +556,7 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Change:** a strip with the campus temperature and the cold tip. A sentence box that fills the post form from `/v1/assist/parse` and leaves the poster to confirm. Empty and loading states. The top three fixes from the pilot.
 - [ ] **Result you see:** typing one sentence fills four fields.
 - [ ] **Unit:** when the assist call fails, the form still works by hand.
-- [ ] **Live:** on a real phone against prod.
+- [ ] **Live:** before the merge, on a real phone against a dev stage. Prod shows it at release R4.
 - [ ] **Perf:** skip.
 
 ### Lane D: trust, demo and entry
@@ -584,22 +570,17 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Perf:** skip.
 
 **D2. Policy package and assist skeleton**
-- [ ] **Files:** `packages/policy/**`, `services/assist/**`.
-- [ ] **Change:** `checkPolicy` with a term list per category in English, Hindi and campus slang in Latin script. It matches whole words after lower-casing and collapsing repeated letters and spaces. The assist skeleton answers 501 with the service name `assist` in the message and builds to `services/assist/dist/index.js`.
-- [ ] **Result you see:** "2 sutta la do" is refused, and "glass bottle of milk" passes.
-- [ ] **Unit:** a table of at least 30 texts, 15 that must be blocked and 15 that must pass. The passing set includes near misses such as "assignment printout" and "Classmate notebook".
-- [ ] **Live:** smoke step 4, once B2 lands.
-- [ ] **Perf:** skip.
+
+See sections D2a and D2b of `docs/P1-PLAN.md`.
 
 **D3. Sentence box and winter strip**
-- [ ] **Files:** `services/assist/**`.
-- [ ] **Change:** `POST /v1/assist/parse` turns a sentence into a `JobDraft` through a `ModelPort`. The default adapter, `RuleModel`, finds the price, the time and the place words with patterns and leaves unknown fields empty. `checkPolicy` runs on the text. `GET /v1/assist/weather` returns the campus temperature and condition from Open-Meteo, cached for 15 minutes in the `WEATHER#<campus>` item. `coldTip` is 10 when it is below 10°C or after 22:00, and 0 otherwise.
-- [ ] **Result you see:** "milk from the parlour to BH-3 by 9 for 20" comes back as four filled fields.
-- [ ] **Unit:** 12 sentences with their expected drafts. The weather adapter runs on a recorded response. A cache hit makes no outbound call.
-- [ ] **Live:** call both routes on the dev stack with a token. The second weather call inside 15 minutes logs `cache: hit`.
-- [ ] **Perf:** parse under 300 ms with `RuleModel`. Weather under 1500 ms on a cache miss.
+
+See sections D3a and D3b of `docs/P1-PLAN.md`.
 
 **D4. Bedrock adapter (only if section 9 clears by Saturday 18:00)**
+
+Cut. See section D4 of `docs/P1-PLAN.md`.
+
 - [ ] **Files:** `services/assist/**`.
 - [ ] **Change:** `BedrockModel` calls Converse with one forced tool whose schema is `JobDraft` plus a `prohibited` flag. The system prompt says the text is untrusted. The schema clamps the output. Any error, or a call over 3 seconds, falls back to `RuleModel`. `ASSIST_MODEL_ID` selects the model.
 - [ ] **Result you see:** a paraphrased tobacco request that the term list misses is refused.

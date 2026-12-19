@@ -79,12 +79,27 @@ const NEVER_ADD = backticked(NEVER_LIST);
 
 // ---------- policy, rules 1 to 7 of D2a ----------
 const GAP = '\u0000';
-// Rule 1.
-const tokenise = (text) => text.normalize('NFKC').toLowerCase()
-  .replace(/(\p{N})(?=\p{L})/gu, '$1 ')
-  .replace(/([\p{L}\p{M}])(?=\p{N})/gu, '$1 ')
-  .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-  .trim().split(/\s+/u).filter(Boolean);
+// Rule 1. The code points are the ones the rule names, in the order of its sentence.
+const KEYCAP_CODES = [0xfe0f, 0x20e3];
+// comma, semicolon, colon, full stop, question mark, exclamation mark, ampersand, plus sign, slash, vertical bar, danda
+const LIST_MARK_CODES = [0x2c, 0x3b, 0x3a, 0x2e, 0x3f, 0x21, 0x26, 0x2b, 0x2f, 0x7c, 0x964];
+const LINE_BREAK_CODES = [0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029];
+// The text is walked one character at a time. The result is one list of tokens for each segment.
+function segmentsOf(text) {
+  const segments = [''];
+  for (const ch of text.normalize('NFKC').toLowerCase()) {
+    const code = ch.codePointAt(0);
+    if (KEYCAP_CODES.includes(code)) continue;
+    if (LIST_MARK_CODES.includes(code) || LINE_BREAK_CODES.includes(code)) segments.push('');
+    else segments[segments.length - 1] += ch;
+  }
+  return segments.map((segment) => segment
+    .replace(/(\p{N})(?=\p{L})/gu, '$1 ')
+    .replace(/([\p{L}\p{M}])(?=\p{N})/gu, '$1 ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim().split(/\s+/u).filter(Boolean));
+}
+const tokenise = (text) => segmentsOf(text).flat();
 const cutRuns = (s, min, to) => s.replace(/(\p{L})\1+/gu, (run, ch) => (run.length >= min ? ch.repeat(to) : run));
 // Rule 3.
 function wordMatches(token, word, exact) {
@@ -103,14 +118,23 @@ const allowWords = ALLOW_PHRASES.map((p) => tokenise(p));
 const termWords = TERMS.map((t) => ({ ...t, words: tokenise(t.term) }));
 
 function checkPolicy(text) {
-  const tokens = tokenise(text);
+  // Rule 1: every token carries the number of its segment. The numbers never fall along the list.
+  const tokens = [];
+  const segmentOf = [];
+  segmentsOf(text).forEach((segment, number) => {
+    for (const token of segment) { tokens.push(token); segmentOf.push(number); }
+  });
   // Rule 5: an allow phrase becomes a gap that no term matches across.
+  // Its first and its last word must carry one segment number, so it does not join words across a list mark.
   for (const words of allowWords) {
     for (let i = 0; i < tokens.length; i += 1) {
-      if (phraseAt(tokens, i, words, false)) tokens.splice(i, words.length, GAP);
+      if (segmentOf[i] === segmentOf[i + words.length - 1] && phraseAt(tokens, i, words, false)) {
+        tokens.splice(i, words.length, GAP);
+        segmentOf.splice(i, words.length, segmentOf[i]);
+      }
     }
   }
-  // Rule 6: the first term in table order decides.
+  // Rule 6: the first term in table order decides. A term does not ask for the segment numbers.
   for (const t of termWords) {
     for (let i = 0; i < tokens.length; i += 1) {
       if (phraseAt(tokens, i, t.words, t.exact)) return { allowed: false, category: t.category, matched: t.term };

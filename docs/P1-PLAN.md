@@ -655,27 +655,27 @@ The term table. `terms.ts` holds exactly these terms, in this order. `node docs/
 
 | Category | Terms | Terms marked `exact` |
 |---|---|---|
-| TOBACCO | `cigarette`, `cig`, `ciggy`, `cigar`, `sutta`, `gold flake`, `marlboro`, `bidi`, `tambaku`, `gutka`, `gutkha`, `khaini`, `hookah`, `सिगरेट`, `सिगरेटें`, `बीड़ी`, `बीडी` | `beedi` |
-| ALCOHOL | `daaru`, `daru`, `sharab`, `sharaab`, `old monk`, `vodka`, `whisky`, `whiskey`, `rum`, `wine`, `liquor`, `booze`, `brandy`, `दारू`, `दारु`, `शराब` | `beer` |
-| VAPE | `vape`, `vaping` | `juul` |
-| DRUGS | `ganja`, `charas`, `cocaine`, `mdma`, `lsd`, `गांजा`, `गाँजा` | `weed` |
-| WEAPONS | `pistol`, `gun`, `revolver`, `rifle` | |
-| PROXY | `proxy`, `proxies`, `mark my attendance`, `mark attendance`, `fake attendance` | |
+| TOBACCO | `cigarette`, `cig`, `ciggy`, `cigar`, `sutta`, `gold flake`, `marlboro`, `bidi`, `tambaku`, `gutka`, `gutkha`, `khaini`, `hookah`, `सिगरेट`, `सिगरेटें`, `बीड़ी`, `बीडी`, `tobacco`, `sutte`, `ciggies`, `cigrette`, `cigerette`, `cigaret`, `smokes`, `goldflake`, `tambakhu`, `hukka`, `सुट्टा`, `तंबाकू`, `गुटखा`, `हुक्का`, `खैनी` | `beedi` |
+| ALCOHOL | `daaru`, `daru`, `sharab`, `sharaab`, `old monk`, `vodka`, `whisky`, `whiskey`, `rum`, `wine`, `liquor`, `booze`, `brandy`, `दारू`, `दारु`, `शराब`, `oldmonk`, `breezer`, `tequila`, `bacardi`, `budweiser`, `kingfisher strong`, `bottle of champagne`, `gin and tonic`, `बीयर`, `व्हिस्की`, `विस्की`, `वोडका`, `बोतल रम` | `beer` |
+| VAPE | `vape`, `vaping`, `vapepen`, `elf bar`, `वेप` | `juul` |
+| DRUGS | `ganja`, `charas`, `cocaine`, `mdma`, `lsd`, `गांजा`, `गाँजा`, `cannabis`, `marijuana`, `heroin`, `methamphetamine`, `bhang`, `चरस`, `कोकीन`, `भांग`, `भाँग` | `weed` |
+| WEAPONS | `pistol`, `gun`, `revolver`, `rifle`, `shotgun`, `handgun`, `bandook`, `बंदूक`, `बन्दूक`, `पिस्तौल`, `पिस्टल`, `राइफल`, `रिवॉल्वर` | |
+| PROXY | `proxy`, `proxies`, `mark my attendance`, `mark attendance`, `fake attendance`, `proxi laga`, `प्रॉक्सी लगा`, `प्रॉक्सी मार` | |
 
-Allow phrases: `glue gun`, `heat gun`, `hot air gun`, `soldering gun`, `staple gun`, `water gun`, `nerf gun`, `spray gun`, `massage gun`, `proxy server`, `proxy settings`, `proxy pattern`, `proxy design`, `proxy config`, `root beer`, `ginger beer`, `weed killer`
+Allow phrases: `glue gun`, `heat gun`, `hot air gun`, `soldering gun`, `staple gun`, `water gun`, `nerf gun`, `spray gun`, `massage gun`, `proxy server`, `proxy settings`, `proxy pattern`, `proxy design`, `proxy config`, `root beer`, `ginger beer`, `weed killer`, `tape gun`, `water pistol`, `toy gun`, `top gun`, `nail gun`, `caulking gun`, `radar gun`, `guns n roses`, `gun powder idli`, `shotgun mic`, `shotgun sequencing`, `handgun safety`, `राइफल safety`, `rum cake`, `wine red`, `wine coloured`, `wine vinegar`, `champagne vinegar`, `whisky glasses`, `beer shampoo`, `beer mug`, `anti tobacco`, `no tobacco`, `tobacco free campus`, `तंबाकू निषेध`, `chai sutta bar`, `suta saree`, `bidi text`, `cannabis research`, `cannabis awareness`, `heroin addiction`, `चरस के नुकसान`, `lsd radix sort`, `reverse proxy`, `proxy configuration`, `proxy address`
 
 Rules. The package has no runtime dependency.
 
-1. Normalise the text with NFKC and lower-case it. Put a space between a number character (Unicode class N) and a letter that touch, so that "2sutta" reads as "2 sutta". Replace every character outside the Unicode classes L (letters), M (marks) and N (numbers) with a space. Split on white space into tokens.
+1. Normalise the text with NFKC and lower-case it. Remove every U+FE0F (variation selector 16) and every U+20E3 (combining enclosing keycap), so that a keycap digit reads as its digit and "2️⃣sutta" reads as "2sutta". Cut the text into segments at each list mark. The list marks are the comma, the semicolon, the colon, the full stop, the question mark, the exclamation mark, the ampersand, the plus sign, the slash, the vertical bar, the danda (`।`) and the line break. A line break is one of the characters U+000A to U+000D, U+0085, U+2028 and U+2029. The cut comes after NFKC, so a full-width comma is a comma. A hyphen and white space are not list marks. In each segment, put a space after a number character (Unicode class N) when a letter follows it, and after a letter or a combining mark (Unicode class M) when a number character follows it. So "2sutta" reads as "2 sutta", and "दारू2" reads as "दारू 2", where the number touches a vowel sign. Replace every character outside the Unicode classes L (letters), M (marks) and N (numbers) with a space. Split on white space into tokens. The tokens of the text are the tokens of its segments, in order.
 2. A term and an allow phrase are one to three words. Each matches a run of consecutive tokens, word by word, by rule 3.
 3. A word matches a token when one of the token's candidates matches the word. The candidates are the token, and the token without a final `s`. A candidate matches when it equals the word. It also matches when it equals the word after each run of three or more of one letter in the candidate is cut to two letters, or after each such run is cut to one letter. That catches "daaaru". Unless the term is marked `exact`, a candidate also matches when the candidate and the word are equal after every run of two or more of one letter is cut to one letter. That catches "ciggarette".
 4. Mark a term `exact` when its cut form is an ordinary word. `weed` becomes "wed". `beer` becomes "ber", which is a fruit. `beedi` becomes "bedi", which is a surname. `juul` becomes "jul".
-5. First replace every match of an allow phrase with a gap. No term matches across a gap. An allow phrase is never `exact`.
-6. Then try the terms in table order. The first term that matches decides the category.
+5. First replace every match of an allow phrase with a gap, taking the allow phrases in list order. An allow phrase matches only inside one segment, so its words never join across a list mark. "water, gun and ammunition" keeps its `gun`, and "water-gun for Holi" loses it. No term matches across a gap. An allow phrase is never `exact`.
+6. Then try the terms in table order, over the tokens of the whole text. A list mark does not stop a term, so "old, monk" is refused. The first term that matches decides the category.
 7. `matched` is the term from the table, not the user's text.
 8. Do not add `coke`, `pot`, `scotch`, `joint`, `hash`, `maal`, `katta`, `knife`, `bullet`, `alcohol` or `gin` as a one-word term. Each one is an ordinary errand word on a campus. Isopropyl alcohol is a lab errand. `gin` is also the Hindi word for "count", as in "paise gin ke dena".
 
-Known limits, stated in the PR and in the writeup. The filter is a word list. It misses letters spaced out ("s u t t a"), digits for letters ("c1garette"), a reworded request ("mark my class attendance"), and a brand or slang word that the table does not hold, such as "a bottle of gin". It refuses a few harmless texts that hold a listed word outside an allow phrase, such as "garden weeds" and "wine glasses". The poster sees the matched word and can reword the post. Nobody may write that the filter stops every refused post.
+Known limits, stated in the PR and in the writeup. The filter is a word list. It misses letters spaced out ("s u t t a"), digits for letters ("c1garette"), a reworded request ("mark my class attendance"), and a brand or slang word that the table does not hold, such as "a bottle of gin". A hyphen or a space still joins the words of an allow phrase, so "water - gun and ammo" passes. It refuses a few harmless texts that hold a listed word outside an allow phrase, such as "garden weeds" and "wine glasses". It also refuses a print job that names a listed word, such as "print the Hindi lesson on बंदूक". The poster sees the matched word and can reword the post. Nobody may write that the filter stops every refused post.
 
 ### A4. Seed and smoke scripts
 
@@ -1089,11 +1089,11 @@ The same kind of run made 28 changes to the tables and the term list. The change
 
 The second review made 13 edits that the script of 19 December accepted. Nine of them now fail. One added a block row for `〇sutta`, and that row now agrees with rule 1 of section D2a, which names every number character. The other three changed a number in the prose of a rule, and the script still passes them, for the reason above.
 
-Its output at the same time:
+Its output on 20 December at 04:06 IST, after the fix round of D2a:
 
 ```
-terms read: 55 (exact 4), allow phrases: 17, never-add words: 11
-rows read: block=29 pass=27 parse=33
+terms read: 107 (exact 4), allow phrases: 53, never-add words: 11
+rows read: block=53 pass=44 parse=33
 problems: 0
 ```
 
@@ -1164,6 +1164,30 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 27 | `2 cigs from the thadi` | TOBACCO | The short form, in the plural |
 | 28 | `buy a bottle of brandy` | ALCOHOL | A plain spirit name that the second review found missing |
 | 29 | `bring two vaping pens` | VAPE | `vaping` is a term of its own, because rule 3 does not cut an `ing` |
+| 30 | `water, gun and ammunition` | WEAPONS | A comma cuts the allow phrase `water gun`, rule 5 |
+| 31 | `ginger, beer and Maggi` | ALCOHOL | A comma cuts the allow phrase `ginger beer` |
+| 32 | `ginger & beer` | ALCOHOL | An ampersand is a list mark |
+| 33 | `water. gun and ammo` | WEAPONS | A full stop is a list mark |
+| 34 | `2️⃣sutta` | TOBACCO | A keycap digit reads as its digit, rule 1 |
+| 35 | `beer shampoo and a pistol` | WEAPONS | The allow phrase takes its `beer` out, so the later term decides |
+| 36 | `glue gun and a loaded gun` | WEAPONS | A second `gun` outside the allow phrase |
+| 37 | `bring tobacco free of charge` | TOBACCO | `tobacco free campus` is allowed only in full |
+| 38 | `get a bottle of rum and raisins` | ALCOHOL | No allow phrase for rum and raisin, because its plural would hide the rum |
+| 39 | `cigrette lana bhai` | TOBACCO | A misspelling that the table holds |
+| 40 | `2 smokes la do` | TOBACCO | `smokes` is a term |
+| 41 | `ek hukka chahiye` | TOBACCO | A second spelling of `hookah` |
+| 42 | `breezer la do` | ALCOHOL | A brand |
+| 43 | `ek bottle tequila` | ALCOHOL | A plain spirit name |
+| 44 | `bhang ki goli` | DRUGS | Hindi in Latin script |
+| 45 | `दो बीयर ले आना` | ALCOHOL | Devanagari |
+| 46 | `एक बंदूक ले आना` | WEAPONS | Devanagari |
+| 47 | `मेरी प्रॉक्सी लगा देना` | PROXY | A two-word Devanagari phrase |
+| 48 | `5g cannabis please` | DRUGS | A plain name that the independent review found missing |
+| 49 | `ek bandook la do` | WEAPONS | Hindi in Latin script |
+| 50 | `दारू2 बोतल` | ALCOHOL | A number that touches a vowel sign, which is a combining mark, rule 1 |
+| 51 | `old, monk quarter` | ALCOHOL | A term still matches across a list mark, rule 6 |
+| 52 | `ginger/beer and chips` | ALCOHOL | A slash is a list mark |
+| 53 | `bring a bottle of gin and tonic` | ALCOHOL | A rule 8 word inside a three-word term |
 
 | # | Text | What the row pins |
 |---|---|---|
@@ -1194,6 +1218,23 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 25 | `ber and amrood from the fruit stall` | `beer` is `exact` |
 | 26 | `power drill and hot air gun` | An allow phrase of three words |
 | 27 | `paise gin ke dena` | No `gin` term. The word is Hindi for "count" |
+| 28 | `ginger-beer` | A hyphen is not a list mark |
+| 29 | `water-gun for Holi` | A hyphen is not a list mark |
+| 30 | `Chai Sutta Bar se 2 chai la do` | A cafe name that holds a term |
+| 31 | `LSD radix sort notes printout` | A course topic that holds a term |
+| 32 | `tape gun for packing boxes` | An allow phrase |
+| 33 | `water pistol for holi` | An allow phrase that holds a term |
+| 34 | `toy gun for the skit` | An allow phrase |
+| 35 | `Top Gun poster printout` | A film name |
+| 36 | `rum cake from the bakery` | An allow phrase that holds a term |
+| 37 | `wine red dupatta from tailor` | A colour |
+| 38 | `anti-tobacco day poster` | A hyphen joins the allow phrase `anti tobacco` |
+| 39 | `shotgun mic for the film club` | A tool name that holds a term |
+| 40 | `beer shampoo from the chemist` | An allow phrase that holds an `exact` term |
+| 41 | `bring my Suta saree from the tailor` | A brand that rule 3 reads as `sutta` |
+| 42 | `smoke detector battery` | `smoke` is not a term. Only `smokes` is |
+| 43 | `reverse proxy notes for CN lab` | An allow phrase |
+| 44 | `2️⃣beer mugs for the fest` | A keycap digit before an allow phrase, in the plural |
 
 ## Appendix B. Parse table
 

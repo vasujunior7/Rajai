@@ -1,0 +1,117 @@
+# Infrastructure
+
+`infra/template.yaml` is the whole stack: the HTTP API, the three functions, the table and the user pool. One stack per stage. The stack of a stage is `oddjobs-<stage>`, and a stage is `prod` or `dev-<name>`.
+
+## The rules
+
+- Every deploy goes through `scripts/deploy.mjs`. Nobody deploys from the console, with a plain `sam deploy` or with `aws cloudformation`. The script is what reads the change set and refuses to replace the table or the pool.
+- Nobody passes a temporary stack policy. Never use `--stack-policy-during-update-body` or `--stack-policy-during-update-url`. Either one switches off the last barrier for that update.
+- Prod changes only in a release. Section 4.2 of `docs/P1-PLAN.md` lists the releases and their steps. No pull request deploys to prod.
+- After the first release, never rename the logical ids `Table`, `UserPool`, `UserPoolClient` or `HttpApi`, and never change the table's `KeySchema`. A rename deletes the resource and creates an empty one. Leave the pool's `UsernameAttributes` and `Schema` alone too. Cognito cannot change them on a live pool.
+
+## Deploy a stage
+
+The first deploy of a stage needs the email domains and the campus position:
+
+```
+node scripts/deploy.mjs --stage dev-<name> --domains <college-domain> --lat <lat> --lon <lon>
+```
+
+Every later deploy needs only the stage. The stack keeps the other values:
+
+```
+node scripts/deploy.mjs --stage dev-<name>
+```
+
+The script builds the three services, validates the template, makes one change set, reads it, executes it, reads `BUILD_SHA` back from each function and runs the probe. It ends with the stack outputs and a line such as `SUMMARY 20 of 20 checks passed`. Its exit code is the number of probe checks that failed, or 1 when it stopped earlier.
+
+| Flag | What it does |
+|---|---|
+| `--check` | Prints the header and stops. See below |
+| `--domains a,b` | Sets the email domains that may sign up. It refuses `smoke.oddjobs.test` |
+| `--lat N`, `--lon E` | Set the campus position for the weather route |
+| `--param Key=Value` | Sets `AssistModelId` or `ShowDashboard`. It takes no other key |
+| `--stub api`, `--stub assist` | Deploys a stub in place of the real service. Dev stages only |
+| `--ready api,weather,parse` | Names the features that must be real. The probe then refuses a 501 from them |
+| `--template <file in infra/>` | Deploys another template. Dev stages only. The file must sit in `infra/`, because SAM reads each `CodeUri` from the template's folder. Name a trial copy `*.scratch.yaml`, which `.gitignore` covers |
+| `--allow-replace` | Lets a change set replace a protected resource. Dev stages only |
+| `--stack-policy` | Sets `infra/stack-policy.json` on a dev stage and reads it back |
+| `--confirm-prod` | A release needs it. See section 4.2 of `docs/P1-PLAN.md` |
+
+The script uses the profile in `AWS_PROFILE`, or `winterhacks` when that is unset, and the Region of that profile. A teammate with a project of their own sets `AWS_PROFILE` first. The template names no Region and no account.
+
+## Check which project a deploy would reach
+
+```
+node scripts/deploy.mjs --stage dev-<name> --check
+```
+
+It prints the stage, the stack name, the profile, the Region, the last four digits of the account and the commit. It deploys nothing. Run it before the first deploy on a machine, and whenever a call fails with `NoSession`.
+
+## Values for the web app
+
+```
+node scripts/stack-env.mjs --stage dev-<name>
+```
+
+It prints `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID` and `VITE_REGION`. Paste the four lines into `web/.env.local`. None of them is a secret.
+
+## Run the probe alone
+
+```
+node scripts/probe-platform.mjs --stage dev-<name> --web absent
+```
+
+Use `--web required` once the stack has a `WebUrl` output. The deploy script chooses between the two by itself.
+
+## Delete a dev stage
+
+```
+sam delete --stack-name oddjobs-dev-<name> --profile <profile> --region <region> --no-prompts
+```
+
+For the owner's project, the profile is `winterhacks` and the Region is the one that `--check` prints. Ask the owner before you delete a stage. Never delete `oddjobs-prod`. If the command leaves a table or a user pool behind, delete it by hand and tell the owner.
+
+## When the script stops on the stack status
+
+The script reads the stack once and acts only on a status that it knows. For every other status it prints `action=stop` and exits 1. Then a person acts.
+
+| Status | What to do by hand |
+|---|---|
+| `ROLLBACK_COMPLETE` on `prod` | A create failed, and CloudFormation allows only a delete. The script never deletes a prod stack. Read the failed event in the CloudFormation console and tell the owner. The owner decides whether to delete the stack and run the release again. On a dev stage the script deletes such a stack and creates it again by itself |
+| A status that ends in `_IN_PROGRESS` | Another deploy or a rollback is running. Wait until it ends and run the script again. Do not cancel an update that someone else started. If nobody is deploying and the status stays for more than 15 minutes, read the events in the console and tell the owner |
+| `UPDATE_ROLLBACK_FAILED` | The script prints the last ten events. Fix what the failed event names. Then run `aws cloudformation continue-update-rollback --stack-name oddjobs-<stage> --profile <profile> --region <region>`. Never skip `Table` or `UserPool` with `--resources-to-skip`. When the stack reaches `UPDATE_ROLLBACK_COMPLETE`, run the script again |
+| `CREATE_FAILED`, `ROLLBACK_FAILED` or `DELETE_FAILED` | The script prints the last ten events. On a dev stage, delete the resource that the event names if it still exists, run the delete command above, and deploy again. On `prod`, stop and tell the owner |
+| Any other status | The script prints the last ten events. Stop and tell the owner. Do not edit the stack in the console to get past the stop |
+
+## A stack whose policy is missing
+
+Prod must always hold the policy of `infra/stack-policy.json`. It denies a replacement and a delete of `Table` and `UserPool`, also when another tool starts the update. Every prod run of the deploy script sets the policy and reads it back. To set it by hand:
+
+```
+aws cloudformation set-stack-policy --stack-name oddjobs-<stage> --stack-policy-body file://infra/stack-policy.json --profile <profile> --region <region>
+aws cloudformation get-stack-policy --stack-name oddjobs-<stage> --profile <profile> --region <region>
+```
+
+Run both from the repo root. The second command must print the same policy in `StackPolicyBody`. A stack with no policy prints no `StackPolicyBody`. A policy cannot be removed from a stack. It can only be replaced, so a dev stage that got one keeps it. To replace the table of such a stage, delete the stage and create it again.
+
+## The invitation email test
+
+Only the owner runs this test. It measures whether a Cognito email reaches a college inbox. The address never enters a shell, a file or an agent's view.
+
+1. Open the Cognito console in the Region of the project. Open the user pool of the dev stage. Its id is the `UserPoolId` output.
+2. Create a user with your own college address, and choose to send an email invitation.
+3. Wait 5 minutes.
+4. Write the result in the pull request as `inbox`, `spam` or `not arrived`. Each of the three is a valid result.
+5. Delete the user.
+
+With `not arrived`, tell the team at once. P1 then confirms pilot users with `aws cognito-idp admin-confirm-sign-up`, and only a person who shows P1 the college mailbox, face to face or on a call. Such a user has no verified address and cannot reset a password.
+
+## Traps
+
+The prototype measured each of these. The lint and the deploy stay green when one is wrong, and only the probe shows it.
+
+- **CORS origins.** `AllowOrigins: !Split [...]` deploys an API with no CORS at all. Keep `AllowOrigins` a plain YAML list. Its entries may use `!Sub`. Probe checks 4 to 7 read the headers.
+- **Route methods.** A route with the method `ANY` sends the browser's preflight to the JWT authorizer, which answers 401. Each function has one `GET` route and one `POST` route, and API Gateway answers the preflight itself. A new method needs a new route, a new entry in `AllowMethods` and a new row in probe check 8.
+- **Access tokens.** The JWT authorizer accepts an access token as well as an ID token. An access token has no `email` and no `name`. Both services must answer 401 `UNAUTHENTICATED` to a token whose `token_use` is not `id`. Probe checks 15 and 16 fail the deploy of a build that accepts one.
+- **Log format.** Logs Insights finds the JSON lines with `filter event = '...'`. That was measured with the default Lambda log format, and nobody measured it with `LogFormat: JSON`. So keep the default format on every function. The dashboard queries depend on this filter.

@@ -1,5 +1,7 @@
 # Rajai: work split for three people
 
+**The times in this file have passed.** Every time in the task table and in the checkpoint table below comes from the first plan. The current times are in section 4 of `docs/P1-PLAN.md`.
+
 This file assigns the work in `plan.md` to three people. The plan was written for four lanes (A, B, C, D). The four lanes stay exactly as they are: same paths, same branch prefixes, same lane guard in CI. Only the mapping of lanes to people changes. One person now covers two lanes.
 
 | Person | Name | Owns | Branch prefixes they push |

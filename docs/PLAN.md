@@ -21,8 +21,8 @@
 - **Separate lockfiles.** Each lane directory has its own `package.json` and lockfile. The repo has no root workspace, so two lanes never edit one lockfile.
 - **The contract is frozen at CP0.** A later change to `packages/contracts` is its own pull request labelled `contract`, and all three people acknowledge it in the team chat before it merges.
 - **One Region.** Every AWS resource goes in the Region of the project that deploys it. The template names no Region and no account id. No VPC, NAT gateway, EC2 instance or RDS database.
-- **Closed by default.** Every route except `GET /health` needs a Cognito token. No IAM statement pairs a write action with `Resource: "*"`. The rule covers the statements this repo writes. SAM attaches the AWS managed policy `AWSLambdaBasicExecutionRole` to each function role, and that policy allows `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` on `*`. `DynamoDBCrudPolicy` on the api role also allows `Scan`, `DeleteItem` and batch writes, on the one table. **Waiting for the team's answer:** the team says yes or no to this exception on the D0 pull request, and release R1 waits for the answer. If the team says no, lane A opens a pull request that writes the three roles (`docs/P1-PLAN.md`, section 3 row 18). CORS allows only the hosted web origin and `http://localhost:5173`.
-- **Logging is part of every task.** One JSON line per event from section 5.9, each with `requestId`. Never log tokens, emails, names, handoff codes, job text or exact drop-off places.
+- **Closed by default.** Every route except `GET /health` needs a Cognito token. Who may sign up is a separate setting, and each stage has its own. A closed stage accepts only the email domains in its list. An open stage accepts every email domain (sections 5.1 and 5.8). No IAM statement pairs a write action with `Resource: "*"`. The rule covers the statements this repo writes. SAM attaches the AWS managed policy `AWSLambdaBasicExecutionRole` to each function role, and that policy allows `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` on `*`. `DynamoDBCrudPolicy` on the api role also allows `Scan`, `DeleteItem` and batch writes, on the one table. **Waiting for the team's answer:** the team says yes or no to this exception on the D0 pull request, and release R1 waits for the answer. If the team says no, lane A opens a pull request that writes the three roles (`docs/P1-PLAN.md`, section 3 row 18). CORS allows only the hosted web origin and `http://localhost:5173`.
+- **Logging is part of every task.** One JSON line per event from section 5.9, each with `requestId`. Never log tokens, emails, names, handoff codes, job text, exact drop-off places, or the `lat` or `lon` of a job or of a person.
 - **No weakened checks.** Never edit, skip or delete a test to get a green run. If a test or a rule in this plan looks wrong, stop and say so in the team chat.
 - **No secrets in the repo.** `.env*` files are ignored by git. Docs contain no AWS account id.
 - **No AI attribution in commits.** The README and the writeup list the AI tools used, which is what the rules ask for.
@@ -46,14 +46,14 @@ The five conditions most likely to hurt a real user, each pinned to the task tha
 
 **The core loop (P0).** Everything here must run on AWS by Saturday 23:30.
 
-1. Sign up with a college email address. Other domains are refused.
-2. Post a job: what, pickup place, drop-off area, price, deadline.
-3. Browse the feed of open jobs on your campus.
+1. Sign up with an email address. A closed stage accepts only its listed college domains. An open stage accepts every domain, so a judge with any address can sign up.
+2. Post a job: what, pickup, drop-off area, price, deadline. You may add your place. The feed then puts the job first for people near you.
+3. Browse the feed of open jobs on your board. If you share your place, the nearest jobs come first and a job more than 4 km away is left out.
 4. Claim a job at its listed price, or offer a different price and haggle in turns.
 5. The poster sees a 4-digit code. The runner enters it at the door and the job closes.
 6. A post that asks for a refused item is rejected with a reason.
 
-**P1, Sunday morning.** A sentence box that fills the form ("milk from the parlour to BH-3 by 9 for 20"). A winter strip with the campus temperature and a cold tip. Thumbs up or down after a job. A CloudWatch dashboard for the video.
+**P1, Sunday morning.** A sentence box that fills the form ("milk from the parlour to BH-3 by 9 for 20"). A winter strip with the temperature at your place and a cold tip. Thumbs up or down after a job. A CloudWatch dashboard for the video.
 
 **P2, only if CP3 is green.** Push updates. A UPI pay link. "I am going out anyway" trips.
 
@@ -135,7 +135,7 @@ The Region and the profile in the block are those of P1's project. A teammate wh
 flowchart LR
   Phone[React app on a phone] --> Amp[Amplify Hosting]
   Phone -->|sign in| Cog[Cognito user pool]
-  Cog --> Pre[Lambda: pre-sign-up, college domains only]
+  Cog --> Pre[Lambda: pre-sign-up, the domain list of the stage]
   Phone -->|ID token| Api[API Gateway HTTP API with JWT authorizer]
   Api -->|/v1/*| Core[Lambda: api, owns every job and offer write]
   Api -->|/v1/assist/*| Assist[Lambda: assist]
@@ -152,7 +152,7 @@ flowchart LR
 | API front door | API Gateway HTTP API with a Cognito JWT authorizer | It checks the token before our code runs, and it costs less than REST API | Lambda Web Functions run a Node server on Lambda, but they are a newer path with their own CLI. They sit outside API Gateway, so our own code would verify tokens |
 | Compute | Two on-demand Lambda functions, each with an internal router | Traffic is a few requests a minute with long idle gaps. One function per lane means nobody edits the template after Phase 0 | One function per route puts 15 entries in a template that three lanes would edit |
 | Data | One DynamoDB table, on-demand, three generic indexes | Every rule is a condition on one write or one transaction. No connection pool and no VPC | PostgreSQL on RDS needs an always-on instance and a VPC |
-| Sign-in | Cognito user pool, college email only | A verified college identity is the safety story | Hand-rolled tokens cost hireflow a session-length problem (its decision 17) |
+| Sign-in | Cognito user pool. A stage is closed to its listed college domains, or open to every domain | On a closed stage, a verified college identity is the safety story. A judge has no college address, so the stage that judges use is open (section 5.1) | Hand-rolled tokens cost hireflow a session-length problem (its decision 17) |
 | Live updates | Poll every 4 seconds | The loser of a race learns it from the answer to their own tap, so the demo needs no push | A WebSocket API is a day of work for a nicer feed. It is P2 |
 | Infrastructure as code | AWS SAM | SAM CLI is on the event's own open-source list, and our agents carry SAM tools | CDK works too, but it is a second model to learn for no gain at this size |
 | Sentence parsing | Rules by default, Bedrock behind a flag | Bedrock calls are refused in the owner's project today (section 9) | Strands Agents is on the event list, but it brings an agent loop and a second runtime for one extraction call |
@@ -198,7 +198,7 @@ type OfferStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN';
 
 interface Job {
   jobId: string;          // ULID
-  campus: string;         // the poster's email domain
+  campus: string;         // the poster's board: an email domain or 'open' (Boards, below)
   kind: JobKind;
   title: string;          // 3 to 80 characters
   details: string;        // 0 to 280
@@ -214,6 +214,7 @@ interface Job {
   handoffCode?: string;   // 4 digits, only the poster sees it
   version: number;        // starts at 1 and rises by 1 on every write
   createdAt: string; updatedAt: string;
+  distanceKm?: number;    // one decimal. Only in a feed answer, on a job with a place, for a caller who sent a place
 }
 
 interface Proposal { by: Party; price: number; note: string; at: string }  // note 0 to 140
@@ -231,13 +232,27 @@ interface JobDraft {
 }
 ```
 
-`CreateJobInput` is `kind`, `title`, `details`, `pickup`, `dropArea`, `dropExact`, `listedPrice` and `deadline`. A job is expired when its status is `OPEN` and its deadline has passed. Expiry is computed on read and never stored.
+`CreateJobInput` is `kind`, `title`, `details`, `pickup`, `dropArea`, `dropExact`, `listedPrice` and `deadline`, and the optional pair `lat` and `lon`. A job is expired when its status is `OPEN` and its deadline has passed. Expiry is computed on read and never stored.
+
+**Boards.** A board is the set of jobs with one value of `campus`. A person reads the feed of one board, their own. The field keeps its name and its position in the table keys (section 5.6). `resolveBoard` (section 5.7) gives `campus` its value from three values: the domain of the caller's email, the stage's list of domains and the smoke domain (section 5.8). The domain is the lower-cased text after the last `@` of the `email` claim.
+
+| Stage | The person's email domain | `campus` |
+|---|---|---|
+| Closed. The list has no `*` | Any domain that could sign up | The domain |
+| Open. The list has a `*` | A domain in the list, or the smoke domain | The domain |
+| Open | Any other domain | `open` |
+
+`open` has no dot. A college domain always has one, so `open` never equals a listed domain. Lane A keeps sample jobs on the `open` board (task A4), so a judge who signs up with any address sees a board with jobs on it.
+
+**A place.** A place is a `lat` and a `lon` in decimal degrees. On `CreateJobInput` both are optional numbers, and they come together. `lat` runs from -90 to 90 and `lon` from -180 to 180. Anything else is 400 `VALIDATION_FAILED` with `fields`: one value without the other, a value outside its limits, or a value that is not a number. The API rounds both to two decimals, about 1.1 km, before it stores them. No answer carries the `lat` or the `lon` of a job, and `Job` has neither field. A job posted without a place gets none. The default place of a stage (section 5.8) is for the weather route only.
+
+**If time runs short, the place is dropped and the open board stays.** Lane B then builds only `OPEN_BOARD` and `resolveBoard`, and lane C changes only the sign-up hint. Nobody builds `lat` and `lon` on `CreateJobInput`, `distanceKm` on `Job`, `Point`, `FEED_RADIUS_KM`, the function `distanceKm` or the feed's two query values. The feed is then the row "No place" of section 5.4 for every caller. A judge can still sign up and sees the `open` board.
 
 ### 5.2 Job transitions
 
 | Action | Who | From | To | Condition on the write |
 |---|---|---|---|---|
-| post | any signed-in student | none | OPEN | The text passes `checkPolicy` |
+| post | anyone signed in | none | OPEN | The text passes `checkPolicy` |
 | claim | anyone but the poster | OPEN | ASSIGNED | Not expired. `agreedPrice` becomes `listedPrice` |
 | accept offer | the party who did not make the latest proposal | OPEN | ASSIGNED | The offer is PENDING and its `version` matches. One transaction covers the job and the offer |
 | pickup | runner | ASSIGNED | PICKED_UP | |
@@ -262,13 +277,13 @@ When a job leaves OPEN, the other pending offers are shown as closed because the
 
 ### 5.4 HTTP API
 
-Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email` and `name` from the verified claims. The campus is the email's domain. A token whose `token_use` is not `id` gets 401 `UNAUTHENTICATED` from both services. The JWT authorizer also accepts a Cognito access token, and that token has no `email` claim (`docs/P1-PLAN.md`, fact 6 and section 3 row 11).
+Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email` and `name` from the verified claims. `campus` is the caller's board, which `resolveBoard` gives from the domain of `email` (section 5.1). A token whose `token_use` is not `id` gets 401 `UNAUTHENTICATED` from both services. The JWT authorizer also accepts a Cognito access token, and that token has no `email` claim (`docs/P1-PLAN.md`, fact 6 and section 3 row 11).
 
 | Method and path | Body | Success | Errors |
 |---|---|---|---|
 | GET `/health` | | 200 `{ ok, stage }` | |
-| POST `/v1/jobs` | `CreateJobInput` | 201 `{ job }` | 400 VALIDATION_FAILED, 422 ITEM_BLOCKED |
-| GET `/v1/jobs?cursor=` | | 200 `{ jobs, nextCursor }`, open and unexpired, newest first, caller's campus | |
+| POST `/v1/jobs` | `CreateJobInput`, with a place or without one | 201 `{ job }`. The job is on the caller's board. The answer has no `lat` and no `lon` | 400 VALIDATION_FAILED, 422 ITEM_BLOCKED |
+| GET `/v1/jobs?cursor=&lat=&lon=` | | 200 `{ jobs, nextCursor }`, open and unexpired, from the caller's board. "The feed" below this table gives the filter and the order | 400 VALIDATION_FAILED |
 | GET `/v1/jobs/mine` | | 200 `{ posted, running, offered }` | |
 | GET `/v1/jobs/{jobId}` | | 200 `{ job, offers }`. The poster sees every offer. A runner sees only their own | 404 NOT_FOUND |
 | POST `/v1/jobs/{jobId}/claim` | | 200 `{ job }` | 403 OWN_JOB, 409 JOB_NOT_OPEN |
@@ -280,7 +295,16 @@ Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. T
 | POST `/v1/jobs/{jobId}/handoff` | `{ code }` | 200 `{ job }` | 422 BAD_CODE, 423 CODE_LOCKED, 409 BAD_STATE |
 | POST `/v1/jobs/{jobId}/release` and `/cancel` | | 200 `{ job }` | 409 BAD_STATE |
 | POST `/v1/assist/parse` | `{ text }` | 200 `{ draft, blocked? }` | 400 VALIDATION_FAILED |
-| GET `/v1/assist/weather?lat=&lon=` | | 200 `{ tempC, condition, coldTip, at }`. Both values are optional: the route rounds them to one decimal, and with neither it falls back to the stack's default place | 400 VALIDATION_FAILED, 503 UPSTREAM_DOWN |
+| GET `/v1/assist/weather?lat=&lon=` | | 200 `{ tempC, condition, coldTip, at }`. Both values are optional: the route rounds them to one decimal, and with neither it uses the default place of the stage (section 5.8). A stage with no default place answers 400 to a call with neither | 400 VALIDATION_FAILED, 503 UPSTREAM_DOWN |
+
+**The feed.** `lat` and `lon` on `GET /v1/jobs` are the caller's place. Both are optional, and they come together, as plain decimals such as `28.61`. They have the limits of section 5.1. One value without the other, or a bad value, is 400 `VALIDATION_FAILED` with `fields`. The web app sends two decimals and nothing more exact.
+
+| The caller sends | A job with a place | A job with no place | Order |
+|---|---|---|---|
+| A place | Left out when it is more than 4 km away (`FEED_RADIUS_KM`). Kept otherwise, and it then carries `distanceKm` with one decimal | Kept, with no `distanceKm` | Jobs with a `distanceKm` come first, nearest first. The others follow, newest first |
+| No place | Kept, with no `distanceKm` | Kept, with no `distanceKm` | Newest first |
+
+The distance runs from the caller's place to the stored place of the job. The function `distanceKm` of section 5.7 computes it. The API compares the unrounded distance with `FEED_RADIUS_KM`, and rounds it to one decimal for the answer. The order uses the rounded `distanceKm`, and two jobs with the same `distanceKm` come newest first. The filter and the order work on one page of the feed query at a time (section 5.6).
 
 ### 5.5 Errors
 
@@ -305,7 +329,11 @@ The template creates one table with `PK`, `SK` and three indexes named `GSI1`, `
 | Offer | `JOB#<jobId>` | `OFFER#<runnerId>` | | `USER#<runnerId>` and `<createdAt>#OFFER#<jobId>` | |
 | Weather cache | `WEATHER#<lat>,<lon>`, rounded to one decimal | `LATEST` | | | |
 
-The feed queries GSI1 and drops expired jobs in code. "Mine" queries GSI2 for jobs posted and offers made, and GSI3 for jobs being run.
+`<campus>` is the board, so the open jobs of the `open` board have the GSI1 partition key `OPEN#open`.
+
+A job item stores the place of the job as `lat` and `lon`. They are two plain number attributes, rounded to two decimals, and an item has both or neither. They are in no key of the table and in no key of an index. `distanceKm` is never stored. The feed computes it for each call.
+
+The feed queries GSI1 one page at a time, newest first, and drops expired jobs in code. With a caller's place it also drops the jobs that are too far and orders the rest, in code and inside that page (section 5.4). So a page can hold fewer jobs than the query read, or none, while `nextCursor` still points at more. The order by distance holds inside one page and not across pages. "Mine" queries GSI2 for jobs posted and offers made, and GSI3 for jobs being run.
 
 ### 5.7 Shared functions
 
@@ -318,6 +346,11 @@ function viewJob(job: Job, viewerId: string): Job;   // strips handoffCode and d
 type Action = 'claim' | 'offer' | 'counter' | 'accept' | 'decline' | 'withdraw'
             | 'pickup' | 'handoff' | 'release' | 'cancel';
 function nextActions(job: Job, offer: Offer | undefined, viewerId: string, now: Date): Action[];
+const OPEN_BOARD = 'open';
+const FEED_RADIUS_KM = 4;
+type Point = { lat: number; lon: number };
+function resolveBoard(emailDomain: string, listed: readonly string[], smokeDomain: string): string;
+function distanceKm(a: Point, b: Point): number;   // great-circle distance
 
 // packages/policy
 type PolicyCategory = 'TOBACCO' | 'ALCOHOL' | 'VAPE' | 'DRUGS' | 'WEAPONS' | 'PROXY';
@@ -327,13 +360,15 @@ function checkPolicy(text: string):
 
 The API uses `nextActions` to authorise a request, and the web app uses it to decide which buttons to show. One function answers both.
 
+`resolveBoard` is the table of section 5.1. `listed` is the stage's list of domains, with its `*` when the stage is open, and `smokeDomain` is the smoke domain (section 5.8). The function `distanceKm` returns kilometres and does not round. The field `distanceKm` of a `Job` is that number, rounded to one decimal by the API.
+
 ### 5.8 Names
 
 - **Stack:** `oddjobs-<stage>`. Stages are `prod` and `dev-<name>`. P1 has three dev stages. `dev-<name>` is track A's. `dev-<name>d` is track D's. `dev-<name>r` is the rehearsal stage, and only a release deploys to it (section 2).
 - **Resources:** `Table`, `UserPool`, `UserPoolClient`, `PreSignUpFunction`, `HttpApi`, `ApiFunction`, `AssistFunction`.
 - **Stack outputs:** `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `TableName`, `BuildSha`, `ApiLogGroupName`, `AssistLogGroupName`, `PreSignUpLogGroupName`, and from A3 `WebUrl` and `WebAppId`.
-- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `your-college.ac.in`), `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`, `BuildSha`, and from A5 `ShowDashboard`. No `AllowedOrigins` parameter exists. The template lists the allowed origins itself: `http://localhost:5173` and the stack's own Amplify origin.
-- **Lambda environment:** `TABLE_NAME`, `STAGE`, `BUILD_SHA`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`. Every function has `BUILD_SHA`. No function reads `ALLOWED_ORIGINS` or sets a CORS header, because API Gateway adds the CORS headers and ignores CORS headers from a function.
+- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `<college-domain>`), `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`, `BuildSha`, and from A5 `ShowDashboard`. `AllowedEmailDomains` is the stage's list of domains, with commas between them. The list may hold a `*`, and the stage is then open (section 5.1). `CampusLat` and `CampusLon` are the default place of the stage, for example `28.61` and `77.21`. The weather route uses it for a caller who sends no place. It is the place of no job and of no board. No `AllowedOrigins` parameter exists. The template lists the allowed origins itself: `http://localhost:5173` and the stack's own Amplify origin.
+- **Lambda environment:** `TABLE_NAME`, `STAGE`, `BUILD_SHA`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`, `ALLOWED_EMAIL_DOMAINS`, `SMOKE_EMAIL_DOMAIN`. Every function has `BUILD_SHA`. `ALLOWED_EMAIL_DOMAINS` holds the value of `AllowedEmailDomains`, and `SMOKE_EMAIL_DOMAIN` holds `smoke.oddjobs.test`. `PreSignUpFunction` reads both to accept or refuse a sign-up. `ApiFunction` reads both to give `campus` its value with `resolveBoard`. `AssistFunction` reads `CAMPUS_LAT` and `CAMPUS_LON`. No function reads `ALLOWED_ORIGINS` or sets a CORS header, because API Gateway adds the CORS headers and ignores CORS headers from a function.
 - **Stack policy:** `infra/stack-policy.json`. On prod it makes CloudFormation refuse an update that would replace or delete `Table` or `UserPool`.
 - **Web build environment:** `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID`, `VITE_REGION`.
 
@@ -350,11 +385,11 @@ The API uses `nextActions` to authorise a request, and the web app uses it to de
 | `weather.fetch` | cache (hit, miss or stale), place (query or default), ms, cacheError (get or put, only when a cache call failed), cacheErrorName |
 | `weather.upstream_error` | reason, upstreamStatus, ms |
 
-Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`. `stale` means that Open-Meteo failed and the route served a reading up to 3 hours old.
+Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`. No line holds a `lat` or a `lon`, of a job or of a caller. `stale` means that Open-Meteo failed and the route served a reading up to 3 hours old.
 
 ### 5.10 Smoke steps
 
-`node scripts/smoke.mjs --stage <stage>` runs these against the stack of that stage, and reads the API URL and the pool from the stack outputs. It runs with eleven seeded users, a poster and ten runners, on the reserved domain `smoke.oddjobs.test`. The pre-sign-up trigger allows that domain only for a user that the admin API creates, so a smoke job never reaches a real student's feed. It prints PASS or FAIL per step and exits with the number of failures.
+`node scripts/smoke.mjs --stage <stage>` runs these against the stack of that stage, and reads the API URL and the pool from the stack outputs. It runs with eleven seeded users, a poster and ten runners, on the reserved domain `smoke.oddjobs.test`. The pre-sign-up trigger allows that domain only for a user that the admin API creates, and the domain keeps a board of its own on a closed and on an open stage (section 5.1), so a smoke job never reaches a real person's feed. The smoke users post no place and send none, so the ten steps are the same on both kinds of stage. It prints PASS or FAIL per step and exits with the number of failures.
 
 1. `GET /health` answers 200.
 2. `GET /v1/jobs` with no token answers 401.
@@ -449,6 +484,8 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 
 See section A2 of `docs/P1-PLAN.md`.
 
+- [ ] **Open stage:** the pre-sign-up trigger accepts every domain when `AllowedEmailDomains` holds a `*`. The smoke domain stays as section 5.10 has it. `ApiFunction` gets `ALLOWED_EMAIL_DOMAINS` and `SMOKE_EMAIL_DOMAIN` (section 5.8).
+
 **A3. Hosting**
 
 See section A3 of `docs/P1-PLAN.md`.
@@ -456,6 +493,8 @@ See section A3 of `docs/P1-PLAN.md`.
 **A4. Smoke and seed scripts**
 
 See section A4 of `docs/P1-PLAN.md`.
+
+- [ ] **Sample jobs:** on an open stage, `seed.mjs` posts sample jobs on the `open` board. They carry no place, so the feed keeps them for a caller at any place (section 5.4). A deadline is at most 24 hours ahead (section 5.1), so the script posts them again before their deadlines pass.
 
 **A5. Evidence for the video (Sunday)**
 
@@ -470,6 +509,7 @@ See section A5 of `docs/P1-PLAN.md`.
 - [ ] **Unit:** a table test over every pair of statuses asserts `canMove` is true for exactly the pairs in 5.2. `viewJob` hides `handoffCode` from everyone but the poster, and `dropExact` from everyone but the poster and the assigned runner. `nextActions` gives a poster no `claim` on their own job and gives nobody `accept` on their own latest proposal.
 - [ ] **Live:** `services/api` imports one type and one schema from contracts, and it builds. C1 proves the same for `web`, and D3b proves it for `services/assist` (`docs/P1-PLAN.md`, section 3 row 23).
 - [ ] **Perf:** skip.
+- [ ] **Board and place:** the additions of sections 5.1 and 5.7 belong to this task: `OPEN_BOARD`, `resolveBoard`, `FEED_RADIUS_KM`, `Point`, the function `distanceKm`, `lat` and `lon` on `CreateJobInput`, and `distanceKm` on `Job`. `readCaller` sets `campus` with `resolveBoard`. Unit: one case for each row of the board table, and `distanceKm` between two points whose distance is known. If the place is cut (section 5.1), only `OPEN_BOARD`, `resolveBoard`, its cases and the `readCaller` line stay.
 
 **B2. Post, read, feed**
 - [ ] **Files:** `services/api/src/**`.
@@ -478,6 +518,7 @@ See section A5 of `docs/P1-PLAN.md`.
 - [ ] **Unit:** invalid input answers 400 with field names. Blocked text answers 422 ITEM_BLOCKED. An expired job is absent from the feed.
 - [ ] **Live:** an integration test on the dev stack's table posts a job, reads it by key and reads it through GSI1. Then `curl` with a real token against the dev stack.
 - [ ] **Perf:** skip: smoke measures the feed.
+- [ ] **Place:** `POST /v1/jobs` checks `lat` and `lon` and stores them rounded to two decimals (sections 5.1 and 5.6). `GET /v1/jobs` takes the caller's `lat` and `lon`, and filters and orders as "The feed" of section 5.4 says. Unit: a lone `lat` answers 400 on both routes. A job 3.9 km away is kept and carries `distanceKm`, and a job 4.1 km away is left out. A job with no place is kept. The order is the order of section 5.4. No answer and no log line holds a `lat` or a `lon`. This box goes if the place is cut (section 5.1).
 
 **B3. Claim, with the race proven**
 - [ ] **Files:** `services/api/src/**`, `services/api/test/claim-race.int.test.ts`.
@@ -519,14 +560,16 @@ See section A5 of `docs/P1-PLAN.md`.
 - [ ] **Unit:** a response that breaks the schema becomes a typed error, not a crash.
 - [ ] **Live:** drive a real browser at 390 px through sign-in and the feed, on mocks.
 - [ ] **Perf:** skip.
+- [ ] **Sign-up hint:** the sign-up form does not say that only a college address works, because an open stage accepts every domain. A closed stage still refuses a domain outside its list, and the page shows that refusal when it comes (`docs/P1-PLAN.md`, section 3, "For P3"). This box stays if the place is cut.
 
 **C2. Feed and post form (review-gated)**
 - [ ] **Files:** `web/**`.
 - [ ] **Change:** feed cards with title, pickup, drop area, price and time left, refreshed every 4 seconds. A post form with inline validation from the schema, and the ITEM_BLOCKED reason shown beside the text field.
-- [ ] **Result you see:** a posted job appears at the top of the feed within one poll.
+- [ ] **Result you see:** a posted job appears in the feed within one poll. It is at the top when the feed call carries no place.
 - [ ] **Unit:** the form blocks an invalid submit and shows the server's field errors. The feed hides expired jobs.
 - [ ] **Live:** post a job in a real browser on mocks.
 - [ ] **Perf:** skip.
+- [ ] **Place:** the app asks for the person's place once, with one sentence that says why. It rounds `lat` and `lon` to two decimals in the browser with `toFixed(2)`, and sends nothing more exact. The feed call carries the place, and a card shows "1.2 km away" when its job has a `distanceKm`. The post form has a box "Show this job to people near me", and a post carries the place, as two numbers, only when that box is ticked. The app works when the person says no. The feed call and the post then carry no place, and no card shows a distance. This box goes if the place is cut (section 5.1).
 
 **C3. Job page: claim and haggle (review-gated)**
 - [ ] **Files:** `web/**`.
@@ -554,11 +597,12 @@ See section A5 of `docs/P1-PLAN.md`.
 
 **C6. Winter strip, sentence box, polish (P1, review-gated)**
 - [ ] **Files:** `web/**`.
-- [ ] **Change:** a strip with the campus temperature and the cold tip. A sentence box that fills the post form from `/v1/assist/parse` and leaves the poster to confirm. Empty and loading states. The top three fixes from the pilot.
+- [ ] **Change:** a strip with the temperature at the person's place and the cold tip. A sentence box that fills the post form from `/v1/assist/parse` and leaves the poster to confirm. Empty and loading states. The top three fixes from the pilot.
 - [ ] **Result you see:** typing one sentence fills four fields.
 - [ ] **Unit:** when the assist call fails, the form still works by hand.
 - [ ] **Live:** before the merge, on a real phone against a dev stage. Prod shows it at release R4.
 - [ ] **Perf:** skip.
+- [ ] **Weather strip:** call `GET /v1/assist/weather?lat=<lat>&lon=<lon>` with the same two-decimal values that the feed call carries. When the person gave no place, or the place is cut, leave both values out. The route then uses the default place of the stage. 400 `VALIDATION_FAILED` means that the stage has no default place, or that a value is bad. Hide the strip. 503 `UPSTREAM_DOWN` means that Open-Meteo failed and no reading under 3 hours old exists. Show a fixed line. Show "Weather data by Open-Meteo.com" as a link to `https://open-meteo.com/` beside the strip.
 
 ### Lane D: trust, demo and entry
 
@@ -613,6 +657,10 @@ Cut. See section D4 of `docs/P1-PLAN.md`.
 | Amplify Hosting without a GitHub connection | Measured on the prototype on 19 December (`docs/P1-PLAN.md`, fact 13). Amplify takes a zip: `create-deployment`, a `PUT` of the zip, `start-deployment`, then `get-job` reported `SUCCEED` after 21 s. `/`, `/jobs/abc` and `/assets/app.js` answered 200. So A3 deploys the web app from a machine, and Amplify builds nothing from the repo | A3's deploy scenario | A3 | P1 tells the team at once. No second host is planned (`docs/P1-PLAN.md`, section A3) |
 | The submission form | Not linked on the public page at 12:17 on 19 December | Gate in section 3 | CP0 | Ask in the event's Builder Center space and on Discord |
 | The winter link | Thin. An earlier review of this idea called it the weakest fit of five | The pilot. Real jobs posted on a cold night are the argument | CP3 | Lead the video with the moment, not the feature list |
+| A place is whatever the browser sends | The API checks only the limits of `lat` and `lon`. A person can send any place. They can then read the feed around any point and post a job at any point. Feed calls from three chosen places also give the stored place of a job, to its two decimals, although no answer carries it | None is planned | Not set | The 4 km rule sorts and shortens a feed. It is no safety rule. Say so in the writeup |
+| The order by distance | The feed filters and orders one page of its query at a time (section 5.6). Nearest first holds inside a page and not across pages. A page can come back short, or empty, while `nextCursor` points at more | A feed call with a place on a board that has more open jobs than one page | Not set | Accept it for the entry and say so in the writeup |
+| Who is on the `open` board | Anyone whose email address gets the code can sign up on an open stage. The safety story of section 4, a verified college identity, holds only on a closed stage | None is planned | Not set | Say so in the writeup |
+| A judge's sign-up on an open stage | Not run yet. The pool's own sender stops at 50 emails a day for the whole AWS project (`docs/P1-PLAN.md`, fact 28), and every sign-up costs one. Nobody knows how many sign-ups an open stage gets | A sign-up on an open stage with an address outside the list, which then shows the sample jobs of the `open` board. No task has this as a box yet | Not set | Past 50 emails in a day, a new person gets no code that day |
 
 If AWS calls that worked before start failing with "Access Denied", the owner checks AWS Settings, Billing, for a spend limit.
 

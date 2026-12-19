@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>oddjobs proto</title>
+<p>oddjobs-proto-marker</p>
+<pre id="out">running</pre>
+<script>
+  // Prototype only. Calls the API from the hosted origin so a real browser enforces CORS.
+  const api = 'https://3nxzep8iuh.execute-api.ap-southeast-2.amazonaws.com';
+  const out = [];
+  const probe = async (name, path, init) => {
+    try {
+      const res = await fetch(api + path, init);
+      out.push(name + '=status ' + res.status);
+    } catch (err) {
+      out.push(name + '=BLOCKED ' + err.message);
+    }
+  };
+  (async () => {
+    await probe('health', '/health');
+    await probe('get-no-token', '/v1/jobs');
+    await probe('get-junk-token', '/v1/jobs', { headers: { authorization: 'Bearer junk' } });
+    await probe('post-junk-token', '/v1/jobs', {
+      method: 'POST',
+      headers: { authorization: 'Bearer junk', 'content-type': 'application/json' },
+      body: '{}',
+    });
+    document.getElementById('out').textContent = 'BROWSER_RESULT ' + out.join(' | ');
+  })();
+</script>

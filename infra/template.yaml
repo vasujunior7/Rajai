@@ -1,0 +1,266 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: oddjobs. The table, the user pool with its college-email trigger, the HTTP API and three functions. Deploy it with scripts/deploy.mjs only.
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedPattern: ^(prod|dev-[a-z0-9]{1,12})$
+    Description: prod, or dev-<name> with 1 to 12 lower-case letters and digits. It has no default, so a deploy must name its stage.
+  AllowedEmailDomains:
+    Type: String
+    Description: Comma-separated email domains that may sign up.
+  CampusLat:
+    Type: String
+    Description: Campus latitude, to two decimals.
+  CampusLon:
+    Type: String
+    Description: Campus longitude, to two decimals.
+  AssistModelId:
+    Type: String
+    Default: ''
+    Description: Empty means that the assist service uses its rules only.
+  BuildSha:
+    Type: String
+    Default: unknown
+    Description: The commit that the functions were built from. scripts/deploy.mjs sets it and reads it back from each function.
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    Handler: index.handler
+
+Resources:
+  # After the first prod release, never rename Table, UserPool, UserPoolClient
+  # or HttpApi, and never change the table's KeySchema. A rename deletes the
+  # resource and creates an empty one.
+  Table:
+    Type: AWS::DynamoDB::Table
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+        - { AttributeName: GSI1PK, AttributeType: S }
+        - { AttributeName: GSI1SK, AttributeType: S }
+        - { AttributeName: GSI2PK, AttributeType: S }
+        - { AttributeName: GSI2SK, AttributeType: S }
+        - { AttributeName: GSI3PK, AttributeType: S }
+        - { AttributeName: GSI3SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - { AttributeName: GSI1PK, KeyType: HASH }
+            - { AttributeName: GSI1SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: GSI2
+          KeySchema:
+            - { AttributeName: GSI2PK, KeyType: HASH }
+            - { AttributeName: GSI2SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: GSI3
+          KeySchema:
+            - { AttributeName: GSI3PK, KeyType: HASH }
+            - { AttributeName: GSI3SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+  PreSignUpLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  PreSignUpFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../services/auth-trigger/dist/
+      LoggingConfig:
+        LogGroup: !Ref PreSignUpLogGroup
+      Environment:
+        Variables:
+          ALLOWED_EMAIL_DOMAINS: !Ref AllowedEmailDomains
+          SMOKE_EMAIL_DOMAIN: smoke.oddjobs.test
+          STAGE: !Ref Stage
+          BUILD_SHA: !Ref BuildSha
+
+  PreSignUpPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt PreSignUpFunction.Arn
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt UserPool.Arn
+
+  # Cognito cannot change UsernameAttributes or Schema on a live pool. An
+  # update that edits either one fails and rolls back.
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    UpdateReplacePolicy: Retain
+    DeletionPolicy: Delete
+    Properties:
+      UserPoolName: !Sub oddjobs-${Stage}
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Schema:
+        # A campus is the domain of the email claim, and the trigger checks the
+        # domain only at sign-up. So the address is fixed at sign-up.
+        - { Name: email, AttributeDataType: String, Required: true, Mutable: false }
+        - { Name: name, AttributeDataType: String, Required: true, Mutable: true }
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireUppercase: false
+          RequireSymbols: false
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - { Name: verified_email, Priority: 1 }
+      LambdaConfig:
+        PreSignUp: !GetAtt PreSignUpFunction.Arn
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: web
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_ADMIN_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+      PreventUserExistenceErrors: ENABLED
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        # A plain YAML list. With !Split here, the API deploys with no CORS at
+        # all and neither the lint nor the deploy fails.
+        AllowOrigins:
+          - http://localhost:5173
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 600
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience:
+                - !Ref UserPoolClient
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  # Each function has a GET route and a POST route. A route with the method
+  # ANY answers the browser's preflight with 401 from the authorizer.
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../services/api/dist/
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+          STAGE: !Ref Stage
+          BUILD_SHA: !Ref BuildSha
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /health
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        V1Get:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/{proxy+}
+            Method: GET
+        V1Post:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/{proxy+}
+            Method: POST
+
+  AssistLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  AssistFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../services/assist/dist/
+      LoggingConfig:
+        LogGroup: !Ref AssistLogGroup
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+          STAGE: !Ref Stage
+          ASSIST_MODEL_ID: !Ref AssistModelId
+          CAMPUS_LAT: !Ref CampusLat
+          CAMPUS_LON: !Ref CampusLon
+          BUILD_SHA: !Ref BuildSha
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource: !GetAtt Table.Arn
+              Condition:
+                ForAllValues:StringLike:
+                  dynamodb:LeadingKeys:
+                    - WEATHER#*
+      Events:
+        AssistGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/assist/{proxy+}
+            Method: GET
+        AssistPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /v1/assist/{proxy+}
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  TableName:
+    Value: !Ref Table
+  BuildSha:
+    Value: !Ref BuildSha
+  ApiLogGroupName:
+    Value: !Ref ApiLogGroup
+  AssistLogGroupName:
+    Value: !Ref AssistLogGroup
+  PreSignUpLogGroupName:
+    Value: !Ref PreSignUpLogGroup

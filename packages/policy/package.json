@@ -6,7 +6,7 @@
   "main": "src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit && vitest run"
+    "test": "tsc --noEmit && vitest run --silent=false"
   },
   "devDependencies": {
     "typescript": "7.1.2",

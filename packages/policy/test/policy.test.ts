@@ -227,6 +227,12 @@ describe('rule 1: normalising and tokens', () => {
     expect(checkPolicy('२सिगरेट')).toMatchObject({ allowed: false, category: 'TOBACCO' });
   });
 
+  // A Devanagari letter carries its vowel sign as a mark, so the number touches the mark.
+  it('splits a number from a word that ends in a vowel sign', () => {
+    expect(checkPolicy('दारू2 बोतल')).toStrictEqual({ allowed: false, category: 'ALCOHOL', matched: 'दारू' });
+    expect(checkPolicy('बीड़ी10')).toMatchObject({ allowed: false, category: 'TOBACCO' });
+  });
+
   it('reads every character outside letters, marks and numbers as a space', () => {
     expect(checkPolicy('old_monk')).toMatchObject({ allowed: false, category: 'ALCOHOL' });
     expect(checkPolicy('ek-sutta/2')).toMatchObject({ allowed: false, category: 'TOBACCO' });
@@ -308,7 +314,8 @@ describe('perf', () => {
     'Need 2 packets of Maggi, 1 glass bottle of milk and a Classmate notebook from the parlour by 9pm. And bring the hot glue gun and the proxy server notes for CN lab from Riya in BH2 room 214, charger and data cable too. Will pay Rs 40, and 10 extra if it rains. Call me at the gate.';
   const calls = 10_000;
 
-  it('one call on a 280-character text takes under 1 ms, as the mean of 10,000 calls', () => {
+  // The timeout leaves room for a mean of 3 ms, so that a slow run fails on the number and not on the clock.
+  it('one call on a 280-character text takes under 1 ms, as the mean of 10,000 calls', { timeout: 30_000 }, () => {
     expect(text).toHaveLength(280);
     let passed = 0;
     const start = performance.now();

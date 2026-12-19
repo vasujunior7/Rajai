@@ -1,0 +1,25 @@
+PASS  health is open  status=200 body={"ok":true,"stage":"proto"}
+PASS  v1 without a token is 401  status=401 body={"message":"Unauthorized"}
+PASS  v1/jobs reaches api  status=501 message=api: not implemented
+PASS  v1/assist/weather reaches assist  status=501 message=assist: not implemented
+PASS  POST v1/jobs reaches api  status=501 message=api: not implemented
+PASS  POST v1/assist/parse reaches assist  status=501 message=assist: not implemented
+INFO  DELETE /v1/jobs (no such route): status=404 body={"message":"Not Found"}
+INFO  bare /v1/assist goes to: status=501 message=api: not implemented
+PASS  ID token carries sub, email, name  status=200 tokenUse=id keys=["acr","amr","aud","auth_time","cognito:username","email","email_verified","event_id","exp","iat","iss","jti","name","origin_jti","sub","token_use"]
+INFO  access token on the same route: status=200 tokenUse=access hasEmail=false hasName=false keys=["acr","amr","auth_time","client_id","event_id","exp","iat","iss","jti","origin_jti","scope","sub","token_use","username"]
+INFO  ID token without the Bearer prefix: status=200
+PASS  a junk token is 401  status=401
+PASS  preflight from http://localhost:5173  status=204 allow-origin=http://localhost:5173 allow-methods=GET,OPTIONS,POST allow-headers=authorization,content-type
+PASS  preflight from https://main.d9di8khklvgc5.amplifyapp.com  status=204 allow-origin=https://main.d9di8khklvgc5.amplifyapp.com allow-methods=GET,OPTIONS,POST allow-headers=authorization,content-type
+PASS  preflight from an unknown origin gets no allow-origin  status=204 allow-origin=null
+PASS  a 401 still carries the CORS header  status=401 allow-origin=http://localhost:5173
+PASS  a Lambda answer carries the CORS header  status=501 allow-origin=http://localhost:5173
+PASS  assist may write WEATHER# and not JOB#  status=200 body={"WEATHER#proto":"written","JOB#proto":"AccessDeniedException"}
+PERF  GET /health (no authorizer): n=20 min=284 p50=309 p95=417 max=429 first=301 ms
+PERF  GET /v1/jobs (authorizer, then Lambda): n=20 min=300 p50=323 p95=415 max=419 first=405 ms
+PERF  GET /v1/assist/weather (authorizer, then Lambda): n=20 min=284 p50=307 p95=427 max=434 first=341 ms
+INFO  web /: status=200 type=text/html marker=true
+INFO  web /jobs/abc: status=200 type=text/html marker=true
+INFO  web /assets/app.js: status=200 type=text/javascript marker=true
+SUMMARY  14 of 14 checks passed

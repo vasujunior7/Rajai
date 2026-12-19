@@ -113,3 +113,24 @@ describe('assist skeleton', () => {
     });
   }
 });
+
+// Not one of the plan's six cases. It covers the one branch of the router that they leave out.
+describe('assist skeleton, an unexpected throw', () => {
+  it('answers 500 INTERNAL and logs http.error without the thrown message', async () => {
+    const own = createHandler({
+      'POST /v1/assist/x': async () => {
+        throw new TypeError(`bad input from ${EMAIL}`);
+      },
+    });
+    const res = await own(apiEvent('POST', '/v1/assist/x'));
+    expect(res.statusCode).toBe(500);
+    expect(errorOf(res)).toMatchObject({ code: 'INTERNAL', requestId: 'req-123' });
+    expect(res.body).not.toContain(EMAIL);
+
+    const errorLines = lines().filter((line) => line.event === 'http.error');
+    expect(errorLines).toHaveLength(1);
+    expect(errorLines[0]).toMatchObject({ route: 'POST /v1/assist/x', errorName: 'TypeError', requestId: 'req-123', stage: 'test' });
+    expect(lines().filter((line) => line.event === 'http.request')).toHaveLength(1);
+    for (const line of written) expect(line).not.toContain(EMAIL);
+  });
+});

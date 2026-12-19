@@ -13,7 +13,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { aws, resolveProfile } from './lib/aws.mjs';
-import { ensureUser, signIn } from './lib/cognito.mjs';
+import { ensureUser, randomPassword, signIn } from './lib/cognito.mjs';
 import { parseReady, parseStage, SMOKE_DOMAIN } from './lib/guards.mjs';
 import { stack, stackResources } from './lib/stack.mjs';
 import { mask, percentile } from './lib/util.mjs';
@@ -279,7 +279,7 @@ async function main() {
       'cognito-idp', 'sign-up',
       '--client-id', clientId,
       '--username', email,
-      '--password', `pw1${randomBytes(24).toString('hex')}`,
+      '--password', randomPassword(),
       '--user-attributes', JSON.stringify([{ Name: 'name', Value: 'Probe' }]),
     ]);
 

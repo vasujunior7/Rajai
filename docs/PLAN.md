@@ -234,15 +234,19 @@ interface JobDraft {
 
 `CreateJobInput` is `kind`, `title`, `details`, `pickup`, `dropArea`, `dropExact`, `listedPrice` and `deadline`, and the optional pair `lat` and `lon`. A job is expired when its status is `OPEN` and its deadline has passed. Expiry is computed on read and never stored.
 
-**Boards.** A board is the set of jobs with one value of `campus`. A person reads the feed of one board, their own. The field keeps its name and its position in the table keys (section 5.6). `resolveBoard` (section 5.7) gives `campus` its value from three values: the domain of the caller's email, the stage's list of domains and the smoke domain (section 5.8). The domain is the lower-cased text after the last `@` of the `email` claim.
+**Boards.** A board is the set of jobs with one value of `campus`. A person reads the feed of one board, their own. The field keeps its name and its position in the table keys (section 5.6). `resolveBoard` (section 5.7) gives `campus` its value from four values: the domain of the caller's email, whether that address is verified, the stage's list of domains and the smoke domain (section 5.8). The domain is the lower-cased text after the last `@` of the `email` claim. The first row that fits decides.
 
-| Stage | The person's email domain | `campus` |
-|---|---|---|
-| Closed. The list has no `*` | Any domain that could sign up | The domain |
-| Open. The list has a `*` | A domain in the list, or the smoke domain | The domain |
-| Open | Any other domain | `open` |
+| The person's email | `campus` |
+|---|---|
+| The smoke domain | The domain |
+| A domain in the stage's list, and the claim `email_verified` is true | The domain |
+| Anything else | `open` |
 
 `open` has no dot. A college domain always has one, so `open` never equals a listed domain. Lane A keeps sample jobs on the `open` board (task A4), so a judge who signs up with any address sees a board with jobs on it.
+
+The rule does not ask whether the stage is open. On a closed stage, every person who can sign up has a listed domain and has proven the address with the code, so nobody there gets `open`. A college board needs both a listed domain and a verified address. So a person who signed up while their domain was not in the list, and never proved the address, stays on `open` when the domain joins the list later.
+
+**Sign-up.** Each stage is closed or open, by the template parameter `SignUpMode` (section 5.8). A closed stage refuses a domain outside its list. An open stage accepts every domain. A person from a listed domain gets the code email on both. A person from any other domain gets no code on an open stage. Cognito confirms that account at once, `SignUp` answers `UserConfirmed: true`, and `email_verified` stays false. The reason is the pool's own sender, which stops at 50 emails a day (`docs/P1-PLAN.md`, fact 28), and a code proves nothing on a board that does not depend on the domain. Section 9 names what this costs. The pool treats capital and small letters in an address as the same.
 
 **A place.** A place is a `lat` and a `lon` in decimal degrees. On `CreateJobInput` both are optional numbers, and they come together. `lat` runs from -90 to 90 and `lon` from -180 to 180. Anything else is 400 `VALIDATION_FAILED` with `fields`: one value without the other, a value outside its limits, or a value that is not a number. The API rounds both to two decimals, about 1.1 km, before it stores them. No answer carries the `lat` or the `lon` of a job, and `Job` has neither field. A job posted without a place gets none. The default place of a stage (section 5.8) is for the weather route only.
 
@@ -277,7 +281,7 @@ When a job leaves OPEN, the other pending offers are shown as closed because the
 
 ### 5.4 HTTP API
 
-Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email` and `name` from the verified claims. `campus` is the caller's board, which `resolveBoard` gives from the domain of `email` (section 5.1). A token whose `token_use` is not `id` gets 401 `UNAUTHENTICATED` from both services. The JWT authorizer also accepts a Cognito access token, and that token has no `email` claim (`docs/P1-PLAN.md`, fact 6 and section 3 row 11).
+Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email`, `email_verified` and `name` from the claims that the authorizer checked. `campus` is the caller's board, which `resolveBoard` gives from the domain of `email` and from `email_verified` (section 5.1). A token whose `token_use` is not `id` gets 401 `UNAUTHENTICATED` from both services. The JWT authorizer also accepts a Cognito access token, and that token has no `email` claim (`docs/P1-PLAN.md`, fact 6 and section 3 row 11).
 
 | Method and path | Body | Success | Errors |
 |---|---|---|---|
@@ -349,7 +353,7 @@ function nextActions(job: Job, offer: Offer | undefined, viewerId: string, now: 
 const OPEN_BOARD = 'open';
 const FEED_RADIUS_KM = 4;
 type Point = { lat: number; lon: number };
-function resolveBoard(emailDomain: string, listed: readonly string[], smokeDomain: string): string;
+function resolveBoard(emailDomain: string, emailVerified: boolean, listed: readonly string[], smokeDomain: string): string;
 function distanceKm(a: Point, b: Point): number;   // great-circle distance
 
 // packages/policy
@@ -360,15 +364,15 @@ function checkPolicy(text: string):
 
 The API uses `nextActions` to authorise a request, and the web app uses it to decide which buttons to show. One function answers both.
 
-`resolveBoard` is the table of section 5.1. `listed` is the stage's list of domains, with its `*` when the stage is open, and `smokeDomain` is the smoke domain (section 5.8). The function `distanceKm` returns kilometres and does not round. The field `distanceKm` of a `Job` is that number, rounded to one decimal by the API.
+`resolveBoard` is the table of section 5.1. `emailVerified` is true only when the claim `email_verified` is the boolean `true` or the text `true`. API Gateway hands the claims to a function as text. `listed` is the stage's list of domains, and `smokeDomain` is the smoke domain (section 5.8). The function `distanceKm` returns kilometres and does not round. The field `distanceKm` of a `Job` is that number, rounded to one decimal by the API.
 
 ### 5.8 Names
 
 - **Stack:** `oddjobs-<stage>`. Stages are `prod` and `dev-<name>`. P1 has three dev stages. `dev-<name>` is track A's. `dev-<name>d` is track D's. `dev-<name>r` is the rehearsal stage, and only a release deploys to it (section 2).
 - **Resources:** `Table`, `UserPool`, `UserPoolClient`, `PreSignUpFunction`, `HttpApi`, `ApiFunction`, `AssistFunction`.
 - **Stack outputs:** `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `TableName`, `BuildSha`, `ApiLogGroupName`, `AssistLogGroupName`, `PreSignUpLogGroupName`, and from A3 `WebUrl` and `WebAppId`.
-- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `<college-domain>`), `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`, `BuildSha`, and from A5 `ShowDashboard`. `AllowedEmailDomains` is the stage's list of domains, with commas between them. The list may hold a `*`, and the stage is then open (section 5.1). `CampusLat` and `CampusLon` are the default place of the stage, for example `28.61` and `77.21`. The weather route uses it for a caller who sends no place. It is the place of no job and of no board. No `AllowedOrigins` parameter exists. The template lists the allowed origins itself: `http://localhost:5173` and the stack's own Amplify origin.
-- **Lambda environment:** `TABLE_NAME`, `STAGE`, `BUILD_SHA`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`, `ALLOWED_EMAIL_DOMAINS`, `SMOKE_EMAIL_DOMAIN`. Every function has `BUILD_SHA`. `ALLOWED_EMAIL_DOMAINS` holds the value of `AllowedEmailDomains`, and `SMOKE_EMAIL_DOMAIN` holds `smoke.oddjobs.test`. `PreSignUpFunction` reads both to accept or refuse a sign-up. `ApiFunction` reads both to give `campus` its value with `resolveBoard`. `AssistFunction` reads `CAMPUS_LAT` and `CAMPUS_LON`. No function reads `ALLOWED_ORIGINS` or sets a CORS header, because API Gateway adds the CORS headers and ignores CORS headers from a function.
+- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `<college-domain>`), `SignUpMode`, `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`, `BuildSha`, and from A5 `ShowDashboard`. `AllowedEmailDomains` is the stage's list of domains, with commas between them. `SignUpMode` is `closed` or `open`, and a stack that never set it is closed (section 5.1). `CampusLat` and `CampusLon` are the default place of the stage, for example `28.61` and `77.21`. The weather route uses it for a caller who sends no place. It is the place of no job and of no board. No `AllowedOrigins` parameter exists. The template lists the allowed origins itself: `http://localhost:5173` and the stack's own Amplify origin.
+- **Lambda environment:** `TABLE_NAME`, `STAGE`, `BUILD_SHA`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`, `ALLOWED_EMAIL_DOMAINS`, `SMOKE_EMAIL_DOMAIN`, `SIGN_UP_MODE`. Every function has `BUILD_SHA`. `ALLOWED_EMAIL_DOMAINS` holds the value of `AllowedEmailDomains`, `SMOKE_EMAIL_DOMAIN` holds `smoke.oddjobs.test`, and `SIGN_UP_MODE` holds the value of `SignUpMode`. `PreSignUpFunction` reads all three to accept or refuse a sign-up. `ApiFunction` reads both to give `campus` its value with `resolveBoard`. `AssistFunction` reads `CAMPUS_LAT` and `CAMPUS_LON`. No function reads `ALLOWED_ORIGINS` or sets a CORS header, because API Gateway adds the CORS headers and ignores CORS headers from a function.
 - **Stack policy:** `infra/stack-policy.json`. On prod it makes CloudFormation refuse an update that would replace or delete `Table` or `UserPool`.
 - **Web build environment:** `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID`, `VITE_REGION`.
 
@@ -484,7 +488,7 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 
 See section A2 of `docs/P1-PLAN.md`.
 
-- [ ] **Open stage:** the pre-sign-up trigger accepts every domain when `AllowedEmailDomains` holds a `*`. The smoke domain stays as section 5.10 has it. `ApiFunction` gets `ALLOWED_EMAIL_DOMAINS` and `SMOKE_EMAIL_DOMAIN` (section 5.8).
+- [ ] **Open stage:** the pre-sign-up trigger accepts every domain when `SignUpMode` is `open`, and it confirms a person from a domain outside the list without a code (section 5.1). The deploy script takes `--signup closed|open`, and a prod run must name it. The pool treats capital and small letters in an address as the same. The smoke domain stays as section 5.10 has it. `ApiFunction` gets `ALLOWED_EMAIL_DOMAINS` and `SMOKE_EMAIL_DOMAIN` (section 5.8).
 
 **A3. Hosting**
 
@@ -560,7 +564,7 @@ See section A5 of `docs/P1-PLAN.md`.
 - [ ] **Unit:** a response that breaks the schema becomes a typed error, not a crash.
 - [ ] **Live:** drive a real browser at 390 px through sign-in and the feed, on mocks.
 - [ ] **Perf:** skip.
-- [ ] **Sign-up hint:** the sign-up form does not say that only a college address works, because an open stage accepts every domain. A closed stage still refuses a domain outside its list, and the page shows that refusal when it comes (`docs/P1-PLAN.md`, section 3, "For P3"). This box stays if the place is cut.
+- [ ] **Sign-up hint:** the sign-up form does not say that only a college address works, because an open stage accepts every domain. A closed stage still refuses a domain outside its list, and the page shows that refusal when it comes (`docs/P1-PLAN.md`, section 3, "For P3"). When `SignUp` answers `UserConfirmed: true`, the page skips the code screen and signs the person in (section 5.1). This box stays if the place is cut.
 
 **C2. Feed and post form (review-gated)**
 - [ ] **Files:** `web/**`.
@@ -659,8 +663,8 @@ Cut. See section D4 of `docs/P1-PLAN.md`.
 | The winter link | Thin. An earlier review of this idea called it the weakest fit of five | The pilot. Real jobs posted on a cold night are the argument | CP3 | Lead the video with the moment, not the feature list |
 | A place is whatever the browser sends | The API checks only the limits of `lat` and `lon`. A person can send any place. They can then read the feed around any point and post a job at any point. Feed calls from three chosen places also give the stored place of a job, to its two decimals, although no answer carries it | None is planned | Not set | The 4 km rule sorts and shortens a feed. It is no safety rule. Say so in the writeup |
 | The order by distance | The feed filters and orders one page of its query at a time (section 5.6). Nearest first holds inside a page and not across pages. A page can come back short, or empty, while `nextCursor` points at more | A feed call with a place on a board that has more open jobs than one page | Not set | Accept it for the entry and say so in the writeup |
-| Who is on the `open` board | Anyone whose email address gets the code can sign up on an open stage. The safety story of section 4, a verified college identity, holds only on a closed stage | None is planned | Not set | Say so in the writeup |
-| A judge's sign-up on an open stage | Not run yet. The pool's own sender stops at 50 emails a day for the whole AWS project (`docs/P1-PLAN.md`, fact 28), and every sign-up costs one. Nobody knows how many sign-ups an open stage gets | A sign-up on an open stage with an address outside the list, which then shows the sample jobs of the `open` board. No task has this as a box yet | Not set | Past 50 emails in a day, a new person gets no code that day |
+| Who is on the `open` board | Anyone can sign up on an open stage, and a person from a domain outside the list gets in without a code. So nobody has proven such an address. That person cannot reset a password, anyone can take an address outside the list before its owner does, and a script can create accounts. None of this reaches a college board, which needs a listed domain and a verified address (section 5.1). The independent review of A2 advised a code for every lasting account. P1 chose no code for the open board, because of the daily email limit in the next row | None is planned | Not set | Say so in the writeup. `--signup closed` closes a stage again, and the accounts that exist stay |
+| A judge's sign-up on an open stage | A2 runs it on a dev stage. Nobody has run it on prod. A person from a domain outside the list costs no email. A person from a listed domain costs one of the 50 emails a day that the pool's own sender allows for the whole AWS project (`docs/P1-PLAN.md`, fact 28) | A sign-up on prod with an address outside the list, which then shows the sample jobs of the `open` board. No release step has this yet | Not set | Past 50 emails in a day, a new person from a listed domain gets no code that day |
 
 If AWS calls that worked before start failing with "Access Denied", the owner checks AWS Settings, Billing, for a spend limit.
 

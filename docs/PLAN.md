@@ -606,10 +606,10 @@ Cut. See section D4 of `docs/P1-PLAN.md`.
 | Item | What we know | Probe | Decide by | If it fails |
 |---|---|---|---|---|
 | Bedrock in the owner's project | Eight Converse calls on 19 December, to Nova and Claude Haiku models in `ap-southeast-2`, were all refused with "Operation not allowed" (measured). The cause is not confirmed. A limit on new accounts is my guess | Try the Bedrock playground in the console. Try each teammate's AWS project | Sat 18:00 | D4 is skipped. The app is complete without it |
-| Cognito code email to college inboxes | Unknown | A2's live box | CP0 | Lane A confirms pilot users by hand through the Cognito console |
+| Cognito code email to college inboxes | Unknown | A2 tests the invitation email with the owner's own address. The phone sign-up of release R2 tests the code email | CP0 | Lane A confirms pilot users by hand through the Cognito console |
 | Team access to the owner's AWS project | Unknown whether the free plan lets the owner invite three people | Gate in section 3 | CP0 | Each person deploys a dev stack to their own AWS project. Only the owner deploys prod |
-| Speed from India to `ap-southeast-2` | Not measured | The p95 line in smoke | CP2 | Accept it for the video and report the measured number |
-| Amplify build with app root `web` and shared code outside it | Not tried | A3 | Sat 18:30 | S3 behind CloudFront |
+| Speed from India to `ap-southeast-2` | Measured on the prototype on 19 December (`docs/P1-PLAN.md`, fact 15). p50 was 198 to 323 ms and p95 was 260 to 427 ms, and the slowest call took 459 ms: 20 sequential calls per route, three runs, timed in the client. The target was a stub that answers 501, so no DynamoDB time is in the numbers. The 1500 ms limits have room. A 300 ms limit cannot be a client-side number | The p95 line in smoke, against a real feed | CP2 | Accept it for the video and report the measured number |
+| Amplify Hosting without a GitHub connection | Measured on the prototype on 19 December (`docs/P1-PLAN.md`, fact 13). Amplify takes a zip: `create-deployment`, a `PUT` of the zip, `start-deployment`, then `get-job` reported `SUCCEED` after 21 s. `/`, `/jobs/abc` and `/assets/app.js` answered 200. So A3 deploys the web app from a machine, and Amplify builds nothing from the repo | A3's deploy scenario | A3 | P1 tells the team at once. No second host is planned (`docs/P1-PLAN.md`, section A3) |
 | The submission form | Not linked on the public page at 12:17 on 19 December | Gate in section 3 | CP0 | Ask in the event's Builder Center space and on Discord |
 | The winter link | Thin. An earlier review of this idea called it the weakest fit of five | The pilot. Real jobs posted on a cold night are the argument | CP3 | Lead the video with the moment, not the feature list |
 
@@ -623,7 +623,7 @@ The judges see only the video. The rules say the video has to show AWS, and that
 |---|---|---|
 | 0:00 to 0:15 | A hostel corridor at night. The strip reads the real temperature | |
 | 0:15 to 0:40 | Type one sentence, confirm the form, post | The Amplify URL in the address bar |
-| 0:40 to 1:15 | Two phones tap Claim together. One wins, and the other reads the taken message | The DynamoDB item with `version: 2`, and the dashboard with 1 transition and 9 refusals from the smoke run |
+| 0:40 to 1:15 | Two phones tap Claim together. One wins, and the other reads the taken message | The DynamoDB item with `version: 2`, and the race-count query (`infra/queries/race-count.txt`) with 1 transition and 9 refusals for the race job of the smoke run. The dashboard counts every job of the stage, so it cannot show these two numbers |
 | 1:15 to 1:45 | Offer ₹30, counter ₹25, accept | The Logs Insights timeline for that job |
 | 1:45 to 2:05 | The code at the door, then the done screen | |
 | 2:05 to 2:20 | "2 sutta la do" is refused | The `policy.blocked` log line |
@@ -638,24 +638,14 @@ The judges see only the video. The rules say the video has to show AWS, and that
 
 ## 11. Kickoff prompts
 
-The lane A person commits this file to the new repo as `docs/PLAN.md` and runs the bootstrap prompt. Once A1 is merged, each person pastes their lane prompt into their own agent, in the repo. In Claude Code the mode is `/poteto-mode`. In Codex it is `$pstack:poteto-mode`. Fill in the angle-bracket parts.
+Three people run these prompts (`docs/TEAM.md`).
 
-```
-/poteto-mode Read docs/PLAN.md in full, then build task A1 in this new repo as one pull request.
-Goal: CI and the lane guard exist, so four people can push branches at the same time without touching each other's paths.
-Done when: CI is green on main, and a test pull request from lane-c/x that edits a file under services/api shows a red check that names the file.
-Show me: the CI run and the failing line.
-Constraints: create only the files task A1 lists. Do not scaffold another lane's directory.
-```
+- **P1** runs the prompts in section 9 of `docs/P1-PLAN.md`: one for track A (A1 to A5), one for track D (D0, D2a, D2b, D3a, D3b) and one for each release. They replace the bootstrap prompt and the lane A prompt that stood here, and the D2, D3 and D4 part of the lane D prompt.
+- **P2** runs the lane B prompt below, unchanged.
+- **P3** runs the lane C prompt below, which now starts with D1.
+- **The lane D prompt is split**, as the task table of `docs/TEAM.md` lists. P1 builds D2 and D3, and D4 is cut. P3 does D1, and the video and the form of D6. P2 runs the pilot (D5) and writes the writeup, the README and `docs/decisions.md` of D6. No prompt for lane D alone stands here any more.
 
-```
-/poteto-mode You are lane A (platform) on the Rajai build. Read docs/PLAN.md in full, then build tasks A2 to A5 in order, one pull request each.
-Goal: the stack in section 4 runs in our AWS project, the web app is hosted, and one command tells anyone whether a deployment works.
-Done when: node scripts/smoke.mjs prints PASS for all ten steps against oddjobs-prod, and the Amplify URL signs a college address in on a phone.
-Show me: the sam deploy outputs, the smoke output, and the red smoke run against the skeleton.
-Constraints: edit only the lane A paths in section 6. You are the only writer of infra/template.yaml. Ask me before every deploy to oddjobs-prod. Never print or commit a secret. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
-My AWS profile: <profile>. Stage for my own tests: dev-<name>.
-```
+Once A1 is merged, P2 and P3 each paste their prompt into their own agent, in the repo. In Claude Code the mode is `/poteto-mode`. In Codex it is `$pstack:poteto-mode`. Fill in the angle-bracket parts.
 
 ```
 /poteto-mode You are lane B (core API) on the Rajai build. Read docs/PLAN.md in full, then build tasks B1 to B5 in order, one pull request each. B1 must merge before CP0. B6 only after CP2.
@@ -667,18 +657,9 @@ My dev stack: oddjobs-dev-<name>. My AWS profile: <profile>.
 ```
 
 ```
-/poteto-mode You are lane C (web app) on the Rajai build. Read docs/PLAN.md in full, then build tasks C1 to C5 in order, one pull request each. C6 only after CP2.
+/poteto-mode You are lane C (web app) on the Rajai build. Read docs/PLAN.md in full, then build tasks C1 to C5 in order, one pull request each. C6 only after CP2. Do D1 first, during Phase 0, on a lane-d/... branch.
 Goal: on a phone, a student signs in, posts a job, claims or haggles, and closes the job with a code, and every error in section 5.5 reads as one plain sentence.
 Done when: the loop in section 1 runs in a real browser at 390 px on mocks, then on the Amplify URL on two real phones.
 Show me: a screen recording of the loop, and the test output.
-Constraints: edit only web/. Build against the mock server until CP2. Take types and schemas from packages/contracts and never redefine them. C2, C3, C4 and C6 wait for me to try them on my phone before they merge. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
-```
-
-```
-/poteto-mode You are lane D (trust, demo and entry) on the Rajai build. Read docs/PLAN.md in full, then do D1 first, then D2 and D3, one pull request each. D4 only if section 9 says Bedrock works.
-Goal: refused items never get posted, a typed sentence fills the post form, and the entry (form, video, writeup, README) is ready before the code is.
-Done when: the policy tests pass with at least 30 cases, both assist routes answer on my dev stack, demo/submission.md has every form field with its source, and demo/script.md matches section 10.
-Show me: the policy test table, the two curl outputs, and the form's field list.
-Constraints: edit only the lane D paths in section 6. Never write a number into the writeup that no run produced. Tell me the moment a gate in section 3 is still open after CP0. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
-My dev stack: oddjobs-dev-<name>. My AWS profile: <profile>.
+Constraints: edit only web/, and for D1 only the files that task D1 lists. Build C1 to C4 against the mock server. C5 and C6 need a deployed API, on a dev stage before the merge and on prod at releases R3 and R4. Take types and schemas from packages/contracts and never redefine them. C2, C3, C4 and C6 wait for me to try them on my phone before they merge. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
 ```

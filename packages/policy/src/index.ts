@@ -18,17 +18,26 @@ const LETTER_THEN_NUMBER = /([\p{L}\p{M}])(?=\p{N})/gu;
 const NOT_LETTER_MARK_NUMBER = /[^\p{L}\p{M}\p{N}]+/gu;
 const THREE_OR_MORE_OF_ONE_LETTER = /(\p{L})\1{2,}/gu;
 const TWO_OR_MORE_OF_ONE_LETTER = /(\p{L})\1+/gu;
+// A keycap digit is the digit, then U+FE0F, then U+20E3. Both are marks, so they would stay inside the token.
+const KEYCAP_CHARACTERS = /[\uFE0F\u20E3]/gu;
+// The list marks of rule 1: , ; : . ? ! & + / | the danda, and the line breaks U+000A to U+000D, U+0085, U+2028, U+2029.
+const LIST_MARK = /[,;:.?!&+\/|\u0964\u000A-\u000D\u0085\u2028\u2029]/u;
 
-// Rule 1.
-function tokenize(text: string): string[] {
+// Rule 1. One list of tokens for each segment of the text.
+function tokenize(text: string): string[][] {
   return text
     .normalize('NFKC')
     .toLowerCase()
-    .replace(NUMBER_THEN_LETTER, '$1 ')
-    .replace(LETTER_THEN_NUMBER, '$1 ')
-    .replace(NOT_LETTER_MARK_NUMBER, ' ')
-    .split(' ')
-    .filter((token) => token !== '');
+    .replace(KEYCAP_CHARACTERS, '')
+    .split(LIST_MARK)
+    .map((segment) =>
+      segment
+        .replace(NUMBER_THEN_LETTER, '$1 ')
+        .replace(LETTER_THEN_NUMBER, '$1 ')
+        .replace(NOT_LETTER_MARK_NUMBER, ' ')
+        .split(' ')
+        .filter((token) => token !== ''),
+    );
 }
 
 const cutToSingle = (word: string) => word.replace(TWO_OR_MORE_OF_ONE_LETTER, '$1');
@@ -47,7 +56,7 @@ function toToken(token: string): Token {
 
 // A term goes through the same tokenizer as the text, so both sides are normalised alike.
 function toPhrase(phrase: string, exact: boolean): Phrase {
-  return { words: tokenize(phrase).map((text) => ({ text, single: cutToSingle(text) })), exact };
+  return { words: tokenize(phrase).flat().map((text) => ({ text, single: cutToSingle(text) })), exact };
 }
 
 const ALLOW: readonly Phrase[] = ALLOW_PHRASES.map((phrase) => toPhrase(phrase, false));
@@ -67,16 +76,19 @@ function matchesAt(tokens: readonly (Token | undefined)[], start: number, phrase
 export function checkPolicy(
   text: string,
 ): { allowed: true } | { allowed: false; category: PolicyCategory; matched: string } {
-  const tokens: (Token | undefined)[] = tokenize(text).map(toToken);
-
   // Rule 5. Each match of an allow phrase becomes a gap, in the order of the allow list.
-  for (const phrase of ALLOW) {
-    for (let start = 0; start < tokens.length; start++) {
-      if (matchesAt(tokens, start, phrase)) tokens.fill(undefined, start, start + phrase.words.length);
+  // An allow phrase is tried inside one segment at a time, so it never joins words across a list mark.
+  const tokens = tokenize(text).flatMap((segment) => {
+    const inSegment: (Token | undefined)[] = segment.map(toToken);
+    for (const phrase of ALLOW) {
+      for (let start = 0; start < inSegment.length; start++) {
+        if (matchesAt(inSegment, start, phrase)) inSegment.fill(undefined, start, start + phrase.words.length);
+      }
     }
-  }
+    return inSegment;
+  });
 
-  // Rules 6 and 7.
+  // Rules 6 and 7. A term is tried over the tokens of every segment in one run, so a list mark does not stop it.
   for (const { entry, phrase } of REFUSED) {
     for (let start = 0; start < tokens.length; start++) {
       if (matchesAt(tokens, start, phrase)) {

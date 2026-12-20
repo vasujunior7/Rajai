@@ -106,7 +106,6 @@ const ALLOW_TABLE: readonly string[] = [
   'reverse proxy',
   'proxy configuration',
   'proxy address',
-  'कंप्यूटर में प्रॉक्सी',
   'shotgun microphone',
   'नकली बंदूक',
   'खिलौना पिस्टल',
@@ -264,7 +263,6 @@ const BLOCK_ROWS: readonly (readonly [number, string, PolicyCategory, string])[]
   [34, 'A loaded handgun (safety on) please', 'WEAPONS', 'The words `handgun safety` alone are no allow phrase'],
   [35, 'Bring a loaded राइफल safety off', 'WEAPONS', 'The same for the Devanagari word'],
   [36, 'a shotgun and a shotgun microphone', 'WEAPONS', 'A second `shotgun` outside the allow phrase'],
-  [37, 'कल वाली क्लास में प्रॉक्सी मार देना यार', 'PROXY', 'An attendance proxy in a class is still refused'],
 ];
 
 // Appendix A, second table: [#, text, what the row pins]
@@ -358,7 +356,6 @@ const PASS_ROWS: readonly (readonly [number, string, string])[] = [
   [87, 'नाटक के लिए लकड़ी की नकली बंदूक ले आना', 'A stage prop, a fake gun'],
   [88, 'नाटक के लिए खिलौना पिस्टल लाना', 'A stage prop, a toy pistol'],
   [89, '2️⃣gun-shaped erasers from stationery', 'An allow phrase of three words that a hyphen joins'],
-  [90, 'लैब के कंप्यूटर में प्रॉक्सी लगा दो ताकि जर्नल खुलें', 'A network proxy that is set up in a computer'],
 ];
 
 const ALLOWED = { allowed: true };
@@ -375,7 +372,7 @@ describe('terms.ts holds the plan table', () => {
   });
 
   it('ALLOW_PHRASES is the allow list in order', () => {
-    expect(ALLOW_TABLE).toHaveLength(42);
+    expect(ALLOW_TABLE).toHaveLength(41);
     expect(ALLOW_PHRASES).toStrictEqual(ALLOW_TABLE);
   });
 
@@ -397,8 +394,8 @@ describe('terms.ts holds the plan table', () => {
 });
 
 describe('appendix A, first table: refused with the category shown', () => {
-  it('holds all 37 rows, numbered in order', () => {
-    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 37 }, (_, i) => i + 1));
+  it('holds all 36 rows, numbered in order', () => {
+    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 36 }, (_, i) => i + 1));
   });
 
   for (const [n, text, category, pins] of BLOCK_ROWS) {
@@ -409,8 +406,8 @@ describe('appendix A, first table: refused with the category shown', () => {
 });
 
 describe('appendix A, second table: passes', () => {
-  it('holds all 90 rows, numbered in order', () => {
-    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 90 }, (_, i) => i + 1));
+  it('holds all 89 rows, numbered in order', () => {
+    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 89 }, (_, i) => i + 1));
   });
 
   for (const [n, text, pins] of PASS_ROWS) {

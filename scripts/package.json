@@ -1,0 +1,11 @@
+{
+  "name": "rajai-scripts",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fflate": "0.8.4"
+  }
+}

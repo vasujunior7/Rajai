@@ -14,14 +14,14 @@
 
 ## Global constraints
 
-- **Deadline.** The form closes Sunday 20 December at midnight IST with no late entries. We submit by 20:00. Feature freeze is Sunday 13:00.
+- **Deadline.** The form closes Sunday 20 December at midnight IST with no late entries. We submit by 20:00. Feature freeze is Sunday 13:00. After the freeze, only a fix for a failing smoke step merges, and the documents of task D6: the files under `demo/`, `README.md` and `docs/decisions.md`.
 - **New work only.** Every commit falls on 19 or 20 December. Copy no file from an older repo. Credit each library in the README.
-- **One language.** TypeScript in strict mode, Node.js 22, vitest for tests.
+- **One language.** TypeScript in strict mode, Node.js 22, vitest for tests. One exception: the files in `scripts/` and the two checkers in `docs/` are plain `.mjs` and use `node --test`. The deploy script must run on a clean machine before any `npm ci` (`docs/P1-PLAN.md`, section 3 row 17).
 - **Lanes own paths.** A lane edits only the paths section 6 gives it. CI fails a pull request that touches another lane's path.
 - **Separate lockfiles.** Each lane directory has its own `package.json` and lockfile. The repo has no root workspace, so two lanes never edit one lockfile.
-- **The contract is frozen at CP0.** A later change to `packages/contracts` is its own pull request labelled `contract`, and all four people acknowledge it in the team chat before it merges.
+- **The contract is frozen at CP0.** A later change to `packages/contracts` is its own pull request labelled `contract`, and all three people acknowledge it in the team chat before it merges.
 - **One Region.** Every AWS resource goes in the Region of the project that deploys it. The template names no Region and no account id. No VPC, NAT gateway, EC2 instance or RDS database.
-- **Closed by default.** Every route except `GET /health` needs a Cognito token. No IAM statement pairs a write action with `Resource: "*"`. CORS allows only the hosted web origin and `http://localhost:5173`.
+- **Closed by default.** Every route except `GET /health` needs a Cognito token. No IAM statement pairs a write action with `Resource: "*"`. The rule covers the statements this repo writes. SAM attaches the AWS managed policy `AWSLambdaBasicExecutionRole` to each function role, and that policy allows `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` on `*`. `DynamoDBCrudPolicy` on the api role also allows `Scan`, `DeleteItem` and batch writes, on the one table. **Waiting for the team's answer:** the team says yes or no to this exception on the D0 pull request, and release R1 waits for the answer. If the team says no, lane A opens a pull request that writes the three roles (`docs/P1-PLAN.md`, section 3 row 18). CORS allows only the hosted web origin and `http://localhost:5173`.
 - **Logging is part of every task.** One JSON line per event from section 5.9, each with `requestId`. Never log tokens, emails, names, handoff codes, job text or exact drop-off places.
 - **No weakened checks.** Never edit, skip or delete a test to get a green run. If a test or a rule in this plan looks wrong, stop and say so in the team chat.
 - **No secrets in the repo.** `.env*` files are ignored by git. Docs contain no AWS account id.
@@ -70,33 +70,64 @@ All times are IST. If Phase 0 starts late, move CP1. Never move the freeze.
 | When | What | Exit condition |
 |---|---|---|
 | Sat 13:00 to 15:00 | Phase 0: gates, repo, contract, skeleton | CP0 |
-| Sat 15:00 to 22:00 | Phase 1: four lanes build the core loop | CP1 at 18:30 |
+| Sat 15:00 to 22:00 | Phase 1: four lanes build the core loop | CP1 |
 | Sat 22:00 to 23:30 | Integrate on the real stack | CP2 |
-| Sun 08:30 to 13:00 | Phase 2: P1, pilot with real students, polish | CP3 at 11:00 |
-| Sun 13:00 | Feature freeze | Only fixes for a failing smoke step merge after this |
+| Sun 08:30 to 13:00 | Phase 2: P1, pilot with real students, polish | CP3 |
+| Sun 13:00 | Feature freeze | Only fixes for a failing smoke step merge after this, and the documents of task D6 (the files under `demo/`, `README.md` and `docs/decisions.md`) |
 | Sun 13:00 to 18:00 | Record, edit, writeup, README | Video file under 3 minutes |
 | Sun 18:00 to 20:00 | Upload, check the link signed out, fill the form | Entry submitted |
 | Sun 20:00 to 23:59 | Buffer | Nothing is planned here |
 
-**Checkpoints.** All four people join each one for 20 minutes.
+**Checkpoints.** All three people join each one for 20 minutes. The four checkpoint times that this plan first gave have passed, and so have the phase times in the table above. The table below gives the latest times that still reach the freeze. It is the checkpoint table of section 4.1 of `docs/P1-PLAN.md`, and pull request D0 proposes its times to the team. A time with no day is IST on Sunday 20 December.
 
-- [ ] **CP0, Sat 15:00.** The repo is public. The contract is merged. `curl <ApiUrl>/health` answers 200 and `curl <ApiUrl>/v1/jobs` answers 401. The web shell builds. `demo/submission.md` lists the form's fields.
-- [ ] **CP1, Sat 18:30.** Each lane shows one thing that runs. B: the claim race test, green on a real table. C: post and feed on mocks on a phone. A: sign-up on the hosted URL. D: the refusal tests, green, and the form located.
-- [ ] **CP2, Sat 23:30.** `node scripts/smoke.mjs` prints PASS for all ten steps against `oddjobs-prod`. Two real phones complete the loop on the Amplify URL. The screen recording of that run is saved as the safety take.
-- [ ] **CP3, Sun 11:00.** P1 work is merged or cut. Anything that does not run by now is removed from the app and from the script.
+| Checkpoint | This plan first said | Latest time now | What must be true |
+|---|---|---|---|
+| CP0 | Saturday 15:00 | 08:00 | The repo is public. The contract is merged. `/health` answers 200 and `/v1/jobs` answers 401 on a deployed stack. The web shell builds |
+| CP1 | Saturday 18:30 | 10:30 | Each lane shows one thing. Releases R1 and R2 are done |
+| CP3 | Sunday 11:00 | 11:30 | Each open task is merged or cut, with one exception. A5 may still be open if it started before 11:30, and it ends by 12:30. P1 cuts D3b here if it is not merged. An A5 that has not started ships as its two query files |
+| CP2 | Saturday 23:30 | 12:30 | Release R3 is done |
+| Freeze | Sunday 13:00 | 13:00 | After it, only a fix for a failing smoke step merges, and the documents of task D6 |
+
+**Releases to prod.** No pull request deploys to prod, and a merge publishes nothing. Prod changes only in the four releases below. P1 runs each one from P1's machine, so two releases never overlap. A release names one commit of `origin/main` and has four parts: a preflight, a rehearsal on the stage `dev-<name>r`, the owner's yes to that commit, and then prod. P2 and P3 ask P1 for a release, and P1 writes "hold your merges" in the team chat while one runs. Section 4.2 of `docs/P1-PLAN.md` has the four parts and the commands. The table is the release table of that section, so "section 3" and "section A2" in it are sections of `docs/P1-PLAN.md`.
+
+| Release | Starts when | Done when | Latest start |
+|---|---|---|---|
+| R1, the prod skeleton | A2, D2b and lane B's B1 are merged. The Astra 6.3 review of A2 is done. The team answered row 18 of section 3. If the pool uses the email fallback of section A2, both services carry the domain check | The probe prints `SUMMARY 20 of 20 checks passed` on the rehearsal stage and on prod, with no stub. Termination protection is on. `aws cloudformation get-stack-policy` returns the policy of `infra/stack-policy.json` | 09:00 |
+| R2, prod hosting | A3 and lane C's C1 are merged | The probe prints `SUMMARY 21 of 21 checks passed` on both stages. `deploy-web.mjs` prints `RELEASE <id> live` on both. The owner signs up on a phone at the prod `WebUrl`, enters the code and signs in. If A2's invitation test recorded `not arrived`, or the code email does not arrive within 5 minutes, P1 confirms that user by hand in place of the code (section A2), and the release note says that no code email was proven. `npx lighthouse` reports the Largest Contentful Paint, which closes A3's perf box | 10:00 |
+| R3, integration | A4, lane B's B5 and lane C's C5 are merged. The Astra 6.3 review of A4 is done | Smoke prints `SUMMARY 10 of 10 passed` on the rehearsal stage and on prod. Two team members finish one job on their own phones at the prod `WebUrl`. The query of `infra/queries/job-timeline.txt` finds the `job.transition` lines for the job id in the phone's address bar, which a mock cannot write, and the last line has `to` equal to `DONE`. The smoke `PERF` line closes A4's perf box | 11:30 |
+| R4, each later change | A change that merged after R3 and that the team wants in the video. Once more at the freeze | Smoke prints `SUMMARY 10 of 10 passed` on the rehearsal stage and on prod | 13:00 for the last one |
+
+R3 is the team's CP2. The screen recording of its two-phone run is the safety take. Start that recording after both people have signed in, so that no email address is in the frame.
+
+Prod refuses a stub, so R1 cannot run before lane B's B1 is merged. If B1 is not merged by 09:00, P1 tells the team at once. P3 builds against the mock server until R1 is done, and every later release moves by the same delay.
 
 ## 3. Gates only a person can pass
 
 Lane D tracks these in `demo/gates.md`. Each one can block the entry.
 
-- [ ] All four people are registered and checked in on the event page, each with their own account, in one team.
+- [ ] All three people are registered and checked in on the event page, each with their own account, in one team.
 - [ ] Each person has verified student status on AWS Builder Center and saved a screenshot. The event page says this can wait until after submitting. The rules page says it must be done before the hackathon for the interview track. Do it today.
 - [ ] The submission form is found. On 19 December at 12:17 the public page linked none, so look behind "Check in" after signing in. Copy its fields into `demo/submission.md` and write down whether an entry can be edited after it is submitted.
-- [ ] A new public GitHub repo exists and all four people can push branches.
+- [ ] A new public GitHub repo exists and all three people can push branches.
 - [ ] The AWS project owner has confirmed the Region in AWS Settings (View all projects, Overview, Additional Info, Region). A probe on 19 December found `ap-southeast-2` allowed and three other Regions denied.
-- [ ] The owner has either invited the other three as team members in AWS Settings, or each person has their own AWS project for a dev stack. Only the owner's project holds `oddjobs-prod`.
+- [ ] The owner has either invited the other two as team members in AWS Settings, or each person has their own AWS project for a dev stack. Only the owner's project holds `oddjobs-prod`.
 - [ ] Someone has opened the Bedrock playground in the owner's project. See section 9.
 - [ ] Lanes are assigned. The AWS project owner takes lane A.
+
+### 3.1 Machine check
+
+Run this block on every machine that deploys. It is the block of section 1.2 of `docs/P1-PLAN.md`.
+
+```
+aws --version                                    # 2.32.0 or later. `aws login` needs it
+aws configure set region ap-southeast-2 --profile winterhacks
+sam --version                                    # 1.175.0 or later
+node --version                                   # v22
+gh auth status                                   # signed in with push access to the repo
+node scripts/deploy.mjs --stage dev-<name> --check   # after A2. Prints the profile, the Region and the last four digits of the account. Deploys nothing
+```
+
+The Region and the profile in the block are those of P1's project. A teammate who deploys to a project of their own uses that project's Region and their own profile name, and sets `AWS_PROFILE` to that name before any script. Section 1.2 of `docs/P1-PLAN.md` has the other notes for the block.
 
 ## 4. Architecture and decisions
 
@@ -147,7 +178,7 @@ flowchart LR
 | Its own esbuild script builds one file per function, and the stack uploads that folder (`build.mjs`) | Each service builds to `dist/`, and SAM `CodeUri` points at it |
 | `smoke.sh` checks a live deployment from outside and prints PASS or FAIL | `scripts/smoke.mjs` is the live check for every phase |
 | One JSON log line per event, and metrics from log lines (`log.ts`) | Section 5.9, plus the dashboard in A5 |
-| Mail sent as a Gmail address landed in spam, and SES starts in a sandbox (decisions 12 and 16) | We send no mail of our own. A2 tests the Cognito code email on a real college inbox |
+| Mail sent as a Gmail address landed in spam, and SES starts in a sandbox (decisions 12 and 16) | We send no mail of our own. A2 tests the Cognito invitation email with the owner's own address, and the phone sign-up of release R2 tests the code email |
 | `docs/decisions.md` records what was chosen, why, and what it costs | Lane D keeps the same file. It feeds the writeup |
 | Every choice is priced, with no NAT gateway and no load balancer | No VPC at all |
 
@@ -231,7 +262,7 @@ When a job leaves OPEN, the other pending offers are shown as closed because the
 
 ### 5.4 HTTP API
 
-Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email` and `name` from the verified claims. The campus is the email's domain.
+Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. The API reads `sub`, `email` and `name` from the verified claims. The campus is the email's domain. A token whose `token_use` is not `id` gets 401 `UNAUTHENTICATED` from both services. The JWT authorizer also accepts a Cognito access token, and that token has no `email` claim (`docs/P1-PLAN.md`, fact 6 and section 3 row 11).
 
 | Method and path | Body | Success | Errors |
 |---|---|---|---|
@@ -249,11 +280,11 @@ Every route except `/health` needs `Authorization: Bearer <Cognito ID token>`. T
 | POST `/v1/jobs/{jobId}/handoff` | `{ code }` | 200 `{ job }` | 422 BAD_CODE, 423 CODE_LOCKED, 409 BAD_STATE |
 | POST `/v1/jobs/{jobId}/release` and `/cancel` | | 200 `{ job }` | 409 BAD_STATE |
 | POST `/v1/assist/parse` | `{ text }` | 200 `{ draft, blocked? }` | 400 VALIDATION_FAILED |
-| GET `/v1/assist/weather` | | 200 `{ tempC, condition, coldTip, at }` | 503 UPSTREAM_DOWN |
+| GET `/v1/assist/weather?lat=&lon=` | | 200 `{ tempC, condition, coldTip, at }`. Both values are optional: the route rounds them to one decimal, and with neither it falls back to the stack's default place | 400 VALIDATION_FAILED, 503 UPSTREAM_DOWN |
 
 ### 5.5 Errors
 
-Every error body has this shape. `fields` appears on 400. `current` appears on 409. On 422 BAD_CODE, `current` carries `triesLeft`.
+Every error body that a function writes has this shape. `fields` appears on 400. `current` appears on 409. On 422 BAD_CODE, `current` carries `triesLeft`.
 
 ```json
 { "error": { "code": "JOB_NOT_OPEN", "message": "Someone else took this job.", "requestId": "...",
@@ -261,6 +292,8 @@ Every error body has this shape. `fields` appears on 400. `current` appears on 4
 ```
 
 Other codes: 401 UNAUTHENTICATED, 403 FORBIDDEN, 429 RATE_LIMITED, 500 INTERNAL.
+
+API Gateway answers some requests itself, before any function runs, and those answers do not have this shape (`docs/P1-PLAN.md`, section 3 row 19). It answers a missing token with 401 and the body `{"message":"Unauthorized"}`. It also answers a malformed token with 401, and its own 404, 429 and 5xx carry a `message` key and no `error` key. The prototype measured the body for a missing token only. Nobody has read the body for a malformed or an expired token, so lane C's client reads a body with no `error` key by its status alone.
 
 ### 5.6 Table keys
 
@@ -270,7 +303,7 @@ The template creates one table with `PK`, `SK` and three indexes named `GSI1`, `
 |---|---|---|---|---|---|
 | Job | `JOB#<jobId>` | `META` | `OPEN#<campus>` and `<createdAt>#<jobId>`, set only while OPEN | `USER#<posterId>` and `<createdAt>#JOB#<jobId>` | `USER#<runnerId>` and `<updatedAt>#JOB#<jobId>`, set once a runner is assigned |
 | Offer | `JOB#<jobId>` | `OFFER#<runnerId>` | | `USER#<runnerId>` and `<createdAt>#OFFER#<jobId>` | |
-| Weather cache | `WEATHER#<campus>` | `LATEST` | | | |
+| Weather cache | `WEATHER#<lat>,<lon>`, rounded to one decimal | `LATEST` | | | |
 
 The feed queries GSI1 and drops expired jobs in code. "Mine" queries GSI2 for jobs posted and offers made, and GSI3 for jobs being run.
 
@@ -296,11 +329,12 @@ The API uses `nextActions` to authorise a request, and the web app uses it to de
 
 ### 5.8 Names
 
-- **Stack:** `oddjobs-<stage>`. Stages are `prod` and `dev-<name>`.
+- **Stack:** `oddjobs-<stage>`. Stages are `prod` and `dev-<name>`. P1 has three dev stages. `dev-<name>` is track A's. `dev-<name>d` is track D's. `dev-<name>r` is the rehearsal stage, and only a release deploys to it (section 2).
 - **Resources:** `Table`, `UserPool`, `UserPoolClient`, `PreSignUpFunction`, `HttpApi`, `ApiFunction`, `AssistFunction`.
-- **Stack outputs:** `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `TableName`.
-- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `your-college.ac.in`), `AllowedOrigins`, `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`.
-- **Lambda environment:** `TABLE_NAME`, `STAGE`, `ALLOWED_ORIGINS`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`.
+- **Stack outputs:** `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `TableName`, `BuildSha`, `ApiLogGroupName`, `AssistLogGroupName`, `PreSignUpLogGroupName`, and from A3 `WebUrl` and `WebAppId`.
+- **Template parameters:** `Stage`, `AllowedEmailDomains` (for example `your-college.ac.in`), `AssistModelId` (empty means rules only), `CampusLat`, `CampusLon`, `BuildSha`, and from A5 `ShowDashboard`. No `AllowedOrigins` parameter exists. The template lists the allowed origins itself: `http://localhost:5173` and the stack's own Amplify origin.
+- **Lambda environment:** `TABLE_NAME`, `STAGE`, `BUILD_SHA`, `ASSIST_MODEL_ID`, `CAMPUS_LAT`, `CAMPUS_LON`. Every function has `BUILD_SHA`. No function reads `ALLOWED_ORIGINS` or sets a CORS header, because API Gateway adds the CORS headers and ignores CORS headers from a function.
+- **Stack policy:** `infra/stack-policy.json`. On prod it makes CloudFormation refuse an update that would replace or delete `Table` or `UserPool`.
 - **Web build environment:** `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID`, `VITE_REGION`.
 
 ### 5.9 Log events
@@ -313,13 +347,14 @@ The API uses `nextActions` to authorise a request, and the web app uses it to de
 | `offer.move` and `offer.move_refused` | jobId, runnerId, move, round, reason |
 | `policy.blocked` | category |
 | `assist.model_call` | adapter, ms, outcome |
-| `weather.fetch` | cache (hit or miss), ms |
+| `weather.fetch` | cache (hit, miss or stale), place (query or default), ms, upstreamMs (the Open-Meteo call alone, only on a miss), cacheError (get or put, only when a cache call failed), cacheErrorName |
+| `weather.upstream_error` | reason, upstreamStatus, upstreamMs, ms |
 
-Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`.
+Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`. `stale` means that Open-Meteo failed and the route served a reading up to 3 hours old.
 
 ### 5.10 Smoke steps
 
-`node scripts/smoke.mjs` runs these against `API_URL` with eleven seeded users, a poster and ten runners. It prints PASS or FAIL per step and exits with the number of failures.
+`node scripts/smoke.mjs --stage <stage>` runs these against the stack of that stage, and reads the API URL and the pool from the stack outputs. It runs with eleven seeded users, a poster and ten runners, on the reserved domain `smoke.oddjobs.test`. The pre-sign-up trigger allows that domain only for a user that the admin API creates, so a smoke job never reaches a real student's feed. It prints PASS or FAIL per step and exits with the number of failures.
 
 1. `GET /health` answers 200.
 2. `GET /v1/jobs` with no token answers 401.
@@ -339,9 +374,9 @@ It then prints the p95 time of 20 feed reads.
 ```
 .github/            lane A   workflows/ci.yml, CODEOWNERS
 .gitignore, .nvmrc  lane A
-amplify.yml         lane A
-infra/              lane A   template.yaml, samconfig.toml, README.md, queries/
-scripts/            lane A   smoke.mjs, seed.mjs, check-lane.mjs
+amplify.yml         lane A   no such file exists, and the path stays lane A's
+infra/              lane A   template.yaml, stack-policy.json, README.md, queries/
+scripts/            lane A   deploy.mjs, deploy-web.mjs, smoke.mjs, seed.mjs, check-lane.mjs
 services/auth-trigger/  lane A
 packages/contracts/ lane B
 services/api/       lane B
@@ -355,37 +390,44 @@ README.md, LICENSE  lane D
 
 No path belongs to two lanes. Branches are named `lane-a/...`, `lane-b/...`, `lane-c/...` and `lane-d/...`. `scripts/check-lane.mjs` reads the branch prefix and fails CI when the diff against `main` touches a path outside that lane.
 
+A person may own more than one lane. `.github/CODEOWNERS` maps each lane path to its person, from the first table of `docs/TEAM.md`.
+
+The Amplify app is a resource in `infra/template.yaml`, and `scripts/deploy-web.mjs` builds the web app and uploads a zip, so the repo has no `amplify.yml`. `scripts/deploy.mjs` holds every deploy flag, so the repo has no `infra/samconfig.toml` (`docs/P1-PLAN.md`, section 3 rows 6 and 7).
+
 `infra/template.yaml` has one writer, lane A. A lane that needs a new permission or environment variable opens an issue labelled `infra`.
 
 The web app and both services import `packages/contracts` and `packages/policy` as source through a path alias. Each consumer's bundler resolves `zod` from the consumer's own `node_modules`.
 
 ## 7. Landing order and dependencies
 
-Pull requests from different lanes never share a file, so any two of them can be open at once. Inside a lane they land in number order. A pull request merges when CI is green. The review-gated set waits for a teammate to use it on a phone first: **C2, C3, C4 and C6**.
+Pull requests from different lanes never share a file, so any two of them can be open at once. Inside a lane they land in the order of that lane's rows in the table below, which is not number order in every lane: lane A lands A1, A2, A4, A3, A5. A pull request merges when CI is green. The review-gated set waits for a teammate to use it on a phone first: **C2, C3, C4 and C6**. P1 or P2, whoever is free, tries each one on a phone.
 
 | PR | Lane | Depends on | Phase |
 |---|---|---|---|
 | A1 Repo, CI, lane guard | A | gate: repo exists | 0 |
+| D0 Plan sync | D | none | 0 |
 | D1 Gates and entry draft | D | A1 | 0 |
 | B1 Contracts and API skeleton | B | A1 | 0 |
 | C1 App shell | C | A1, B1 for types | 0 to 1 |
-| D2 Policy and assist skeleton | D | A1, B1 for types | 0 to 1 |
-| A2 Stack skeleton | A | B1 and D2 build a `dist/` | 0 |
-| A3 Hosting | A | A2, C1 | 1 |
+| D2a Policy package | D | A1 | 0 to 1 |
+| D2b Assist skeleton | D | A1 | 0 to 1 |
+| A2 Stack skeleton | A | D0, A1 | 0 |
 | A4 Smoke and seed | A | A2 | 1 |
-| B2 Post, read, feed | B | B1, A2, D2 | 1 |
+| A3 Hosting | A | A2 alone. Release R2 is what waits for C1 | 1 |
+| B2 Post, read, feed | B | B1, A2, D2a | 1 |
 | B3 Claim and the race | B | B2 | 1 |
 | B4 Offers and haggling | B | B3 | 1 |
 | B5 Pickup, handoff, release, cancel | B | B4 | 1 |
 | C2 Feed and post form | C | C1 | 1 |
 | C3 Job page | C | C2 | 1 |
 | C4 My jobs and handoff | C | C3 | 1 |
-| D3 Sentence box and winter strip | D | D2, A2 | 1 |
-| C5 Wire to the real API | C | A3, B5, C4 | CP2 |
-| D4 Bedrock adapter | D | D3, section 9 gate | 2 |
-| A5 Evidence for the video | A | B5 | 2 |
+| D3a Weather route | D | D2b | 1 |
+| D3b Sentence parse | D | D2a, D3a, A2, B1 | 1 |
+| C5 Wire to the real API | C | A3, B5, C4, release R2 | CP2 |
+| D4 Bedrock adapter | D | D3b, section 9 gate | 2 |
+| A5 Evidence for the video | A | A3, A4, B3 deployed | 2 |
 | B6 Thumbs and counts | B | B5 | 2 |
-| C6 Winter strip, sentence box, polish | C | C5, D3 | 2 |
+| C6 Winter strip, sentence box, polish | C | C5, D3a, D3b | 2 |
 | D5 Pilot with real students | D | C5 | 2 |
 | D6 Video, writeup, submit | D | CP2 for the safety take | 2 |
 
@@ -404,46 +446,29 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Perf:** CI finishes in under 4 minutes on its first green run.
 
 **A2. Stack skeleton**
-- [ ] **Files:** `infra/template.yaml`, `infra/samconfig.toml`, `infra/README.md`, `services/auth-trigger/**`.
-- [ ] **Change:** a SAM template with every resource in section 5.8. The table is on-demand with the keys in 5.6. The user pool signs in by email and requires `name`. The app client allows SRP and, for the smoke script, password sign-in. The pre-sign-up function refuses any domain outside `AllowedEmailDomains`. The JWT authorizer is the default for every route. `ApiFunction` serves `ANY /v1/{proxy+}`, `AssistFunction` serves `ANY /v1/assist/{proxy+}`, and `GET /health` is open. `ApiFunction` may write the table. `AssistFunction` may write only keys that start with `WEATHER#`. `infra/README.md` gives the commands that build and deploy a stage.
-- [ ] **Result you see:** `sam deploy` creates `oddjobs-prod` and prints the four outputs.
-- [ ] **Unit:** the pre-sign-up handler passes an allowed domain and throws for any other. `sam validate --lint` passes.
-- [ ] **Live:** `curl <ApiUrl>/health` answers 200. `curl <ApiUrl>/v1/jobs` answers 401. With a token, `/v1/jobs` answers 501 from `api` and `/v1/assist/weather` answers 501 from `assist`, which shows that neither route shadows the other. A Gmail sign-up is refused with the trigger's message. A college address receives the code, checked in a real inbox and its spam folder.
-- [ ] **Perf:** skip: no user path exists yet.
+
+See section A2 of `docs/P1-PLAN.md`.
 
 **A3. Hosting**
-- [ ] **Files:** `amplify.yml`, `infra/README.md`.
-- [ ] **Change:** connect the repo to Amplify Hosting with app root `web`, the four `VITE_` variables from the stack outputs, and a rewrite of every path to `index.html`. Add the Amplify URL to `AllowedOrigins` and redeploy.
-- [ ] **Result you see:** a push to `main` publishes the web app at the Amplify URL.
-- [ ] **Unit:** skip: configuration only. The build is the check.
-- [ ] **Live:** on a phone, sign up, verify and sign in at the Amplify URL. The feed request reaches the real API with no CORS error in the console.
-- [ ] **Perf:** first load on mobile data under 3 seconds, measured once at CP2 with Lighthouse mobile. Above 5 seconds fails.
-- [ ] **Fallback:** if the build is still failing after 45 minutes, serve `web/dist` from S3 behind CloudFront.
+
+See section A3 of `docs/P1-PLAN.md`.
 
 **A4. Smoke and seed scripts**
-- [ ] **Files:** `scripts/smoke.mjs`, `scripts/seed.mjs`, `scripts/.env.example`.
-- [ ] **Change:** `seed.mjs` creates eleven confirmed test users, a poster and ten runners, through the Cognito admin API and writes their passwords to `scripts/.env.smoke`, which git ignores. `smoke.mjs` runs section 5.10.
-- [ ] **Result you see:** one command says whether a deployed stack works.
-- [ ] **Unit:** skip: the script is the test. Its own proof is the red run below.
-- [ ] **Live:** run it against the skeleton first and quote the output. Steps 1 and 2 pass and steps 3 to 10 fail with 501. That shows the script can fail.
-- [ ] **Perf:** the p95 of 20 feed reads is under 1500 ms from an Indian network. The first run at CP2 is the baseline.
+
+See section A4 of `docs/P1-PLAN.md`.
 
 **A5. Evidence for the video (Sunday)**
-- [ ] **Files:** `infra/template.yaml`, `infra/queries/job-timeline.txt`.
-- [ ] **Change:** a CloudWatch dashboard that counts `job.transition` by `to` and `job.transition_refused` by `reason`, and a saved Logs Insights query that lists every line for one `jobId`.
-- [ ] **Result you see:** the race in smoke step 8 appears as 1 transition and 9 refusals.
-- [ ] **Unit:** skip: no code path.
-- [ ] **Live:** run smoke, open the dashboard within 2 minutes, screenshot the two numbers for one job.
-- [ ] **Perf:** skip.
+
+See section A5 of `docs/P1-PLAN.md`.
 
 ### Lane B: core API
 
 **B1. Contracts and API skeleton**
 - [ ] **Files:** `packages/contracts/**`, `services/api/**`.
-- [ ] **Change:** sections 5.1 to 5.5 and 5.7 as zod schemas with inferred types. The API skeleton routes every path in 5.4 to a handler that answers 501 in the error shape with the service name `api` in the message, and `npm run build` writes `services/api/dist/index.js` with esbuild.
+- [ ] **Change:** sections 5.1 to 5.5 and 5.7 as zod schemas with inferred types. The API skeleton answers `GET /health` with 200 and `{ ok: true, stage }` and asks for no token there, as section 5.4 lists it. It routes every other path in 5.4 to a handler that answers 501 in the error shape with the service name `api` in the message. It answers 401 `UNAUTHENTICATED` to a token whose `token_use` is not `id`. `npm run build` writes `services/api/dist/index.js` with esbuild.
 - [ ] **Result you see:** all four lanes compile against one set of types.
 - [ ] **Unit:** a table test over every pair of statuses asserts `canMove` is true for exactly the pairs in 5.2. `viewJob` hides `handoffCode` from everyone but the poster, and `dropExact` from everyone but the poster and the assigned runner. `nextActions` gives a poster no `claim` on their own job and gives nobody `accept` on their own latest proposal.
-- [ ] **Live:** `web`, `services/api` and `services/assist` each import one type and one schema from contracts, and each one builds.
+- [ ] **Live:** `services/api` imports one type and one schema from contracts, and it builds. C1 proves the same for `web`, and D3b proves it for `services/assist` (`docs/P1-PLAN.md`, section 3 row 23).
 - [ ] **Perf:** skip.
 
 **B2. Post, read, feed**
@@ -524,7 +549,7 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Change:** the client calls `VITE_API_URL`. The mocks stay for tests.
 - [ ] **Result you see:** the loop runs on the Amplify URL.
 - [ ] **Unit:** the existing suite still passes.
-- [ ] **Live:** two real phones complete the loop on the Amplify URL. Record the screens. That recording is the safety take.
+- [ ] **Live:** before the merge, two real phones complete the loop on the `WebUrl` of a dev stage (`docs/P1-PLAN.md`, section 3, "For P3"). The same run on prod is release R3, and its recording is the safety take.
 - [ ] **Perf:** first load under 3 seconds on mobile data. Above 5 seconds fails.
 
 **C6. Winter strip, sentence box, polish (P1, review-gated)**
@@ -532,7 +557,7 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Change:** a strip with the campus temperature and the cold tip. A sentence box that fills the post form from `/v1/assist/parse` and leaves the poster to confirm. Empty and loading states. The top three fixes from the pilot.
 - [ ] **Result you see:** typing one sentence fills four fields.
 - [ ] **Unit:** when the assist call fails, the form still works by hand.
-- [ ] **Live:** on a real phone against prod.
+- [ ] **Live:** before the merge, on a real phone against a dev stage. Prod shows it at release R4.
 - [ ] **Perf:** skip.
 
 ### Lane D: trust, demo and entry
@@ -546,22 +571,17 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 - [ ] **Perf:** skip.
 
 **D2. Policy package and assist skeleton**
-- [ ] **Files:** `packages/policy/**`, `services/assist/**`.
-- [ ] **Change:** `checkPolicy` with a term list per category in English, Hindi and campus slang in Latin script. It matches whole words after lower-casing and collapsing repeated letters and spaces. The assist skeleton answers 501 with the service name `assist` in the message and builds to `services/assist/dist/index.js`.
-- [ ] **Result you see:** "2 sutta la do" is refused, and "glass bottle of milk" passes.
-- [ ] **Unit:** a table of at least 30 texts, 15 that must be blocked and 15 that must pass. The passing set includes near misses such as "assignment printout" and "Classmate notebook".
-- [ ] **Live:** smoke step 4, once B2 lands.
-- [ ] **Perf:** skip.
+
+See sections D2a and D2b of `docs/P1-PLAN.md`.
 
 **D3. Sentence box and winter strip**
-- [ ] **Files:** `services/assist/**`.
-- [ ] **Change:** `POST /v1/assist/parse` turns a sentence into a `JobDraft` through a `ModelPort`. The default adapter, `RuleModel`, finds the price, the time and the place words with patterns and leaves unknown fields empty. `checkPolicy` runs on the text. `GET /v1/assist/weather` returns the campus temperature and condition from Open-Meteo, cached for 15 minutes in the `WEATHER#<campus>` item. `coldTip` is 10 when it is below 10°C or after 22:00, and 0 otherwise.
-- [ ] **Result you see:** "milk from the parlour to BH-3 by 9 for 20" comes back as four filled fields.
-- [ ] **Unit:** 12 sentences with their expected drafts. The weather adapter runs on a recorded response. A cache hit makes no outbound call.
-- [ ] **Live:** call both routes on the dev stack with a token. The second weather call inside 15 minutes logs `cache: hit`.
-- [ ] **Perf:** parse under 300 ms with `RuleModel`. Weather under 1500 ms on a cache miss.
+
+See sections D3a and D3b of `docs/P1-PLAN.md`.
 
 **D4. Bedrock adapter (only if section 9 clears by Saturday 18:00)**
+
+Cut. See section D4 of `docs/P1-PLAN.md`.
+
 - [ ] **Files:** `services/assist/**`.
 - [ ] **Change:** `BedrockModel` calls Converse with one forced tool whose schema is `JobDraft` plus a `prohibited` flag. The system prompt says the text is untrusted. The schema clamps the output. Any error, or a call over 3 seconds, falls back to `RuleModel`. `ASSIST_MODEL_ID` selects the model.
 - [ ] **Result you see:** a paraphrased tobacco request that the term list misses is refused.
@@ -587,10 +607,10 @@ Each task is one pull request. The lane's agent breaks it into test-first steps 
 | Item | What we know | Probe | Decide by | If it fails |
 |---|---|---|---|---|
 | Bedrock in the owner's project | Eight Converse calls on 19 December, to Nova and Claude Haiku models in `ap-southeast-2`, were all refused with "Operation not allowed" (measured). The cause is not confirmed. A limit on new accounts is my guess | Try the Bedrock playground in the console. Try each teammate's AWS project | Sat 18:00 | D4 is skipped. The app is complete without it |
-| Cognito code email to college inboxes | Unknown | A2's live box | CP0 | Lane A confirms pilot users by hand through the Cognito console |
+| Cognito code email to college inboxes | Unknown | A2 tests the invitation email with the owner's own address. The phone sign-up of release R2 tests the code email | CP0 | Lane A confirms pilot users by hand through the Cognito console |
 | Team access to the owner's AWS project | Unknown whether the free plan lets the owner invite three people | Gate in section 3 | CP0 | Each person deploys a dev stack to their own AWS project. Only the owner deploys prod |
-| Speed from India to `ap-southeast-2` | Not measured | The p95 line in smoke | CP2 | Accept it for the video and report the measured number |
-| Amplify build with app root `web` and shared code outside it | Not tried | A3 | Sat 18:30 | S3 behind CloudFront |
+| Speed from India to `ap-southeast-2` | Measured on the prototype on 19 December (`docs/P1-PLAN.md`, fact 15). p50 was 198 to 323 ms and p95 was 260 to 427 ms, and the slowest call took 459 ms: 20 sequential calls per route, three runs, timed in the client. The target was a stub that answers 501, so no DynamoDB time is in the numbers. The 1500 ms limits have room. A 300 ms limit cannot be a client-side number | The p95 line in smoke, against a real feed | CP2 | Accept it for the video and report the measured number |
+| Amplify Hosting without a GitHub connection | Measured on the prototype on 19 December (`docs/P1-PLAN.md`, fact 13). Amplify takes a zip: `create-deployment`, a `PUT` of the zip, `start-deployment`, then `get-job` reported `SUCCEED` after 21 s. `/`, `/jobs/abc` and `/assets/app.js` answered 200. So A3 deploys the web app from a machine, and Amplify builds nothing from the repo | A3's deploy scenario | A3 | P1 tells the team at once. No second host is planned (`docs/P1-PLAN.md`, section A3) |
 | The submission form | Not linked on the public page at 12:17 on 19 December | Gate in section 3 | CP0 | Ask in the event's Builder Center space and on Discord |
 | The winter link | Thin. An earlier review of this idea called it the weakest fit of five | The pilot. Real jobs posted on a cold night are the argument | CP3 | Lead the video with the moment, not the feature list |
 
@@ -604,7 +624,7 @@ The judges see only the video. The rules say the video has to show AWS, and that
 |---|---|---|
 | 0:00 to 0:15 | A hostel corridor at night. The strip reads the real temperature | |
 | 0:15 to 0:40 | Type one sentence, confirm the form, post | The Amplify URL in the address bar |
-| 0:40 to 1:15 | Two phones tap Claim together. One wins, and the other reads the taken message | The DynamoDB item with `version: 2`, and the dashboard with 1 transition and 9 refusals from the smoke run |
+| 0:40 to 1:15 | Two phones tap Claim together. One wins, and the other reads the taken message | The DynamoDB item with `version: 2`, and the race-count query (`infra/queries/race-count.txt`) with 1 transition and 9 refusals for the race job of the smoke run. The dashboard counts every job of the stage, so it cannot show these two numbers |
 | 1:15 to 1:45 | Offer ₹30, counter ₹25, accept | The Logs Insights timeline for that job |
 | 1:45 to 2:05 | The code at the door, then the done screen | |
 | 2:05 to 2:20 | "2 sutta la do" is refused | The `policy.blocked` log line |
@@ -619,24 +639,14 @@ The judges see only the video. The rules say the video has to show AWS, and that
 
 ## 11. Kickoff prompts
 
-The lane A person commits this file to the new repo as `docs/PLAN.md` and runs the bootstrap prompt. Once A1 is merged, each person pastes their lane prompt into their own agent, in the repo. In Claude Code the mode is `/poteto-mode`. In Codex it is `$pstack:poteto-mode`. Fill in the angle-bracket parts.
+Three people run these prompts (`docs/TEAM.md`).
 
-```
-/poteto-mode Read docs/PLAN.md in full, then build task A1 in this new repo as one pull request.
-Goal: CI and the lane guard exist, so four people can push branches at the same time without touching each other's paths.
-Done when: CI is green on main, and a test pull request from lane-c/x that edits a file under services/api shows a red check that names the file.
-Show me: the CI run and the failing line.
-Constraints: create only the files task A1 lists. Do not scaffold another lane's directory.
-```
+- **P1** runs the prompts in section 9 of `docs/P1-PLAN.md`: one for track A (A1 to A5), one for track D (D0, D2a, D2b, D3a, D3b) and one for each release. They replace the bootstrap prompt and the lane A prompt that stood here, and the D2, D3 and D4 part of the lane D prompt.
+- **P2** runs the lane B prompt below, unchanged.
+- **P3** runs the lane C prompt below, which now starts with D1.
+- **The lane D prompt is split**, as the task table of `docs/TEAM.md` lists. P1 builds D2 and D3, and D4 is cut. P3 does D1, and the video and the form of D6. P2 runs the pilot (D5) and writes the writeup, the README and `docs/decisions.md` of D6. No prompt for lane D alone stands here any more.
 
-```
-/poteto-mode You are lane A (platform) on the Rajai build. Read docs/PLAN.md in full, then build tasks A2 to A5 in order, one pull request each.
-Goal: the stack in section 4 runs in our AWS project, the web app is hosted, and one command tells anyone whether a deployment works.
-Done when: node scripts/smoke.mjs prints PASS for all ten steps against oddjobs-prod, and the Amplify URL signs a college address in on a phone.
-Show me: the sam deploy outputs, the smoke output, and the red smoke run against the skeleton.
-Constraints: edit only the lane A paths in section 6. You are the only writer of infra/template.yaml. Ask me before every deploy to oddjobs-prod. Never print or commit a secret. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
-My AWS profile: <profile>. Stage for my own tests: dev-<name>.
-```
+Once A1 is merged, P2 and P3 each paste their prompt into their own agent, in the repo. In Claude Code the mode is `/poteto-mode`. In Codex it is `$pstack:poteto-mode`. Fill in the angle-bracket parts.
 
 ```
 /poteto-mode You are lane B (core API) on the Rajai build. Read docs/PLAN.md in full, then build tasks B1 to B5 in order, one pull request each. B1 must merge before CP0. B6 only after CP2.
@@ -648,18 +658,9 @@ My dev stack: oddjobs-dev-<name>. My AWS profile: <profile>.
 ```
 
 ```
-/poteto-mode You are lane C (web app) on the Rajai build. Read docs/PLAN.md in full, then build tasks C1 to C5 in order, one pull request each. C6 only after CP2.
+/poteto-mode You are lane C (web app) on the Rajai build. Read docs/PLAN.md in full, then build tasks C1 to C5 in order, one pull request each. C6 only after CP2. Do D1 first, during Phase 0, on a lane-d/... branch.
 Goal: on a phone, a student signs in, posts a job, claims or haggles, and closes the job with a code, and every error in section 5.5 reads as one plain sentence.
 Done when: the loop in section 1 runs in a real browser at 390 px on mocks, then on the Amplify URL on two real phones.
 Show me: a screen recording of the loop, and the test output.
-Constraints: edit only web/. Build against the mock server until CP2. Take types and schemas from packages/contracts and never redefine them. C2, C3, C4 and C6 wait for me to try them on my phone before they merge. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
-```
-
-```
-/poteto-mode You are lane D (trust, demo and entry) on the Rajai build. Read docs/PLAN.md in full, then do D1 first, then D2 and D3, one pull request each. D4 only if section 9 says Bedrock works.
-Goal: refused items never get posted, a typed sentence fills the post form, and the entry (form, video, writeup, README) is ready before the code is.
-Done when: the policy tests pass with at least 30 cases, both assist routes answer on my dev stack, demo/submission.md has every form field with its source, and demo/script.md matches section 10.
-Show me: the policy test table, the two curl outputs, and the form's field list.
-Constraints: edit only the lane D paths in section 6. Never write a number into the writeup that no run produced. Tell me the moment a gate in section 3 is still open after CP0. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
-My dev stack: oddjobs-dev-<name>. My AWS profile: <profile>.
+Constraints: edit only web/, and for D1 only the files that task D1 lists. Build C1 to C4 against the mock server. C5 and C6 need a deployed API, on a dev stage before the merge and on prod at releases R3 and R4. Take types and schemas from packages/contracts and never redefine them. C2, C3, C4 and C6 wait for me to try them on my phone before they merge. Run date at the start of each task and tell me if a task will not fit before the Sunday 13:00 IST freeze.
 ```

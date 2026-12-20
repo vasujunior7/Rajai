@@ -37,6 +37,7 @@ interface Row {
 const J = job.jobId;
 const R = offer.runnerId;
 const weather = { tempC: 7.5, condition: 'Fog', coldTip: 10, at: '2026-12-20T12:00:00.000Z' };
+const near = { ...job, distanceKm: 1.2 };
 const newJob = {
   kind: 'FETCH' as const,
   title: job.title,
@@ -56,7 +57,7 @@ const rows: Row[] = [
     method: 'GET',
     url: '/v1/jobs?cursor=next-1&lat=26.85&lon=80.95',
     status: 200,
-    answer: { jobs: [job], nextCursor: null },
+    answer: { jobs: [near, job], nextCursor: null },
   },
   { name: 'listMine', run: (c) => c.listMine(), method: 'GET', url: '/v1/jobs/mine', status: 200, answer: { posted: [job], running: [], offered: [{ job, offer }] } },
   { name: 'getJob', run: (c) => c.getJob(J), method: 'GET', url: `/v1/jobs/${J}`, status: 200, answer: { job, offers: [offer] } },
@@ -136,6 +137,12 @@ describe('each client function, on success', () => {
     const { client, sent } = setup(() => json(200, weather));
     await client.getWeather({ lat: 26.84612, lon: 80.95351 });
     expect(sent().url).toBe(`${BASE}/v1/assist/weather?lat=26.85&lon=80.95`);
+  });
+
+  it('posts a job with a place as two numbers', async () => {
+    const { client, sent } = setup(() => json(201, { job }));
+    await client.createJob({ ...newJob, lat: 26.76, lon: 80.95 });
+    expect(sent().body).toEqual({ ...newJob, lat: 26.76, lon: 80.95 });
   });
 
   it('asks for the feed with no query when it has no cursor and no place', async () => {

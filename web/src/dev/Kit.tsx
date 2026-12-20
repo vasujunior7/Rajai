@@ -19,7 +19,7 @@ import './kit.css';
 const NOW = new Date('2026-12-20T12:00:00.000Z');
 
 const sample: Job = {
-  jobId: 'kit-1',
+  jobId: '01JFJ0B8ZX6Y4T9W3V2N1M0KQA',
   campus: 'open',
   kind: 'FETCH',
   title: 'Bring a litre of milk from the parlour',
@@ -38,8 +38,8 @@ const sample: Job = {
 
 const samples: Job[] = [
   sample,
-  { ...sample, jobId: 'kit-2', kind: 'BORROW', title: 'Lend me a game controller for tonight', pickup: 'Your room', dropArea: 'GH-1', listedPrice: 0, deadline: '2026-12-20T15:20:00.000Z', posterName: 'Meera' },
-  { ...sample, jobId: 'kit-3', kind: 'OTHER', title: 'Share your notes for the signals quiz, the ones with the worked examples', pickup: 'Library, first floor', dropArea: 'BH-2', listedPrice: 120, deadline: '2026-12-20T12:09:00.000Z', posterName: 'Ravi' },
+  { ...sample, jobId: '01JFJ0B8ZX6Y4T9W3V2N1M0KQB', kind: 'BORROW', title: 'Lend me a game controller for tonight', pickup: 'Your room', dropArea: 'GH-1', listedPrice: 0, deadline: '2026-12-20T15:20:00.000Z', posterName: 'Meera' },
+  { ...sample, jobId: '01JFJ0B8ZX6Y4T9W3V2N1M0KQC', kind: 'OTHER', title: 'Share your notes for the signals quiz, the ones with the worked examples', pickup: 'Library, first floor', dropArea: 'BH-2', listedPrice: 120, deadline: '2026-12-20T12:09:00.000Z', posterName: 'Ravi' },
 ];
 
 function Piece({ name, children }: { name: string; children: ReactNode }) {

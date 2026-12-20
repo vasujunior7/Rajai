@@ -1,7 +1,7 @@
 import type { Job, Offer } from '@oddjobs/contracts';
 
 export const job: Job = {
-  jobId: '01JFJ0B8PARLOURMILK0000001',
+  jobId: '01JFJ0B8ZX6Y4T9W3V2N1M0KQA',
   campus: 'campus.example',
   kind: 'FETCH',
   title: 'Bring a litre of milk from the parlour',

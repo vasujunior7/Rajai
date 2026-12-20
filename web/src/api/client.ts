@@ -17,11 +17,11 @@ import {
   type HandoffInput,
   type OfferInput,
   type ParseInput,
+  type Point,
 } from '@oddjobs/contracts';
 import type { z } from 'zod';
 
 import type { Log, RoutePattern } from '../lib/log';
-import type { Point } from './place';
 
 /**
  * Why a call did not return its data. The set is closed: a caller that handles

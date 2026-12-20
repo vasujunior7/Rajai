@@ -5,7 +5,19 @@ import { defineConfig } from 'vitest/config';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-export default defineConfig({
+// `npm run dev:mock` runs the app against the mock server of web/mock. The
+// values are set here and not in an env file, because the repository ignores
+// every file named .env*. A value already in the environment wins.
+const MOCK_MODE = { VITE_AUTH_MODE: 'mock', VITE_API_URL: 'http://127.0.0.1:8787' };
+
+export default defineConfig(({ mode }) => {
+  if (mode === 'mock') {
+    for (const [name, value] of Object.entries(MOCK_MODE)) process.env[name] ??= value;
+  }
+  return config;
+});
+
+const config = {
   plugins: [react()],
   resolve: {
     alias: {
@@ -25,4 +37,4 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.{ts,tsx}'],
   },
-});
+};

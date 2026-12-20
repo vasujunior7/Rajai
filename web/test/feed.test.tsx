@@ -11,7 +11,9 @@ const open = { ...job, deadline: later };
 
 describe('the feed', () => {
   it('lists the jobs that the client returns, each as a card that opens its job page', async () => {
-    renderScreen(<Feed />, async () => json(200, { jobs: [open, { ...open, jobId: 'second', title: 'Lend a controller', listedPrice: 0 }], nextCursor: null }));
+    renderScreen(<Feed />, async () =>
+      json(200, { jobs: [open, { ...open, jobId: '01JFJ0B8ZX6Y4T9W3V2N1M0KQB', title: 'Lend a controller', listedPrice: 0, distanceKm: 1.2 }], nextCursor: null }),
+    );
 
     const card = await screen.findByRole('link', { name: /Bring a litre of milk from the parlour/ });
     expect(card).toHaveAttribute('href', `/jobs/${job.jobId}`);
@@ -19,7 +21,10 @@ describe('the feed', () => {
     expect(card).toHaveTextContent('From Campus parlour');
     expect(card).toHaveTextContent('To BH-3');
     expect(card).toHaveTextContent('42 min left');
-    expect(screen.getByRole('link', { name: /Lend a controller/ })).toHaveTextContent('Free');
+    expect(card).not.toHaveTextContent('km away');
+    const near = screen.getByRole('link', { name: /Lend a controller/ });
+    expect(near).toHaveTextContent('Free');
+    expect(near).toHaveTextContent('1.2 km away');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

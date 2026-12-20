@@ -5,6 +5,9 @@ export const rupees = (amount: number) => (amount === 0 ? 'Free' : `₹${amount}
 
 export const KIND_LABEL: Readonly<Record<JobKind, string>> = { FETCH: 'Fetch', BORROW: 'Borrow', OTHER: 'Other' };
 
+/** The distance of a job from the person, as the feed answer carries it: one decimal. */
+export const kmAway = (km: number) => `${km.toFixed(1)} km away`;
+
 const MINUTE = 60_000;
 
 /** How long a job stays open, as a person says it: "12 min left", "3 h left", "1 h 20 min left". */

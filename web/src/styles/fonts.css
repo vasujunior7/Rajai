@@ -1,0 +1,41 @@
+/*
+ * The fonts ship in the bundle, so the page asks no other host for them.
+ * Only the files a screen needs are named. A unicode-range keeps the rupee
+ * file off the wire until a price is on screen.
+ */
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource-variable/baloo-2/files/baloo-2-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+
+@font-face {
+  font-family: 'Hind';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/hind/files/hind-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+
+@font-face {
+  font-family: 'Hind';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/hind/files/hind-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+
+/* The rupee sign is in the extended file and nowhere else. */
+@font-face {
+  font-family: 'Hind';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/hind/files/hind-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+20B9;
+}

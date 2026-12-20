@@ -86,6 +86,21 @@ describe('the one question about the place', () => {
     expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'no' });
   });
 
+  it('leaves a working board when the lookup finds nothing in time, and logs why without a place', async () => {
+    browserFinds((_found, failed) => failed({ code: 3 }));
+    const fetch = board();
+    renderScreen(<Feed />, fetch);
+    await userEvent.click(await screen.findByRole('button', { name: 'Use my place' }));
+
+    expect(await screen.findByText("Couldn't find your place, so the newest jobs come first.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /milk/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(queries(fetch).every((query) => query === '')).toBe(true);
+    const lines: Record<string, unknown>[] = logged.mock.calls.map((call: unknown[]) => JSON.parse(String(call[0])));
+    expect(lines).toContainEqual(expect.objectContaining({ event: 'place.answer', answer: 'no', lookup: 'failed' }));
+    expect(lines.filter((line) => 'lat' in line || 'lon' in line)).toEqual([]);
+  });
+
   it('leaves a working board when the browser has no way to look a place up', async () => {
     const fetch = board();
     renderScreen(<Feed />, fetch);

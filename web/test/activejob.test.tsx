@@ -1,7 +1,7 @@
 import { ERRORS, type ErrorCode, type Job } from '@oddjobs/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Component as JobPage } from '../src/routes/Job';
 import { job, json } from './fixtures';
@@ -56,6 +56,12 @@ function server(start: Job) {
 const show = (fetch: typeof globalThis.fetch) => renderScreen(<JobPage />, fetch, `/jobs/${job.jobId}`, '/jobs/:id');
 const pad = () => screen.findByRole('textbox', { name: '4-digit code' });
 const main = () => screen.getByRole('main');
+
+function deferredResponse() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 describe('the code pad', () => {
   it('sends the code on the fourth digit, and a wrong code clears the pad and says how many tries are left', async () => {
@@ -195,6 +201,36 @@ describe('a job with a runner', () => {
 });
 
 describe('the moves of a job with a runner', () => {
+  it('keeps the pickup screen when an earlier open poll ends after the claim refresh', async () => {
+    vi.useFakeTimers();
+    try {
+      const open = { ...job, deadline: new Date(Date.now() + 30 * 60_000).toISOString() };
+      const latePoll = deferredResponse();
+      let reads = 0;
+      show(async (_input, init) => {
+        if (init?.method === 'POST') return json(200, { job: assigned });
+        reads += 1;
+        if (reads === 2) return latePoll.promise;
+        return json(200, { job: reads === 1 ? open : assigned, offers: [] });
+      });
+      await act(async () => {});
+      expect(screen.getByRole('button', { name: 'Claim this job' })).toBeEnabled();
+
+      await act(async () => vi.advanceTimersByTimeAsync(4000));
+      expect(reads).toBe(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Claim this job' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Claim this job' }));
+      await act(async () => {});
+      expect(screen.getByRole('button', { name: 'I picked it up' })).toBeInTheDocument();
+
+      await act(async () => latePoll.resolve(json(200, { job: open, offers: [] })));
+      expect(screen.queryByRole('button', { name: 'Claim this job' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'I picked it up' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends the pickup, reads the job again and makes the code pad the main thing', async () => {
     const api = server(assigned);
     api.on('pickup', () => pickedUp);

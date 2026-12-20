@@ -39,6 +39,7 @@ export type LogLine =
       code?: ErrorCode;
       requestId?: string;
     }
+  | { event: 'load.stale_result'; readSequence: number; appliedSequence: number }
   | { event: 'auth.change'; mode: 'amplify' | 'mock'; signedIn: boolean }
   /** The board, when what it shows changes kind. Not at each poll. `stale` is a refresh that failed. */
   | { event: 'feed.state'; state: 'ready' | 'stale' | 'error'; jobs: number; pages: number; withPlace: boolean }

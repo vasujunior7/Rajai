@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react';
 
+import { log } from '../lib/log';
 import type { ApiError, ApiResult } from './client';
 
 export type Load<T> = { status: 'loading' } | { status: 'error'; error: ApiError } | { status: 'ready'; data: T };
@@ -25,9 +26,17 @@ export function useLoad<T>(read: () => Promise<ApiResult<T>>, deps: DependencyLi
 
   useEffect(() => {
     let live = true;
+    let started = 0;
+    let applied = 0;
     const run = async (quiet: boolean) => {
+      const sequence = ++started;
       const result = await latest.current();
       if (!live) return;
+      if (sequence < applied) {
+        log({ event: 'load.stale_result', readSequence: sequence, appliedSequence: applied });
+        return;
+      }
+      applied = sequence;
       if (result.ok) {
         setState({ status: 'ready', data: result.data });
         setRefreshError(undefined);

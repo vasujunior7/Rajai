@@ -6,6 +6,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@oddjobs/contracts': fileURLToPath(new URL('../../packages/contracts/src/index.ts', import.meta.url)),
+      '@oddjobs/policy': fileURLToPath(new URL('../../packages/policy/src/index.ts', import.meta.url)),
     },
     dedupe: ['zod'],
   },

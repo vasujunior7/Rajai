@@ -5,9 +5,13 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit && vitest run test/unit"
+    "test": "tsc --noEmit && vitest run test/unit",
+    "test:int": "vitest run test/int"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1194.0",
+    "@aws-sdk/lib-dynamodb": "3.1194.0",
+    "ulid": "3.0.2",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -19,9 +19,11 @@ await build({
   legalComments: 'none',
   alias: {
     '@oddjobs/contracts': here('../../packages/contracts/src/index.ts'),
+    '@oddjobs/policy': here('../../packages/policy/src/index.ts'),
     zod: dirname(require.resolve('zod/package.json')),
   },
-  // The Lambda Node.js 22 runtime ships the AWS SDK v3.
-  external: ['@aws-sdk/*'],
+  // The AWS SDK is bundled rather than taken from the runtime, so the deployed code runs the
+  // same SDK version the tests ran.
+  minifyWhitespace: true,
   logLevel: 'info',
 });

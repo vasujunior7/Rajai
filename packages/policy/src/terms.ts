@@ -87,4 +87,8 @@ export const ALLOW_PHRASES: readonly string[] = [
   'reverse proxy',
   'proxy configuration',
   'proxy address',
+  'shotgun microphone',
+  'नकली बंदूक',
+  'खिलौना पिस्टल',
+  'gun shaped eraser',
 ];

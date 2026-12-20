@@ -147,10 +147,14 @@ function pickupAt(words: readonly Word[], i: number, starts: MarkerStarts): Mark
   return { kind: 'pickup', end, words: words.slice(i + 1, end) };
 }
 
-/** Rule 6. `to <place>`, where the place is a hostel code such as `BH-3` and never a room. */
+/**
+ * Rule 6. `to <place>`, where the place is a hostel code such as `BH-3` and never a room.
+ * Not in the plan: `rs50` has the shape of a hostel code and is a price, so `up to rs50` names no place.
+ */
 function dropAreaAt(words: readonly Word[], i: number): Marker | undefined {
   const place = formAt(words, i + 1);
   if (formAt(words, i) !== 'to' || !PLACE.test(place) || /^(?:room|rm)/.test(place)) return undefined;
+  if (explicitPriceAt(words, i + 1)) return undefined;
   return { kind: 'dropArea', end: i + 2, value: place.toUpperCase() };
 }
 

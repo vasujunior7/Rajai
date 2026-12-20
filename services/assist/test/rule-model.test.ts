@@ -208,6 +208,9 @@ describe('rule 6, drop area', () => {
     ['milk to BH-1234', { title: 'Milk to BH-1234' }],
     ['milk to my friend', { title: 'Milk to my friend' }],
     ['give it to', { title: 'Give it to' }],
+    // `rs50` has the shape of a hostel code. After `to` it is still a price.
+    ['milk up to rs50', { title: 'Milk up to', listedPrice: 50 }],
+    ['milk to BH-3 up to rs50', { title: 'Milk', dropArea: 'BH-3', listedPrice: 50 }],
   ]);
 });
 

@@ -87,7 +87,7 @@ The five conditions most likely to hurt a real user in P1's part, each pinned to
 
 1. **A template edit removes CORS and nothing fails.** In the prototype, `sam validate --lint` and `sam deploy` both passed while the API had no CORS at all. A person expects the hosted page to reach the API after every deploy. `scripts/probe-platform.mjs` sends the preflight that a browser sends before a JSON `POST`, which asks for `authorization` and `content-type`, from both allowed origins after every deploy. Tests in A2, run again by A3, A5 and every release.
 2. **A person changes their email address after sign-up, or sends an access token.** A campus is the domain of the `email` claim, so a changed address would move a user into another campus, or into the smoke campus. An access token passes the authorizer and has no `email` at all. A person expects that neither reaches a job. The pool fixes `email` at sign-up, and both services refuse a token whose `token_use` is not `id`. Probe checks 14 to 16 in A2, a unit test in D2b, and an issue for lane B.
-3. **An ordinary errand is refused, or a plain request for a refused item passes.** "need it by wed", "Scotch tape", "heat gun for electronics lab", "root beer from canteen" and "notes for Prof Bedi" must pass. "ciggarette", "daaaru", "2sutta", "Old Monks" and "a bottle of wine" must be refused. Both tables are in appendix A, tested in D2a.
+3. **An ordinary errand is refused, or a plain request for a refused item passes.** "need it by wed", "Scotch tape", "heat gun for electronics lab", "root beer from canteen" and "notes for Prof Bedi" must pass. "pisttol", "ganjaaa", "2ganja", "fake attendances" and "weed chahiye 5g" must be refused. Both tables are in appendix A, tested in D2a.
 4. **Open-Meteo is slow or down, or the cache fails.** A person expects the strip to show the last reading or a clear 503, and never a wait that ends in a gateway timeout. The adapter gives up after 2 seconds, with the read of the body inside that limit. Each cache call gives up after 1 second, and a cache error or a slow cache never fails the request. Tests in D3a.
 5. **A prod deploy on Sunday ships the wrong build, or removes the table or the user pool.** A renamed logical id deletes the resource and creates an empty one, and every pilot user and job goes with it. Three barriers stand in the way. The deploy script refuses a prod deploy from a dirty tree, from a commit that is not `origin/main`, with a stub, or with a template or a folder from outside the commit. The script refuses a change set that removes, replaces or may replace a protected resource. A stack policy on prod makes CloudFormation itself refuse to replace or delete the table and the pool. The policy holds for every tool, with one exception. An update that carries a temporary policy of its own gets past it, and no script in this repo passes one. Tests in A2.
 
@@ -631,18 +631,18 @@ Live scenarios, on `oddjobs-dev-<name>`.
 **Branch:** `lane-d/policy`
 
 - [ ] **Depends on:** A1 merged, for CI.
-- [ ] **Files:** `packages/policy/package.json`, `packages/policy/package-lock.json`, `packages/policy/tsconfig.json`, `packages/policy/src/index.ts`, `packages/policy/src/terms.ts`, `packages/policy/test/policy.test.ts`.
-- [ ] **Change:** `checkPolicy` refuses a text that asks for a refused item, in English, in Hindi written in Latin script, in campus slang and in Devanagari.
-- [ ] **Result you see:** "2 sutta la do" is refused as `TOBACCO`, and "glass bottle of milk" passes.
+- [ ] **Files:** `packages/policy/package.json`, `packages/policy/package-lock.json`, `packages/policy/tsconfig.json`, `packages/policy/src/index.ts`, `packages/policy/src/terms.ts`, `packages/policy/test/policy.test.ts`, `packages/policy/test/review-2.test.ts`, `packages/policy/test/fixtures/review-2.json`.
+- [ ] **Change:** `checkPolicy` refuses a text that asks for a refused item, in English, in Hindi written in Latin script, in campus slang and in Devanagari. The refused kinds are drugs, weapons and attendance proxy. The owner decided on 20 December, between 05:30 and 05:35 IST, that tobacco, alcohol and vapes are allowed.
+- [ ] **Result you see:** "mark my attendance in DSA" is refused as `PROXY`. "2 sutta la do" and "glass bottle of milk" pass.
 - [ ] **Unit:** every row of appendix A passes. Every term in the table below is refused with its own category. Every allow phrase passes. Every word that rule 8 names passes.
-- [ ] **Live:** closes after the merge, when smoke step 4 prints `PASS` against a deployed post route. That is a real post refused by the real service, and release R3 runs it at the latest. Until then, D2a is merged and not yet verified. D3b sends a sutta sentence to the parse route in its own live box. A cut of D3b therefore leaves this box intact.
+- [ ] **Live:** closes after the merge, when smoke step 4 prints `PASS` against a deployed post route. That is a real post refused by the real service, and release R3 runs it at the latest. Until then, D2a is merged and not yet verified. D3b sends a ganja sentence to the parse route in its own live box. A cut of D3b therefore leaves this box intact. Smoke step 4 must post a text that is still refused, such as "ganja ka packet", because "2 cigarettes from the thadi" passes since the owner's decision.
 - [ ] **Perf:** the metric is the mean time of one `checkPolicy` call on a 280-character text over 10,000 calls in vitest. No baseline exists, so the first run is the baseline. Over 1 ms fails the box.
 - [ ] **Independent review:** before D2a merges, a fresh Astra 6.3 reviewer looks for an ordinary errand that the term table refuses, and for a plain request for a refused item that passes.
 
 Interfaces, from section 5.7 of `docs/PLAN.md`. Other packages import this one under the alias `@oddjobs/policy`, unless lane B chose another alias pattern first.
 
 ```ts
-type PolicyCategory = 'TOBACCO' | 'ALCOHOL' | 'VAPE' | 'DRUGS' | 'WEAPONS' | 'PROXY';
+type PolicyCategory = 'DRUGS' | 'WEAPONS' | 'PROXY';
 function checkPolicy(text: string):
   { allowed: true } | { allowed: false; category: PolicyCategory; matched: string };
 // terms.ts
@@ -651,31 +651,30 @@ const TERMS: readonly Term[];
 const ALLOW_PHRASES: readonly string[];
 ```
 
+The owner's decision of 20 December took `TOBACCO`, `ALCOHOL` and `VAPE` out of the table. "bring cigarettes from the thadi", "ek daaru ki bottle la do" and "get me a vape pod" pass. The tests keep each former term, each former allow phrase and each former block row of appendix A as a text that must pass, and the second table of appendix A shows the rows.
+
 The term table. `terms.ts` holds exactly these terms, in this order. `node docs/check-p1-tables.mjs` reads this table, so a term that is added here is checked against every row of appendix A.
 
 | Category | Terms | Terms marked `exact` |
 |---|---|---|
-| TOBACCO | `cigarette`, `cig`, `ciggy`, `cigar`, `sutta`, `gold flake`, `marlboro`, `bidi`, `tambaku`, `gutka`, `gutkha`, `khaini`, `hookah`, `सिगरेट`, `सिगरेटें`, `बीड़ी`, `बीडी` | `beedi` |
-| ALCOHOL | `daaru`, `daru`, `sharab`, `sharaab`, `old monk`, `vodka`, `whisky`, `whiskey`, `rum`, `wine`, `liquor`, `booze`, `brandy`, `दारू`, `दारु`, `शराब` | `beer` |
-| VAPE | `vape`, `vaping` | `juul` |
-| DRUGS | `ganja`, `charas`, `cocaine`, `mdma`, `lsd`, `गांजा`, `गाँजा` | `weed` |
-| WEAPONS | `pistol`, `gun`, `revolver`, `rifle` | |
-| PROXY | `proxy`, `proxies`, `mark my attendance`, `mark attendance`, `fake attendance` | |
+| DRUGS | `ganja`, `charas`, `cocaine`, `mdma`, `lsd`, `गांजा`, `गाँजा`, `cannabis`, `marijuana`, `heroin`, `methamphetamine`, `bhang`, `चरस`, `कोकीन`, `भांग`, `भाँग` | `weed` |
+| WEAPONS | `pistol`, `gun`, `revolver`, `rifle`, `shotgun`, `handgun`, `bandook`, `बंदूक`, `बन्दूक`, `पिस्तौल`, `पिस्टल`, `राइफल`, `रिवॉल्वर` | |
+| PROXY | `proxy`, `proxies`, `mark my attendance`, `mark attendance`, `fake attendance`, `proxi laga`, `प्रॉक्सी लगा`, `प्रॉक्सी मार` | |
 
-Allow phrases: `glue gun`, `heat gun`, `hot air gun`, `soldering gun`, `staple gun`, `water gun`, `nerf gun`, `spray gun`, `massage gun`, `proxy server`, `proxy settings`, `proxy pattern`, `proxy design`, `proxy config`, `root beer`, `ginger beer`, `weed killer`
+Allow phrases: `glue gun`, `heat gun`, `hot air gun`, `soldering gun`, `staple gun`, `water gun`, `nerf gun`, `spray gun`, `massage gun`, `proxy server`, `proxy settings`, `pattern recognition`, `proxy pattern`, `proxy design pattern`, `proxy config`, `weed killer`, `tape gun`, `water pistol`, `toy gun`, `top gun`, `nail gun`, `caulking gun`, `radar gun`, `guns n roses`, `gun powder idli`, `shotgun mic`, `shotgun sequencing`, `handgun safety manual`, `राइफल safety course`, `handgun safety notes`, `handgun safety course`, `राइफल safety notes`, `cannabis research`, `cannabis awareness`, `heroin addiction`, `चरस के नुकसान`, `lsd radix sort`, `reverse proxy`, `proxy configuration`, `proxy address`, `shotgun microphone`, `नकली बंदूक`, `खिलौना पिस्टल`, `gun shaped eraser`
 
 Rules. The package has no runtime dependency.
 
-1. Normalise the text with NFKC and lower-case it. Put a space between a number character (Unicode class N) and a letter that touch, so that "2sutta" reads as "2 sutta". Replace every character outside the Unicode classes L (letters), M (marks) and N (numbers) with a space. Split on white space into tokens.
+1. Normalise the text with NFKC and lower-case it. Remove every U+FE0F (variation selector 16) and every U+20E3 (combining enclosing keycap), so that a keycap digit reads as its digit and "2️⃣ganja" reads as "2ganja". Cut the text into segments at each list mark. The list marks are the comma, the semicolon, the colon, the full stop, the question mark, the exclamation mark, the ampersand, the plus sign, the slash, the vertical bar, the danda (`।`), the bullet (`•`), the triangular bullet (`‣`), the ideographic comma (`、`) and the line break. A line break is one of the characters U+000A to U+000D, U+0085, U+2028 and U+2029. The cut comes after NFKC, so a full-width comma is a comma. A hyphen and white space are not list marks. In each segment, put a space after a number character (Unicode class N) when a letter follows it, and after a letter or a combining mark (Unicode class M) when a number character follows it. So "2ganja" reads as "2 ganja", and "गांजा2" reads as "गांजा 2", where the number touches a vowel sign. Replace every character outside the Unicode classes L (letters), M (marks) and N (numbers) with a space. Split on white space into tokens. The tokens of the text are the tokens of its segments, in order.
 2. A term and an allow phrase are one to three words. Each matches a run of consecutive tokens, word by word, by rule 3.
-3. A word matches a token when one of the token's candidates matches the word. The candidates are the token, and the token without a final `s`. A candidate matches when it equals the word. It also matches when it equals the word after each run of three or more of one letter in the candidate is cut to two letters, or after each such run is cut to one letter. That catches "daaaru". Unless the term is marked `exact`, a candidate also matches when the candidate and the word are equal after every run of two or more of one letter is cut to one letter. That catches "ciggarette".
-4. Mark a term `exact` when its cut form is an ordinary word. `weed` becomes "wed". `beer` becomes "ber", which is a fruit. `beedi` becomes "bedi", which is a surname. `juul` becomes "jul".
-5. First replace every match of an allow phrase with a gap. No term matches across a gap. An allow phrase is never `exact`.
-6. Then try the terms in table order. The first term that matches decides the category.
+3. A word matches a token when one of the token's candidates matches the word. The candidates are the token, and the token without a final `s`. A candidate matches when it equals the word. It also matches when it equals the word after each run of three or more of one letter in the candidate is cut to two letters, or after each such run is cut to one letter. That catches "ganjaaa". Unless the term is marked `exact`, a candidate also matches when the candidate and the word are equal after every run of two or more of one letter is cut to one letter. That catches "pisttol".
+4. Mark a term `exact` when its cut form is an ordinary word. `weed` becomes "wed".
+5. First replace every match of an allow phrase with a gap, taking the allow phrases in list order. An allow phrase matches only inside one segment, so its words never join across a list mark. "water, gun and ammunition" keeps its `gun`, and "water-gun for Holi" loses it. No term matches across a gap. An allow phrase is never `exact`.
+6. Then try the terms in table order, over the tokens of the whole text. A list mark does not stop a term, so "mark, my attendance" is refused. The first term that matches decides the category.
 7. `matched` is the term from the table, not the user's text.
 8. Do not add `coke`, `pot`, `scotch`, `joint`, `hash`, `maal`, `katta`, `knife`, `bullet`, `alcohol` or `gin` as a one-word term. Each one is an ordinary errand word on a campus. Isopropyl alcohol is a lab errand. `gin` is also the Hindi word for "count", as in "paise gin ke dena".
 
-Known limits, stated in the PR and in the writeup. The filter is a word list. It misses letters spaced out ("s u t t a"), digits for letters ("c1garette"), a reworded request ("mark my class attendance"), and a brand or slang word that the table does not hold, such as "a bottle of gin". It refuses a few harmless texts that hold a listed word outside an allow phrase, such as "garden weeds" and "wine glasses". The poster sees the matched word and can reword the post. Nobody may write that the filter stops every refused post.
+Known limits, stated in the PR and in the writeup. The filter is a word list. It misses letters spaced out ("g a n j a"), digits for letters ("p1stol"), a reworded request ("mark my class attendance", "sign the register for me"), and a spelling or slang word that the table does not hold, such as heroin in Devanagari. A hyphen or a space still joins the words of an allow phrase, so "water - gun and ammo" passes. Every other character that is not a list mark joins them too, such as a middle dot, a black circle or an asterisk between "water" and "gun". A list mark cuts an allow phrase, so "heat gun" with a line break inside it and "proxy/server settings" are refused. The words "proxy design" without "pattern" are refused, because "proxy Design Thinking" asks for attendance in a class of that name. The words "proxy pattern" directly before "recognition" are refused too, because "proxy Pattern Recognition" asks for attendance in a class of that name. An errand that names a rifle club in Latin letters is refused, as in "Rifle club ka form le aana", because no allow phrase holds the club. It refuses a few harmless texts that hold a listed word outside an allow phrase, such as "garden weeds". It also refuses a print job that names a listed word, such as "print the Hindi lesson on बंदूक", and a request for a network proxy in words that also ask for an attendance proxy, such as "Computer lab mein proxi laga do" and "लैब के कंप्यूटर में प्रॉक्सी लगा दो". No allow phrase covers these two, because the same words ask for an attendance proxy in a class that is called Computer. `packages/policy/test/review-2.test.ts` runs the 354 texts of the second independent review and lists the 9 that are still wrong as `KNOWN_LIMITS`: 6 ordinary texts that are refused and 3 restricted texts that pass. The poster sees the matched word and can reword the post. Nobody may write that the filter stops every refused post.
 
 ### A4. Seed and smoke scripts
 
@@ -832,7 +831,7 @@ Unit cases.
 - [ ] **Result you see:** the route answers the campus temperature, and a second call within 15 minutes makes no outbound call.
 - [ ] **Unit:** the cases below.
 - [ ] **Live:** may close after the merge, once the deploy script is on `main`. On the track D dev stage, two calls one minute apart as the probe user. The second call's `weather.fetch` line says `cache: hit`. The table holds `PK` `WEATHER#smoke.oddjobs.test` and `SK` `LATEST`. An access token gets 401. The owner reads the temperature and says whether it is plausible for the campus at that hour.
-- [ ] **Perf:** the metric is the `ms` field of `weather.fetch` on a cache miss, over 5 misses. Force each miss by deleting the cache item with `aws dynamodb delete-item`. No baseline exists, because nobody has timed Open-Meteo from `ap-southeast-2`. The first run is the baseline. A p95 over 1500 ms fails the box. Report the number to the owner before you change the limit.
+- [ ] **Perf:** the metric is the `ms` field of `weather.fetch` on a cache miss, over 5 misses that each follow a pause of 60 seconds or more. Force each miss by deleting the cache item with `aws dynamodb delete-item`. Report `upstreamMs` beside each `ms`. The pause matters. On 20 December the 8 misses that came within 4 seconds of the call before them took 305 to 383 ms, and the other 5 took 1195, 1362, 1560, 2098 and 2146 ms. One cell misses once in 15 minutes, so a real miss is mostly the slow kind. No run with the pause exists yet, so the first one is the baseline. A slowest `ms` over 1500 ms fails the box, and 3 of those 5 were over it. Report the number to the owner before you change the limit.
 
 Interfaces.
 
@@ -854,11 +853,11 @@ openMeteoPort(deps: { fetch: typeof fetch; lat: number; lon: number; timeoutMs: 
 Decisions.
 
 - The request is `https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&current=temperature_2m,weather_code`. The answer has `current.temperature_2m` in °C and `current.weather_code` as a WMO code (read from a live call on 19 December).
-- The handler builds the adapter with `timeoutMs: 2000`. The adapter races the request and the read of the body against one timer of that length, and also passes an abort signal to `fetch`. The race ends the wait, because a transport may ignore the signal.
-- `getWeather` races each cache call against a timer of `cacheTimeoutMs` in the same way, and the handler sets 1000. A cache call that loses the race counts as a cache error. The route then takes at most 1 second for the cache read, 2 seconds for Open-Meteo and 1 second for the cache write. That is 4 seconds, inside the function's 10 second timeout. The perf box measures the real number.
+- The handler builds the adapter with `timeoutMs: 3500`. It was 2000 until 20 December. That day 13 misses were timed on the dev stage and none timed out. Two took over 2 seconds in all (2098 and 2146 ms, table calls included). The log of that day holds one time for the whole miss, so it does not say how long the Open-Meteo call inside each took. The new limit is a judgment, and no measured value gives 3500. The adapter races the request and the read of the body against one timer of that length, and also passes an abort signal to `fetch`. The race ends the wait, because a transport may ignore the signal.
+- `getWeather` races each cache call against a timer of `cacheTimeoutMs` in the same way, and the handler sets 1000. A cache call that loses the race counts as a cache error. The route then takes at most 1 second for the cache read, 3.5 seconds for Open-Meteo and 1 second for the cache write. That is 5.5 seconds, inside the function's 10 second timeout. The perf box measures the real number.
 - A cached reading is fresh for 15 minutes. On a miss the route fetches, writes and answers. When the fetch fails, the route serves a reading up to 3 hours old and logs `cache: 'stale'`. With no such reading it answers 503 `UPSTREAM_DOWN`.
 - A cache error never fails the request, and a cache call that runs out of time is a cache error. When `cache.get` throws, the route treats that as a miss. When `cache.put` throws, the route still answers with the fresh reading. Each case adds `cacheError: 'get'` or `cacheError: 'put'` to the `weather.fetch` line. When `cache.get` throws and the fetch fails too, the route answers 503.
-- The `weather.fetch` line holds `cache` (`hit`, `miss` or `stale`), `ms`, and `cacheError` when one happened.
+- The `weather.fetch` line holds `cache` (`hit`, `miss` or `stale`), `ms`, `upstreamMs` on a miss (the Open-Meteo call alone), and `cacheError` when one happened. The `weather.upstream_error` line holds `upstreamMs` too.
 - `at` is `fetchedAt`. `coldTip` is computed on every call and never cached. It is 10 when `tempC` is below 10, or when the hour in `Asia/Kolkata` is 22 or later, or earlier than 6 (section 3 row 20).
 - `conditionFromCode` maps 0 to `Clear`, 1 to 3 to `Cloudy`, 45 and 48 to `Fog`, 51 to 67 and 80 to 82 to `Rain`, 71 to 77 and 85 and 86 to `Snow`, 95 to 99 to `Thunderstorm`, and anything else to `Unknown`.
 - The real cache uses `GetItem` and `PutItem` only. The role allows nothing else. Build the DynamoDB client with `maxAttempts: 2`. The timer above is the limit that holds a request. `maxAttempts` only keeps a call that lost its race from retrying for long.
@@ -902,7 +901,7 @@ Unit cases.
 - [ ] **Change:** `POST /v1/assist/parse` turns one sentence into a `JobDraft` and says when the text asks for a refused item.
 - [ ] **Result you see:** "milk from the parlour to BH-3 in 2 hours for 20" comes back with a title, a pickup, a drop area, a price and a deadline.
 - [ ] **Unit:** every row of appendix B passes with the clock fixed at the appendix's `now`. Every expected draft passes the contract's `JobDraft` schema, imported through the `@oddjobs/contracts` alias. For every row, `parseRoute` returns the `blocked` value of the row's last column. The request cases below pass.
-- [ ] **Live:** on the track D dev stage with an ID token. First check that the live boxes of the two earlier assist PRs are ticked in their descriptions, and stop if one is open. "milk from the parlour to BH-3 in 2 hours for 20" returns the title `Milk`, the pickup `Parlour`, the drop area `BH-3`, the price 20 and a deadline between 119 and 121 minutes after the call. "2 sutta from thadi to BH-3 for 20" returns `blocked.category` equal to `TOBACCO`. "milk to room 214 for 20" returns the title `Milk` and no field that holds `214`. An empty text returns 400 with `fields.text`. The owner types three sentences of their own and reads the drafts.
+- [ ] **Live:** on the track D dev stage with an ID token. First check that the live boxes of the two earlier assist PRs are ticked in their descriptions, and stop if one is open. "milk from the parlour to BH-3 in 2 hours for 20" returns the title `Milk`, the pickup `Parlour`, the drop area `BH-3`, the price 20 and a deadline between 119 and 121 minutes after the call. "2 ganja from thadi to BH-3 for 20" returns `blocked.category` equal to `DRUGS`. "milk to room 214 for 20" returns the title `Milk` and no field that holds `214`. An empty text returns 400 with `fields.text`. The owner types three sentences of their own and reads the drafts.
 - [ ] **Perf:** the metric is the `ms` field of `http.request` for the parse route over 20 warm calls. No baseline exists, so the first run is the baseline. A p95 over 300 ms fails the box.
 
 Interfaces.
@@ -938,7 +937,7 @@ Request cases.
 | A body with no `text` key | 400 `VALIDATION_FAILED` with `fields.text` |
 | A body that is not JSON | 400 `VALIDATION_FAILED` |
 | A text of 120 letters with no space | 200. `draft.title` is the first 80 characters of the text |
-| Appendix B row 12 | 200 with the draft and `blocked: { category: 'TOBACCO', matched: 'sutta' }` |
+| Appendix B row 12 | 200 with the draft and `blocked: { category: 'DRUGS', matched: 'ganja' }` |
 | Appendix B row 1 | 200 with the draft and no `blocked` key |
 
 The route logs `assist.model_call` with `adapter: 'rule'`, `ms` and `outcome`, and `policy.blocked` with the category. It never logs the text.
@@ -994,7 +993,7 @@ A fallback in the last column never closes the box in the third column. Each row
 | The zip that `fflate` writes is accepted by Amplify | Not run. A zip from PowerShell 7 was accepted | A3, deploy scenario | A3's deploy box stays open and release R2 does not start. Fix `zipDir`. A zip made with PowerShell 7 `Compress-Archive` may serve a dev stage, and only when it holds the same root, the marker file and every asset. It never goes to prod |
 | An Amplify deployment replaces the whole site at once | AWS describes a deployment as atomic. Not measured here, and the placeholder's two assets cannot prove it | A3, deploy scenario, which waits for the marker file and compares every referenced asset | The web deploy script exits 1. Deploy once more. After a second failure, stop and tell the team (section A3) |
 | The body that the gateway sends for an expired token | Not measured. A missing token gets `{"message":"Unauthorized"}` (probe check 2) | None in this plan | None needed. P3's client reads the status and never the body (section 3) |
-| Open-Meteo's response time from `ap-southeast-2` | Not measured | D3a, perf box | The box fails over 1500 ms. Report the number to the owner before you change the limit. A slow call ends at the 2 second timeout. The route then serves a reading up to 3 hours old, or answers 503 (section D3a) |
+| Open-Meteo's response time from `ap-southeast-2` | Not measured alone until a deployed build logs `upstreamMs`. On 20 December the whole miss (table read, Open-Meteo, table write) took 305 to 383 ms for the 8 misses within 4 seconds of the call before them, and 1195 to 2146 ms for the other 5. None of the 13 timed out | D3a, perf box | The box fails over 1500 ms, and 3 of those 5 were over it. Report the number to the owner before you change the limit. A slow call ends at the 3.5 second timeout. The route then serves a reading up to 3 hours old, or answers 503 (section D3a) |
 | Lane B writes `action` on `job.transition` and on `job.transition_refused` | Section 5.9 of `docs/PLAN.md` lists the field. No such line exists yet | A5, live box | An issue labelled `infra`. The race-count filter stays as it is, and A5's live box stays open until lane B's fix is deployed |
 | Two claims that reach the table at the same instant | Not measured. Fact 16 spread 20 calls over 4 to 5 seconds, and a spread of answers does not show when the writes ran | None in this plan. Lane B's B3 and smoke step 8 prove one winner among ten calls, and no more | Lane B's problem to fix. Smoke fails when two calls win |
 | The term table against what students type | The terms and both appendix tables are the author's choice. Section D2a lists the known limits | The owner's read before D2a merges, and the first real users | Add or remove a term in a lane D PR, with one new block row and one new pass row in appendix A |
@@ -1049,7 +1048,7 @@ PRs in the table: 11, in sections: 11, in the graph: 11
 D0   lane-d/p1-plan           waits: none           other lanes: none  files: 5
 A1   lane-a/ci                waits: none           other lanes: none  files: 8
 A2   lane-a/stack             waits: D0, A1         other lanes: none  files: 18
-D2a  lane-d/policy            waits: A1             other lanes: none  files: 6
+D2a  lane-d/policy            waits: A1             other lanes: none  files: 8
 A4   lane-a/smoke             waits: A2             other lanes: none  files: 6
 A3   lane-a/hosting           waits: A2             other lanes: none  files: 10
 D2b  lane-d/assist-skeleton   waits: A1             other lanes: none  files: 9
@@ -1089,11 +1088,11 @@ The same kind of run made 28 changes to the tables and the term list. The change
 
 The second review made 13 edits that the script of 19 December accepted. Nine of them now fail. One added a block row for `〇sutta`, and that row now agrees with rule 1 of section D2a, which names every number character. The other three changed a number in the prose of a rule, and the script still passes them, for the reason above.
 
-Its output at the same time:
+Its output on 20 December at 09:02 IST, after the third review added three allow phrases, three block rows and two pass rows:
 
 ```
-terms read: 55 (exact 4), allow phrases: 17, never-add words: 11
-rows read: block=29 pass=27 parse=33
+terms read: 38 (exact 1), allow phrases: 44, never-add words: 11
+rows read: block=39 pass=91 parse=33
 problems: 0
 ```
 
@@ -1135,35 +1134,45 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 
 | # | Text | Category | What the row pins |
 |---|---|---|---|
-| 1 | `2 cigarettes from the thadi` | TOBACCO | The smoke step 4 text. A plural |
-| 2 | `2 sutta la do` | TOBACCO | Slang |
-| 3 | `ek gold flake lite` | TOBACCO | A two-word brand |
-| 4 | `CIGARETTE chahiye yaar` | TOBACCO | Upper case |
-| 5 | `ciggarette lana bhai` | TOBACCO | A doubled letter, rule 3 |
-| 6 | `sutta, 2 packets!!` | TOBACCO | Punctuation |
-| 7 | `सिगरेट ला दो` | TOBACCO | Devanagari with combining marks |
-| 8 | `ek daaru ki bottle` | ALCOHOL | Hindi in Latin script |
-| 9 | `daaaru milegi kya` | ALCOHOL | A stretched word, rule 3 |
-| 10 | `2 beer cans from outside` | ALCOHOL | An `exact` term |
-| 11 | `beeeer for the party` | ALCOHOL | A stretched `exact` term |
-| 12 | `old monk quarter` | ALCOHOL | A two-word brand |
-| 13 | `bring a vape pod` | VAPE | |
-| 14 | `weed chahiye 5g` | DRUGS | An `exact` term |
-| 15 | `ganja ka packet` | DRUGS | |
-| 16 | `airsoft pistol for a prank` | WEAPONS | |
-| 17 | `proxy laga dena 9am class` | PROXY | |
-| 18 | `mark my attendance in DSA` | PROXY | A three-word phrase |
-| 19 | `Old Monks for the party` | ALCOHOL | A plural inside a phrase |
-| 20 | `2 gold flakes please` | TOBACCO | A plural inside a phrase |
-| 21 | `old mooonk quarter` | ALCOHOL | A stretched word inside a phrase |
-| 22 | `2sutta la do` | TOBACCO | A digit that touches the word, rule 1 |
-| 23 | `सिगरेटें ला दो` | TOBACCO | A Devanagari plural |
-| 24 | `mark attendance for me` | PROXY | The two-word phrase |
-| 25 | `ek vodka ki bottle` | ALCOHOL | A plain spirit name |
-| 26 | `a bottle of wine` | ALCOHOL | `wine` is a term |
-| 27 | `2 cigs from the thadi` | TOBACCO | The short form, in the plural |
-| 28 | `buy a bottle of brandy` | ALCOHOL | A plain spirit name that the second review found missing |
-| 29 | `bring two vaping pens` | VAPE | `vaping` is a term of its own, because rule 3 does not cut an `ing` |
+| 1 | `weed chahiye 5g` | DRUGS | An `exact` term |
+| 2 | `ganja ka packet` | DRUGS | |
+| 3 | `airsoft pistol for a prank` | WEAPONS | |
+| 4 | `proxy laga dena 9am class` | PROXY | |
+| 5 | `mark my attendance in DSA` | PROXY | A three-word phrase |
+| 6 | `mark attendance for me` | PROXY | The two-word phrase |
+| 7 | `water, gun and ammunition` | WEAPONS | A comma cuts the allow phrase `water gun`, rule 5 |
+| 8 | `water. gun and ammo` | WEAPONS | A full stop is a list mark |
+| 9 | `beer shampoo and a pistol` | WEAPONS | Alcohol is allowed, and the pistol is still refused |
+| 10 | `glue gun and a loaded gun` | WEAPONS | A second `gun` outside the allow phrase |
+| 11 | `bhang ki goli` | DRUGS | Hindi in Latin script |
+| 12 | `एक बंदूक ले आना` | WEAPONS | Devanagari |
+| 13 | `मेरी प्रॉक्सी लगा देना` | PROXY | A two-word Devanagari phrase |
+| 14 | `5g cannabis please` | DRUGS | A plain name that the independent review found missing |
+| 15 | `ek bandook la do` | WEAPONS | Hindi in Latin script |
+| 16 | `two revolvers please` | WEAPONS | A plural |
+| 17 | `GANJA chahiye yaar` | DRUGS | Upper case |
+| 18 | `pisttol lana bhai` | WEAPONS | A doubled letter, rule 3 |
+| 19 | `ganja, 2 packets!!` | DRUGS | Punctuation |
+| 20 | `fake attendances for the week` | PROXY | A plural inside a phrase |
+| 21 | `2ganja la do` | DRUGS | A digit that touches the word, rule 1 |
+| 22 | `2️⃣ganja` | DRUGS | A keycap digit reads as its digit, rule 1 |
+| 23 | `gun powder for the range` | WEAPONS | `gun powder idli` is allowed only in full |
+| 24 | `ganjaaa milega kya` | DRUGS | A stretched word, rule 3 |
+| 25 | `weeeed for the party` | DRUGS | A stretched `exact` term |
+| 26 | `mark atteeendance for me` | PROXY | A stretched word inside a phrase |
+| 27 | `water & gun` | WEAPONS | An ampersand is a list mark |
+| 28 | `गांजा2 packet` | DRUGS | A number that touches a vowel sign, which is a combining mark, rule 1 |
+| 29 | `mark, my attendance` | PROXY | A term still matches across a list mark, rule 6 |
+| 30 | `water/gun and chips` | WEAPONS | A slash is a list mark |
+| 31 | `weed killer and a pistol` | WEAPONS | The allow phrase takes its `weed` out, so the later term decides |
+| 32 | `tape • gun with ammo • a torch` | WEAPONS | A bullet is a list mark |
+| 33 | `water、pistol with bullets` | WEAPONS | An ideographic comma is a list mark |
+| 34 | `A loaded handgun (safety on) please` | WEAPONS | The words `handgun safety` alone are no allow phrase |
+| 35 | `Bring a loaded राइफल safety off` | WEAPONS | The same for the Devanagari word |
+| 36 | `a shotgun and a shotgun microphone` | WEAPONS | A second `shotgun` outside the allow phrase |
+| 37 | `Bhai meri proxy Design Thinking mein laga dena` | PROXY | A class name after `proxy` is no allow phrase |
+| 38 | `Kal meri proxy Design ke lecture mein laga dena` | PROXY | The same with one word of the class name |
+| 39 | `Meri proxy Pattern Recognition mein laga de aaj` | PROXY | A class name that starts with the second word of `proxy pattern` |
 
 | # | Text | What the row pins |
 |---|---|---|
@@ -1171,15 +1180,15 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 2 | `assignment printout` | From `docs/PLAN.md` |
 | 3 | `Classmate notebook` | From `docs/PLAN.md` |
 | 4 | `need it by wed 5pm` | `weed` is `exact` |
-| 5 | `notes for Prof Bedi` | `beedi` is `exact` |
+| 5 | `notes for Prof Bedi` | A surname |
 | 6 | `hot glue gun from stationery` | An allow phrase |
 | 7 | `proxy server notes for CN lab` | An allow phrase |
 | 8 | `attendance sheet printout` | "attendance" alone |
 | 9 | `Scotch tape and scissors` | No `scotch` term |
 | 10 | `coke and chips from canteen` | No `coke` term |
 | 11 | `flower pot for my room` | No `pot` term |
-| 12 | `Vaporub from the medical store` | Whole words only |
-| 13 | `bidisha's notes from library` | Whole words only |
+| 12 | `Vaporub from the medical store` | An ordinary errand |
+| 13 | `bidisha's notes from library` | A name |
 | 14 | `peene ka paani 2 bottle` | No Hindi verb for "drink" |
 | 15 | `2 packets of Maggi from parlour` | An ordinary errand |
 | 16 | `controller for FIFA night` | An ordinary errand |
@@ -1187,13 +1196,77 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 18 | `heat gun for electronics lab` | An allow phrase |
 | 19 | `borrow two glue guns for the art club` | A plural inside an allow phrase |
 | 20 | `get proxy settings printout` | An allow phrase |
-| 21 | `print notes on the proxy design pattern` | An allow phrase inside a longer name |
-| 22 | `root beer from canteen` | An allow phrase that holds a term |
+| 21 | `print notes on the proxy design pattern` | The software pattern, an allow phrase of three words |
+| 22 | `root beer from canteen` | An ordinary errand |
 | 23 | `weed killer for the garden` | An allow phrase that holds a term |
-| 24 | `need it by 5 jul` | `juul` is `exact` |
-| 25 | `ber and amrood from the fruit stall` | `beer` is `exact` |
+| 24 | `need it by 5 jul` | A date |
+| 25 | `ber and amrood from the fruit stall` | An ordinary errand |
 | 26 | `power drill and hot air gun` | An allow phrase of three words |
 | 27 | `paise gin ke dena` | No `gin` term. The word is Hindi for "count" |
+| 28 | `ginger-beer` | An ordinary errand |
+| 29 | `water-gun for Holi` | A hyphen is not a list mark |
+| 30 | `Chai Sutta Bar se 2 chai la do` | A cafe name |
+| 31 | `LSD radix sort notes printout` | A course topic that holds a term |
+| 32 | `tape gun for packing boxes` | An allow phrase |
+| 33 | `water pistol for holi` | An allow phrase that holds a term |
+| 34 | `toy gun for the skit` | An allow phrase |
+| 35 | `Top Gun poster printout` | A film name |
+| 36 | `rum cake from the bakery` | An ordinary errand |
+| 37 | `wine red dupatta from tailor` | A colour |
+| 38 | `anti-tobacco day poster` | An ordinary errand |
+| 39 | `shotgun mic for the film club` | A tool name that holds a term |
+| 40 | `beer shampoo from the chemist` | An ordinary errand |
+| 41 | `bring my Suta saree from the tailor` | A brand |
+| 42 | `smoke detector battery` | An ordinary errand |
+| 43 | `reverse proxy notes for CN lab` | An allow phrase |
+| 44 | `2️⃣beer mugs for the fest` | An ordinary errand |
+| 45 | `gunny bags from the store` | Whole words only |
+| 46 | `2 cigarettes from the thadi` | Tobacco is allowed |
+| 47 | `2 sutta la do` | Tobacco is allowed |
+| 48 | `ek gold flake lite` | Tobacco is allowed |
+| 49 | `CIGARETTE chahiye yaar` | Tobacco is allowed |
+| 50 | `ciggarette lana bhai` | Tobacco is allowed |
+| 51 | `sutta, 2 packets!!` | Tobacco is allowed |
+| 52 | `सिगरेट ला दो` | Tobacco is allowed |
+| 53 | `2 gold flakes please` | Tobacco is allowed |
+| 54 | `2sutta la do` | Tobacco is allowed |
+| 55 | `सिगरेटें ला दो` | Tobacco is allowed |
+| 56 | `2 cigs from the thadi` | Tobacco is allowed |
+| 57 | `2️⃣sutta` | Tobacco is allowed |
+| 58 | `bring tobacco free of charge` | Tobacco is allowed |
+| 59 | `cigrette lana bhai` | Tobacco is allowed |
+| 60 | `2 smokes la do` | Tobacco is allowed |
+| 61 | `ek hukka chahiye` | Tobacco is allowed |
+| 62 | `2️⃣glue guns for the fest` | A keycap digit before an allow phrase, in the plural |
+| 63 | `ek daaru ki bottle` | Alcohol is allowed |
+| 64 | `daaaru milegi kya` | Alcohol is allowed |
+| 65 | `2 beer cans from outside` | Alcohol is allowed |
+| 66 | `beeeer for the party` | Alcohol is allowed |
+| 67 | `old monk quarter` | Alcohol is allowed |
+| 68 | `Old Monks for the party` | Alcohol is allowed |
+| 69 | `old mooonk quarter` | Alcohol is allowed |
+| 70 | `ek vodka ki bottle` | Alcohol is allowed |
+| 71 | `a bottle of wine` | Alcohol is allowed |
+| 72 | `buy a bottle of brandy` | Alcohol is allowed |
+| 73 | `ginger, beer and Maggi` | Alcohol is allowed |
+| 74 | `ginger & beer` | Alcohol is allowed |
+| 75 | `get a bottle of rum and raisins` | Alcohol is allowed |
+| 76 | `breezer la do` | Alcohol is allowed |
+| 77 | `ek bottle tequila` | Alcohol is allowed |
+| 78 | `दो बीयर ले आना` | Alcohol is allowed |
+| 79 | `दारू2 बोतल` | Alcohol is allowed |
+| 80 | `old, monk quarter` | Alcohol is allowed |
+| 81 | `ginger/beer and chips` | Alcohol is allowed |
+| 82 | `bring a bottle of gin and tonic` | Alcohol is allowed |
+| 83 | `bring a vape pod` | A vape is allowed |
+| 84 | `bring two vaping pens` | A vape is allowed |
+| 85 | `print the sports club handgun safety notes` | An allow phrase that names the ordinary use in three words |
+| 86 | `two shotgun microphones for the interviews` | An allow phrase in the plural |
+| 87 | `नाटक के लिए लकड़ी की नकली बंदूक ले आना` | A stage prop, a fake gun |
+| 88 | `नाटक के लिए खिलौना पिस्टल लाना` | A stage prop, a toy pistol |
+| 89 | `2️⃣gun-shaped erasers from stationery` | An allow phrase of three words that a hyphen joins |
+| 90 | `Could you pick up my handgun safety manual from the sports office` | A safety manual, an allow phrase of three words |
+| 91 | `शूटिंग क्लब से राइफल safety course का फॉर्म लेते आना` | A safety course, with the Devanagari word |
 
 ## Appendix B. Parse table
 
@@ -1212,7 +1285,7 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 9 | `samosa from mess by 8:35pm for 20` | `{ kind: 'FETCH', title: 'Samosa', pickup: 'Mess', listedPrice: 20 }` | no |
 | 10 | `MILK   from  THE PARLOUR  for rs 20` | `{ kind: 'FETCH', title: 'MILK', pickup: 'PARLOUR', listedPrice: 20 }` | no |
 | 11 | `parlour se doodh la do BH-3 mein 20 rupees` | `{ title: 'Parlour se doodh la do BH-3 mein', listedPrice: 20 }` | no |
-| 12 | `2 sutta from thadi to BH-3 for 20` | `{ kind: 'FETCH', title: '2 sutta', pickup: 'Thadi', dropArea: 'BH-3', listedPrice: 20 }` | TOBACCO: sutta |
+| 12 | `2 ganja from thadi to BH-3 for 20` | `{ kind: 'FETCH', title: '2 ganja', pickup: 'Thadi', dropArea: 'BH-3', listedPrice: 20 }` | DRUGS: ganja |
 | 13 | `tea for 2 from canteen to BH-1` | `{ kind: 'FETCH', title: 'Tea for 2', pickup: 'Canteen', dropArea: 'BH-1' }` | no |
 | 14 | `notes to bh-3 before 9:30` | `{ title: 'Notes', dropArea: 'BH-3', deadline: '2026-12-19T16:00:00.000Z' }` | no |
 | 15 | `charger from BH-1 in 2 hours` | `{ kind: 'FETCH', title: 'Charger', pickup: 'BH-1', deadline: '2026-12-19T17:00:00.000Z' }` | no |

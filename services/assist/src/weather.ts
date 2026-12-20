@@ -163,8 +163,9 @@ export async function getWeather(
   // The first cache error of the request. When the table is down, the read and the write both fail.
   let cacheError: { cacheError: 'get' | 'put'; cacheErrorName: string } | undefined;
 
-  const answer = (reading: Reading, cache: 'hit' | 'miss' | 'stale'): WeatherAnswer => {
-    log('weather.fetch', { cache, place, ms: Date.now() - started, ...cacheError, requestId });
+  // `upstreamMs` is the Open-Meteo call alone, so only a miss has one.
+  const answer = (reading: Reading, cache: 'hit' | 'miss' | 'stale', upstreamMs?: number): WeatherAnswer => {
+    log('weather.fetch', { cache, place, ms: Date.now() - started, upstreamMs, ...cacheError, requestId });
     // coldTip depends on the hour, so it is computed on every call and never cached.
     return {
       tempC: reading.tempC,
@@ -185,6 +186,7 @@ export async function getWeather(
   if (cached && ageMs < FRESH_MS) return answer(cached, 'hit');
 
   let fresh: Reading;
+  const asked = Date.now();
   try {
     const { tempC, weatherCode, utcOffsetSeconds } = await deps.weather.current(cell);
     fresh = { tempC, condition: conditionFromCode(weatherCode), fetchedAt: now.toISOString(), utcOffsetSeconds };
@@ -192,6 +194,7 @@ export async function getWeather(
     log('weather.upstream_error', {
       reason: err instanceof UpstreamError ? err.reason : errorName(err),
       ...(err instanceof UpstreamError && err.status !== undefined ? { upstreamStatus: err.status } : {}),
+      upstreamMs: Date.now() - asked,
       ms: Date.now() - started,
       ...cacheError,
       requestId,
@@ -199,13 +202,14 @@ export async function getWeather(
     if (cached && ageMs <= STALE_MS) return answer(cached, 'stale');
     throw new HttpError(503, 'UPSTREAM_DOWN', 'The weather is not available right now.');
   }
+  const upstreamMs = Date.now() - asked;
 
   try {
     await withTimeout(deps.cache.put(cell, fresh), deps.cacheTimeoutMs, cacheTimeout);
   } catch (err) {
     cacheError ??= { cacheError: 'put', cacheErrorName: errorName(err) };
   }
-  return answer(fresh, 'miss');
+  return answer(fresh, 'miss', upstreamMs);
 }
 
 function readCurrent(body: unknown): { tempC: number; weatherCode: number; utcOffsetSeconds: number } {

@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { decodeJwtPayload, mask, percentile, withCleanup } from './util.mjs';
+
+const oneToTwenty = Array.from({ length: 20 }, (_, i) => i + 1);
+const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+test('percentile uses the nearest rank', () => {
+  assert.equal(percentile(oneToTwenty, 95), 19);
+  assert.equal(percentile(oneToTwenty, 50), 10);
+  assert.equal(percentile(oneToTwenty, 100), 20);
+  assert.equal(percentile(oneToTwenty, 0), 1);
+  assert.equal(percentile([7], 95), 7);
+  // 34 percent of three values is rank 1.02, which the nearest rank rounds up to 2.
+  assert.equal(percentile([10, 20, 30], 34), 20);
+  assert.equal(percentile([10, 20, 30], 33), 10);
+});
+
+test('percentile sorts a copy and leaves the input alone', () => {
+  const values = [300, 100, 200];
+  assert.equal(percentile(values, 50), 200);
+  assert.deepEqual(values, [300, 100, 200]);
+});
+
+test('percentile refuses an empty list and a p outside 0 to 100', () => {
+  assert.throws(() => percentile([], 95), /no values/);
+  assert.throws(() => percentile([1], 101), /0 to 100/);
+  assert.throws(() => percentile([1], Number.NaN), /0 to 100/);
+});
+
+test('decodeJwtPayload reads the claims of a token', () => {
+  const claims = { sub: 'abc', token_use: 'id', email: 'r@smoke.oddjobs.test' };
+  const token = `${b64url({ alg: 'RS256' })}.${b64url(claims)}.c2ln`;
+  assert.deepEqual(decodeJwtPayload(token), claims);
+});
+
+test('decodeJwtPayload reads a payload whose base64url form has - and _', () => {
+  // "???>>>" encodes to "Pz8_Pj4-", so the payload uses both url-safe characters.
+  const claims = { note: '???>>>' };
+  const payload = b64url(claims);
+  assert.match(payload, /[-_]/);
+  assert.deepEqual(decodeJwtPayload(`h.${payload}.s`), claims);
+});
+
+test('decodeJwtPayload refuses text that is not a token', () => {
+  assert.throws(() => decodeJwtPayload('not-a-token'), /three parts/);
+  assert.throws(() => decodeJwtPayload('a.b'), /three parts/);
+  assert.throws(() => decodeJwtPayload(`h.${Buffer.from('not json').toString('base64url')}.s`), /payload/);
+  assert.throws(() => decodeJwtPayload(`h.${b64url('a string')}.s`), /payload/);
+  assert.throws(() => decodeJwtPayload(undefined), /three parts/);
+});
+
+test('mask turns an account id into <acct>', () => {
+  assert.equal(mask('arn:aws:iam::123456789012:role/x'), 'arn:aws:iam::<acct>:role/x');
+  assert.equal(mask('123456789012'), '<acct>');
+  // A longer run of digits is masked whole, so no part of an id can show.
+  assert.equal(mask('id 1234567890123 end'), 'id <acct> end');
+  assert.equal(mask('eleven 12345678901 digits'), 'eleven 12345678901 digits');
+});
+
+test('mask turns a JWT into <token>', () => {
+  const jwt = `${b64url({ alg: 'RS256' })}.${b64url({ sub: 'abc' })}.c2lnbmF0dXJl`;
+  assert.equal(mask(`Bearer ${jwt} was refused`), 'Bearer <token> was refused');
+  // A refresh token has five parts.
+  assert.equal(mask(`${jwt}.aaaa.bbbb`), '<token>');
+});
+
+test('mask turns an email address into <email>', () => {
+  assert.equal(mask('user a.student@college.ac.in exists'), 'user <email> exists');
+  assert.equal(mask('probe@smoke.oddjobs.test'), '<email>');
+});
+
+test('mask removes the query string of a URL', () => {
+  assert.equal(
+    mask('PUT https://bucket.s3.amazonaws.com/key.zip?X-Amz-Signature=abc&X-Amz-Credential=def failed'),
+    'PUT https://bucket.s3.amazonaws.com/key.zip failed',
+  );
+  assert.equal(mask('see https://example.org/path'), 'see https://example.org/path');
+});
+
+test('mask applies every rule in one text', () => {
+  const jwt = `${b64url({ alg: 'RS256' })}.${b64url({ sub: 'abc' })}.c2ln`;
+  assert.equal(
+    mask(`role arn:aws:iam::123456789012:role/r, user x@example.org, token ${jwt}, url https://a.example/b?c=d`),
+    'role arn:aws:iam::<acct>:role/r, user <email>, token <token>, url https://a.example/b',
+  );
+});
+
+test('mask leaves ordinary text alone and reads a non-string as text', () => {
+  assert.equal(mask('deploy step=guard changes=3 protected=0'), 'deploy step=guard changes=3 protected=0');
+  assert.equal(mask(undefined), '');
+  assert.equal(mask(42), '42');
+});
+
+const named = (name) => Object.assign(new Error('fixture'), { name });
+
+test('withCleanup returns what the work returned, after the cleanup ran', async () => {
+  const order = [];
+  const value = await withCleanup(async () => order.push('work'), async () => order.push('cleanup'), () => order.push('report'));
+  assert.equal(value, 1);
+  assert.deepEqual(order, ['work', 'cleanup']);
+});
+
+test('withCleanup throws the error of the work, also when the cleanup throws after it', async () => {
+  const reported = [];
+  const failing = () => withCleanup(async () => { throw named('First'); }, async () => { throw named('Cleanup'); }, (error) => reported.push(error.name));
+  await assert.rejects(failing(), { name: 'First' });
+  assert.deepEqual(reported, ['Cleanup']);
+
+  let cleaned = false;
+  await assert.rejects(withCleanup(async () => { throw named('First'); }, async () => { cleaned = true; }, () => reported.push('never')), { name: 'First' });
+  assert.equal(cleaned, true);
+  assert.deepEqual(reported, ['Cleanup']);
+});
+
+test('withCleanup throws the error of the cleanup when the work passed', async () => {
+  const reported = [];
+  await assert.rejects(withCleanup(async () => 0, async () => { throw named('Cleanup'); }, (error) => reported.push(error.name)), { name: 'Cleanup' });
+  assert.deepEqual(reported, []);
+});

@@ -3,9 +3,9 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import { Shell, ShellLoading } from './components/Shell';
 import { NotFound } from './routes/NotFound';
 
-// Each route is one file that exports `Component`, and its code loads when the route opens.
+// Each route loads its screen code when it opens.
 const routes: RouteObject[] = [
-  { path: '/', lazy: async () => ({ Component: (await import('./routes/Feed')).Component }) },
+  { path: '/', lazy: async () => ({ Component: (await import('./routes/Feed')).BoardRoute }) },
   { path: '/post', lazy: async () => ({ Component: (await import('./routes/Post')).Component }) },
   { path: '/jobs/:id', lazy: async () => ({ Component: (await import('./routes/Job')).Component }) },
   { path: '/mine', lazy: async () => ({ Component: (await import('./routes/Mine')).Component }) },

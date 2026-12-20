@@ -16,7 +16,7 @@ import {
   type QueryCommandInput,
   type TransactWriteCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { Job, Offer } from '@oddjobs/contracts';
+import { JobId, type Job, type Offer } from '@oddjobs/contracts';
 import { jobItem, offerFromItem, offerItem, storedFromItem, type Item } from './items';
 import { feedSortKey, feedStartKey, JOB_SK, jobKey, offerKey, openBoardKey, userKey, writeCursor } from './keys';
 import { FEED_PAGE_SIZE, type Mine, type Store, type StoredJob } from './store';
@@ -126,10 +126,21 @@ export class DynamoStore implements Store {
     // GSI2 holds the jobs that a person posted and the offers that the person made, newest first.
     const [postedOrOffered, ran] = await Promise.all([ofUser('GSI2'), ofUser('GSI3')]);
     const offers = postedOrOffered.filter((item) => item.SK !== JOB_SK).map(offerFromItem);
-    const jobs = await this.jobsById(offers.map((offer) => offer.jobId));
+    const postedIds = postedOrOffered.filter((item) => item.SK === JOB_SK).map((item) => JobId.parse(item.jobId));
+    const runningIds = ran.map((item) => JobId.parse(item.jobId));
+    const jobIds = new Set([...postedIds, ...runningIds, ...offers.map((offer) => offer.jobId)]);
+    const jobs = await this.jobsById([...jobIds]);
+
+    const currentJobs = (ids: string[], belongsToUser: (job: Job) => boolean) =>
+      [...new Set(ids)].flatMap((id) => {
+        const job = jobs.get(id);
+        return job && belongsToUser(job) ? [job] : [];
+      });
     return {
-      posted: postedOrOffered.filter((item) => item.SK === JOB_SK).map((item) => storedFromItem(item).job),
-      running: ran.map((item) => storedFromItem(item).job),
+      posted: currentJobs(postedIds, (job) => job.posterId === userId),
+      running: currentJobs(runningIds, (job) => job.runnerId === userId).sort(
+        (a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.jobId.localeCompare(a.jobId),
+      ),
       offered: offers.flatMap((offer) => {
         const job = jobs.get(offer.jobId);
         return job ? [{ job, offer }] : [];

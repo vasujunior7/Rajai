@@ -53,7 +53,7 @@ export interface Store {
    * a moment.
    */
   feedPage(campus: string, cursor?: string): Promise<{ jobs: StoredJob[]; nextCursor?: string }>;
-  /** Read from indexes, so it can trail a write by a moment. */
+  /** Index discovery can trail a write. Job records and membership are checked against current state. */
   mine(userId: string): Promise<Mine>;
   /** Replaces the job when the stored version is `expectVersion`. A job that is not there is a conflict. */
   writeJob(next: StoredJob, expectVersion: number): Promise<'ok' | 'conflict'>;

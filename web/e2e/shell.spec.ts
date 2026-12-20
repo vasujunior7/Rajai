@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { MOCK_APP, POOL_APP } from '../playwright.config';
+import { MOCK_API, MOCK_APP, POOL_APP } from '../playwright.config';
 
 const SHOTS = process.env.SHOTS_DIR ?? path.join('e2e', 'shots');
 mkdirSync(SHOTS, { recursive: true });
@@ -147,14 +147,28 @@ test('the kit page shows every shared piece', async ({ page }) => {
   done();
 });
 
-test('on a wide screen the app is one centred column', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+test('the board stays centred and fits the screen on laptops, tablets and phones', async ({ page, request }) => {
+  expect((await request.post(`${MOCK_API}/__mock/reset`)).ok()).toBe(true);
+  await page.setViewportSize({ width: 1366, height: 768 });
   await signInAs(page, 'Asha');
-  const column = await page.locator('.rj-app').boundingBox();
-  expect(column?.width).toBeLessThanOrEqual(430);
-  expect(Math.round((column?.x ?? 0) * 2 + (column?.width ?? 0))).toBe(1280);
+  const jobs = page.getByRole('main').locator('a[href^="/jobs/"]');
+  await expect(jobs.nth(2)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await shot(page, 'feed-1280');
+
+  for (const [width, columns] of [[1920, 4], [1366, 3], [1280, 3], [768, 2], [390, 1]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    const shell = await page.locator('.rj-app').boundingBox();
+    expect(Math.round(shell!.x * 2 + shell!.width)).toBe(width);
+    const cards = await jobs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect()));
+    const row = cards.filter((card) => card.top === cards[0]!.top);
+    expect(row, `cards per row at ${width}px`).toHaveLength(columns);
+    const left = row[0]!.left;
+    const right = row[columns - 1]!.right;
+    expect(Math.round(left + right)).toBe(width);
+    expect(right - left).toBeGreaterThan(width * 0.8);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width === 1280) await shot(page, 'feed-1280');
+  }
 });
 
 test('motion stops for a person who asked for less of it', async ({ page }) => {
@@ -196,3 +210,18 @@ test('a person switches the app to Hinglish, and it stays so after a reload', as
   await page.getByRole('button', { name: 'Switch the app to English' }).click();
   await expect(page.getByRole('link', { name: 'My jobs' })).toBeVisible();
 });
+
+for (const width of [390, 768, 1366]) {
+  test(`opening Post a job from the bottom of the board starts at the sentence box at ${width}px`, async ({ page, request }) => {
+    expect((await request.post(`${MOCK_API}/__mock/reset`)).ok()).toBe(true);
+    await page.setViewportSize({ width, height: 768 });
+    await signInAs(page, 'Asha');
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.locator('main a[href^="/jobs/"]').first()).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.getByRole('navigation').getByRole('link', { name: 'Post a job' }).click();
+    await expect(page.getByRole('textbox', { name: 'Describe your job in one sentence' })).toBeInViewport({ ratio: 1 });
+    if (width === 1366) await expect(page.getByRole('button', { name: 'Post this job' })).toBeInViewport({ ratio: 1 });
+  });
+}

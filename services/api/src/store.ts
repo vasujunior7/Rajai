@@ -7,13 +7,20 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  TransactWriteCommand,
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { Job, Offer } from '@oddjobs/contracts';
-import { jobPk, META } from './keys';
+import { jobPk, META, offerSk } from './keys';
 
 export type Item = Record<string, unknown>;
 export type Index = 'GSI1' | 'GSI2' | 'GSI3';
+
+type Expr = { ConditionExpression?: string; ExpressionAttributeNames?: Record<string, string>; ExpressionAttributeValues?: Record<string, unknown> };
+export type TransactItem =
+  | { Put: { Item: Item } & Expr }
+  | { Update: { Key: { PK: string; SK: string }; UpdateExpression: string } & Expr }
+  | { ConditionCheck: { Key: { PK: string; SK: string }; ConditionExpression: string } & Expr };
 
 export interface UpdateExpr {
   update: string;
@@ -66,6 +73,34 @@ export class Store {
       if (err instanceof Error && err.name === 'ConditionalCheckFailedException') return undefined;
       throw err;
     }
+  }
+
+  /**
+   * One all-or-nothing transaction. Returns undefined when every item was written, or else one
+   * cancellation code per item, in order: 'None', 'ConditionalCheckFailed', 'TransactionConflict', ...
+   */
+  async transact(items: TransactItem[]): Promise<string[] | undefined> {
+    const withTable = items.map((item): Record<string, unknown> => {
+      const [kind, body] = Object.entries(item)[0] as [string, Record<string, unknown>];
+      return { [kind]: { TableName: this.table, ...body } };
+    });
+    try {
+      await this.doc.send(new TransactWriteCommand({ TransactItems: withTable as never }));
+      return undefined;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'TransactionCanceledException') {
+        const reasons = (err as { CancellationReasons?: Array<{ Code?: string }> }).CancellationReasons ?? [];
+        return items.map((_, i) => reasons[i]?.Code ?? 'None');
+      }
+      throw err;
+    }
+  }
+
+  async getOffer(jobId: string, runnerId: string): Promise<Item | undefined> {
+    const res = await this.doc.send(
+      new GetCommand({ TableName: this.table, Key: { PK: jobPk(jobId), SK: offerSk(runnerId) }, ConsistentRead: true }),
+    );
+    return res.Item;
   }
 
   /** Writes an item that must not exist yet. */

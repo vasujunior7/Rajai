@@ -7,12 +7,20 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { Job, Offer } from '@oddjobs/contracts';
 import { jobPk, META } from './keys';
 
 export type Item = Record<string, unknown>;
 export type Index = 'GSI1' | 'GSI2' | 'GSI3';
+
+export interface UpdateExpr {
+  update: string;
+  condition: string;
+  names?: Record<string, string>;
+  values: Record<string, unknown>;
+}
 
 export function createDocClient(opts: { endpoint?: string | undefined } = {}): DynamoDBDocumentClient {
   const client = new DynamoDBClient(
@@ -35,6 +43,30 @@ export class Store {
     readonly doc: DynamoDBDocumentClient,
     readonly table: string,
   ) {}
+
+  /**
+   * One conditional update. Returns the item as written, or undefined when the condition failed:
+   * someone else wrote first, or the rule never held. Any other error is thrown.
+   */
+  async updateIf(key: { PK: string; SK: string }, expr: UpdateExpr): Promise<Item | undefined> {
+    try {
+      const res = await this.doc.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: key,
+          UpdateExpression: expr.update,
+          ConditionExpression: expr.condition,
+          ExpressionAttributeNames: expr.names,
+          ExpressionAttributeValues: expr.values,
+          ReturnValues: 'ALL_NEW',
+        }),
+      );
+      return res.Attributes;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'ConditionalCheckFailedException') return undefined;
+      throw err;
+    }
+  }
 
   /** Writes an item that must not exist yet. */
   async putNew(item: Item): Promise<void> {

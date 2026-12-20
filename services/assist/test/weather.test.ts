@@ -3,7 +3,7 @@ import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHandler } from '../src/http';
-import { buildRoutes, CACHE_TIMEOUT_MS, OPEN_METEO_TIMEOUT_MS } from '../src/index';
+import { buildRoutes, realDeps } from '../src/index';
 import {
   coldTip,
   conditionFromCode,
@@ -374,27 +374,66 @@ describe('openMeteoPort', () => {
   });
 });
 
-describe('the real handler', () => {
+describe('the weather route with the limits of the deployed handler', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('waits 2.9 s for Open-Meteo: a new connection (1.4 s), slow DNS (0.5 s) and one resent packet (1 s)', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { fetch } = fetchStub(
-      () => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(RECORDED, { status: 200 })), 2900)),
-    );
+  const recordedAfter = (ms: number) => () =>
+    new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(RECORDED, { status: 200 })), ms));
+  const emptyTable = () => ({ send: async () => ({}) }) as unknown as DynamoDBClient;
+  const silentTable = () => ({ send: () => never() }) as unknown as DynamoDBClient;
+  const call = (ports: { fetch: typeof fetch; client: DynamoDBClient }) => callWeather(realDeps({ ...ports, tableName: 'oddjobs-test' }));
 
-    const reading = openMeteoPort({ fetch, timeoutMs: OPEN_METEO_TIMEOUT_MS }).current(here());
-    await vi.advanceTimersByTimeAsync(2900);
+  it('answers 200 when Open-Meteo takes 3 s, and logs that time as upstreamMs', async () => {
+    const answer = call({ fetch: fetchStub(recordedAfter(3000)).fetch, client: emptyTable() });
+    await vi.advanceTimersByTimeAsync(3000);
 
-    await expect(reading).resolves.toEqual({ tempC: 11.8, weatherCode: 3, utcOffsetSeconds: 19800 });
+    const { status, body } = await answer;
+    expect(status).toBe(200);
+    expect(body.tempC).toBe(11.8);
+    expect(fetchLines()[0]).toMatchObject({ cache: 'miss', upstreamMs: 3000, ms: 3000 });
   });
 
-  it('ends its three waits inside the 10 s that the template gives the function, with a second to spare', () => {
-    const cacheReadOpenMeteoCacheWrite = CACHE_TIMEOUT_MS + OPEN_METEO_TIMEOUT_MS + CACHE_TIMEOUT_MS;
+  it('answers 503 at 3.5 s and not before when Open-Meteo never answers, and logs the timeout with upstreamMs', async () => {
+    let settled = false;
+    const answer = call({ fetch: fetchStub(() => never<Response>()).fetch, client: emptyTable() }).finally(() => {
+      settled = true;
+    });
 
-    expect(cacheReadOpenMeteoCacheWrite).toBeLessThanOrEqual(10_000 - 1000);
+    await vi.advanceTimersByTimeAsync(3499);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const { status, body } = await answer;
+    expect(status).toBe(503);
+    expect(body.error).toMatchObject({ code: 'UPSTREAM_DOWN' });
+    expect(upstreamErrorLines()[0]).toMatchObject({ reason: 'timeout', upstreamMs: 3500, ms: 3500 });
+  });
+
+  it('answers at 5.4 s when the table never answers and Open-Meteo takes 3.4 s, inside the 10 s of the function', async () => {
+    const answer = call({ fetch: fetchStub(recordedAfter(3400)).fetch, client: silentTable() });
+    // The read of the table gives up at 1 s, Open-Meteo answers 3.4 s later, and the write gives up after 1 s more.
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(3400);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const { status } = await answer;
+    expect(status).toBe(200);
+    expect(fetchLines()[0]).toMatchObject({ cache: 'miss', cacheError: 'get', cacheErrorName: 'CacheTimeout', upstreamMs: 3400, ms: 5400 });
+  });
+
+  it('logs no upstreamMs on a hit, because Open-Meteo was not asked', async () => {
+    const stored = { tempC: 17, condition: 'Fog', fetchedAt: ago(MIN), utcOffsetSeconds: IST_OFFSET };
+
+    await callWeather({ weather: weatherPort(), cache: cachePort(stored), cacheTimeoutMs: 1000 });
+
+    expect(fetchLines()[0]).toMatchObject({ cache: 'hit' });
+    expect(fetchLines()[0]).not.toHaveProperty('upstreamMs');
   });
 });
 
@@ -754,12 +793,18 @@ describe("GET /v1/assist/weather for the caller's place", () => {
     expect(fetchLines().map((line) => line.cache)).toEqual(['miss', 'hit', 'stale']);
     expect(upstreamErrorLines()).toHaveLength(2);
     expect(requestLines()).toHaveLength(4);
-    // Each line holds only these keys, so a place has no field to sit in.
+    // Each line holds only these keys, so a place has no field to sit in. `upstreamMs` is a number of milliseconds.
     for (const line of fetchLines()) {
-      expect(Object.keys(line).sort()).toEqual(['cache', 'event', 'ms', 'place', 'requestId', 'stage']);
+      const onAMiss = line.cache === 'miss' ? ['upstreamMs'] : [];
+      expect(Object.keys(line).sort()).toEqual(['cache', 'event', 'ms', 'place', 'requestId', 'stage', ...onAMiss]);
       expect(line.place).toBe('query');
     }
-    for (const line of upstreamErrorLines()) expect(Object.keys(line).sort()).toEqual(['event', 'ms', 'reason', 'requestId', 'stage']);
+    for (const line of upstreamErrorLines()) {
+      expect(Object.keys(line).sort()).toEqual(['event', 'ms', 'reason', 'requestId', 'stage', 'upstreamMs']);
+    }
+    for (const line of [...fetchLines(), ...upstreamErrorLines()]) {
+      if ('upstreamMs' in line) expect(line.upstreamMs).toBeTypeOf('number');
+    }
     for (const line of requestLines()) expect(Object.keys(line).sort()).toEqual(['event', 'ms', 'requestId', 'route', 'stage', 'status']);
     for (const text of written) {
       expect(text).not.toContain('28.6');

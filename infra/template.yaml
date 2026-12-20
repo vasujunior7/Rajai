@@ -9,7 +9,12 @@ Parameters:
     Description: prod, or dev-<name> with 1 to 12 lower-case letters and digits. It has no default, so a deploy must name its stage.
   AllowedEmailDomains:
     Type: String
-    Description: Comma-separated email domains that may sign up.
+    Description: Comma-separated email domains of the college. An address at one of them signs up on every stage.
+  SignUpMode:
+    Type: String
+    AllowedValues: [closed, open]
+    Default: closed
+    Description: closed refuses an address at any other domain. open takes it as a guest, with no proof that the person owns it.
   CampusLat:
     Type: String
     Description: Campus latitude, to two decimals.
@@ -71,6 +76,11 @@ Resources:
             - { AttributeName: GSI3PK, KeyType: HASH }
             - { AttributeName: GSI3SK, KeyType: RANGE }
           Projection: { ProjectionType: ALL }
+      # The assist service writes an expiry time into ttl on each weather item.
+      # Without this setting DynamoDB would keep every one of them.
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
 
   PreSignUpLogGroup:
     Type: AWS::Logs::LogGroup
@@ -87,6 +97,7 @@ Resources:
         Variables:
           ALLOWED_EMAIL_DOMAINS: !Ref AllowedEmailDomains
           SMOKE_EMAIL_DOMAIN: smoke.oddjobs.test
+          SIGN_UP_MODE: !Ref SignUpMode
           STAGE: !Ref Stage
           BUILD_SHA: !Ref BuildSha
 
@@ -98,8 +109,10 @@ Resources:
       Principal: cognito-idp.amazonaws.com
       SourceArn: !GetAtt UserPool.Arn
 
-  # Cognito cannot change UsernameAttributes or Schema on a live pool. An
-  # update that edits either one fails and rolls back.
+  # A live pool keeps its sign-in attributes (UsernameAttributes), its case
+  # rule (UsernameConfiguration) and every attribute that Schema already
+  # holds. An update that edits one of them fails and rolls back, so a
+  # change to one of them needs a new pool.
   UserPool:
     Type: AWS::Cognito::UserPool
     UpdateReplacePolicy: Retain
@@ -107,6 +120,10 @@ Resources:
     Properties:
       UserPoolName: !Sub oddjobs-${Stage}
       UsernameAttributes: [email]
+      # Without this, A@x and a@x are two users, and a person who signs up
+      # with one spelling cannot sign in with the other.
+      UsernameConfiguration:
+        CaseSensitive: false
       AutoVerifiedAttributes: [email]
       Schema:
         # A campus is the domain of the email claim, and the trigger checks the
@@ -175,6 +192,10 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref Table
+          # The same two values as the trigger. With them the API can tell a
+          # college address from a guest's on an open stage.
+          ALLOWED_EMAIL_DOMAINS: !Ref AllowedEmailDomains
+          SMOKE_EMAIL_DOMAIN: smoke.oddjobs.test
           STAGE: !Ref Stage
           BUILD_SHA: !Ref BuildSha
       Policies:
@@ -229,10 +250,14 @@ Resources:
                 - dynamodb:GetItem
                 - dynamodb:PutItem
               Resource: !GetAtt Table.Arn
+              # ForAllValues is also true for a request that names no key, so
+              # the Null condition refuses that request.
               Condition:
                 ForAllValues:StringLike:
                   dynamodb:LeadingKeys:
                     - WEATHER#*
+                'Null':
+                  dynamodb:LeadingKeys: 'false'
       Events:
         AssistGet:
           Type: HttpApi

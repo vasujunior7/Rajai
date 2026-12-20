@@ -17,8 +17,8 @@ export function buildRoutes(deps: WeatherDeps, fallback?: Cell): Record<string, 
   };
 }
 
-// A miss opens a new connection to Open-Meteo, which is about four round trips of 300 ms from
-// ap-southeast-2. The limit is about twice the slowest call seen on the dev stage.
+// On the dev stage no call to Open-Meteo reached 2 s in 13 timed misses, and two of those misses
+// took 2.1 s in all. 3.5 s leaves room over that. `upstreamMs` in the log shows what a call used.
 const OPEN_METEO_TIMEOUT_MS = 3500;
 const CACHE_TIMEOUT_MS = 1000;
 

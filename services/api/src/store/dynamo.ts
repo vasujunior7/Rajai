@@ -16,10 +16,10 @@ import {
   type QueryCommandInput,
   type TransactWriteCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import { JobId, type Job, type Offer } from '@oddjobs/contracts';
+import { JobId, PersonRecord, type Job, type Offer, type Thumb } from '@oddjobs/contracts';
 import { requestLog } from '../log';
 import { jobItem, offerFromItem, offerItem, storedFromItem, type Item } from './items';
-import { feedSortKey, feedStartKey, JOB_SK, jobKey, offerKey, openBoardKey, userKey, writeCursor } from './keys';
+import { feedSortKey, feedStartKey, JOB_SK, jobKey, offerKey, openBoardKey, recordKey, userKey, writeCursor } from './keys';
 import { FEED_PAGE_SIZE, type Mine, type Store, type StoredJob } from './store';
 
 export type StoreLog = (event: string, fields: Record<string, unknown>) => void;
@@ -184,6 +184,45 @@ export class DynamoStore implements Store {
     ]);
     if (!stopped) return 'ok';
     return stopped[0] ? 'job_conflict' : 'offer_conflict';
+  }
+
+  async rate(next: StoredJob, expectVersion: number, subjectId: string, thumb: Thumb): Promise<'ok' | 'conflict'> {
+    const stopped = await this.transact('rate', [
+      { Put: { TableName: this.tableName, Item: jobItem(next), ...versionIs(expectVersion) } },
+      {
+        Update: {
+          TableName: this.tableName,
+          Key: recordKey(subjectId),
+          UpdateExpression: 'ADD #thumb :one',
+          ExpressionAttributeNames: { '#thumb': thumb === 'UP' ? 'up' : 'down' },
+          ExpressionAttributeValues: { ':one': 1 },
+        },
+      },
+    ]);
+    return stopped ? 'conflict' : 'ok';
+  }
+
+  async records(userIds: string[]): Promise<Record<string, PersonRecord>> {
+    const found: Record<string, PersonRecord> = {};
+    const ids = [...new Set(userIds)];
+    for (let from = 0; from < ids.length; from += BATCH_GET_KEYS) {
+      let keys: Item[] | undefined = ids.slice(from, from + BATCH_GET_KEYS).map(recordKey);
+      for (let attempt = 1; keys?.length; attempt++) {
+        const batch: BatchGetCommandOutput = await this.client.send(
+          new BatchGetCommand({ RequestItems: { [this.tableName]: { Keys: keys } } }),
+        );
+        for (const item of batch.Responses?.[this.tableName] ?? []) {
+          const userId = String(item.PK).slice('USER#'.length);
+          found[userId] = PersonRecord.parse({ up: item.up ?? 0, down: item.down ?? 0 });
+        }
+        keys = batch.UnprocessedKeys?.[this.tableName]?.Keys;
+        if (keys?.length) {
+          this.log('store.batch_get_unprocessed', { op: 'records', attempt, keys: keys.length });
+          await pause(50);
+        }
+      }
+    }
+    return found;
   }
 
   private requireOpenJob(jobId: string) {

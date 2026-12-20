@@ -1,4 +1,4 @@
-import type { Job, Offer, Point } from '@oddjobs/contracts';
+import type { Job, Offer, PersonRecord, Point, Thumb } from '@oddjobs/contracts';
 
 /**
  * A job as the table holds it: the whole job, with `handoffCode` and `dropExact` and without
@@ -71,4 +71,11 @@ export interface Store {
     nextOffer: Offer,
     expectOfferVersion: number,
   ): Promise<'ok' | 'job_conflict' | 'offer_conflict'>;
+  /**
+   * Both writes or neither: the job with a new thumb on it, when the stored version is
+   * `expectVersion`, and one more of that thumb on the record of `subjectId`.
+   */
+  rate(next: StoredJob, expectVersion: number, subjectId: string, thumb: Thumb): Promise<'ok' | 'conflict'>;
+  /** The records of these people. A person with no thumb yet is not in the answer. */
+  records(userIds: string[]): Promise<Record<string, PersonRecord>>;
 }

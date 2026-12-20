@@ -5,6 +5,8 @@ export const JOB_SK = 'META';
 
 export const jobKey = (jobId: string) => ({ PK: `JOB#${jobId}`, SK: JOB_SK });
 export const offerKey = (jobId: string, runnerId: string) => ({ PK: `JOB#${jobId}`, SK: `OFFER#${runnerId}` });
+/** The thumbs a person was given. It is in no index. */
+export const recordKey = (userId: string) => ({ PK: `USER#${userId}`, SK: 'RECORD' });
 
 /** The partition of GSI1 that holds the open jobs of one board. */
 export const openBoardKey = (campus: string) => `OPEN#${campus}`;

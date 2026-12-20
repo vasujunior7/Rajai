@@ -53,6 +53,8 @@ const storeWith = (inner: Store, over: Partial<Store>): Store => ({
   createOffer: (offer) => inner.createOffer(offer),
   writeOffer: (next, version) => inner.writeOffer(next, version),
   writeJobAndOffer: (job, jobVersion, offer, offerVersion) => inner.writeJobAndOffer(job, jobVersion, offer, offerVersion),
+  rate: (next, version, subjectId, thumb) => inner.rate(next, version, subjectId, thumb),
+  records: (userIds) => inner.records(userIds),
   ...over,
 });
 

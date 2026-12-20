@@ -350,6 +350,59 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
       });
     });
 
+    describe('thumbs', () => {
+      const doneJob = () => newJob({ status: 'DONE', runnerId: `runner-${ulid()}`, agreedPrice: 30, version: 4 });
+
+      it('writes the job and counts the thumb on the record of the person rated, together', async () => {
+        const store = await makeStore();
+        const stored = doneJob();
+        await store.createJob(stored);
+        const subject = stored.job.runnerId!;
+        const next = aJob({ ...stored.job, posterThumb: 'UP', version: 5 });
+        expect(await store.rate(next, 4, subject, 'UP')).toBe('ok');
+        expect((await store.getJob(stored.job.jobId))?.job.posterThumb).toBe('UP');
+        expect(await store.records([subject])).toEqual({ [subject]: { up: 1, down: 0 } });
+      });
+
+      it('adds up the thumbs of one person over many jobs', async () => {
+        const store = await makeStore();
+        const subject = `runner-${ulid()}`;
+        for (const thumb of ['UP', 'UP', 'DOWN'] as const) {
+          const stored = newJob({ status: 'DONE', runnerId: subject, version: 4 });
+          await store.createJob(stored);
+          expect(await store.rate(aJob({ ...stored.job, posterThumb: thumb, version: 5 }), 4, subject, thumb)).toBe('ok');
+        }
+        expect(await store.records([subject])).toEqual({ [subject]: { up: 2, down: 1 } });
+      });
+
+      it('answers conflict to an old version, and changes neither the job nor the record', async () => {
+        const store = await makeStore();
+        const stored = doneJob();
+        await store.createJob(stored);
+        const subject = stored.job.runnerId!;
+        expect(await store.rate(aJob({ ...stored.job, posterThumb: 'DOWN', version: 4 }), 3, subject, 'DOWN')).toBe('conflict');
+        expect((await store.getJob(stored.job.jobId))?.job.posterThumb).toBeUndefined();
+        expect(await store.records([subject])).toEqual({});
+      });
+
+      it('lets one of two rates from the same version through, and counts one thumb', async () => {
+        const store = await makeStore();
+        const stored = doneJob();
+        await store.createJob(stored);
+        const subject = stored.job.runnerId!;
+        const next = aJob({ ...stored.job, posterThumb: 'UP', version: 5 });
+        const answers = await Promise.all([store.rate(next, 4, subject, 'UP'), store.rate(next, 4, subject, 'UP')]);
+        expect(answers.sort()).toEqual(['conflict', 'ok']);
+        expect(await store.records([subject])).toEqual({ [subject]: { up: 1, down: 0 } });
+      });
+
+      it('leaves a person with no thumb out of the records', async () => {
+        const store = await makeStore();
+        expect(await store.records([`nobody-${ulid()}`])).toEqual({});
+        expect(await store.records([])).toEqual({});
+      });
+    });
+
     describe('mine', () => {
       it('finds a job by its poster, by its runner and by an offer, and nothing of anyone else', async () => {
         const store = await makeStore();

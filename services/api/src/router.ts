@@ -14,7 +14,8 @@ export type RouteKey =
   | 'pickup'
   | 'handoff'
   | 'release'
-  | 'cancel';
+  | 'cancel'
+  | 'rate';
 
 export interface RouteMatch {
   key: RouteKey;
@@ -42,6 +43,7 @@ const ROUTES: ReadonlyArray<{ method: string; pattern: RegExp; key: RouteKey; pa
   { method: 'POST', pattern: new RegExp(`${JOB}/handoff$`), key: 'handoff', params: ['jobId'] },
   { method: 'POST', pattern: new RegExp(`${JOB}/release$`), key: 'release', params: ['jobId'] },
   { method: 'POST', pattern: new RegExp(`${JOB}/cancel$`), key: 'cancel', params: ['jobId'] },
+  { method: 'POST', pattern: new RegExp(`${JOB}/rate$`), key: 'rate', params: ['jobId'] },
 ];
 
 export function matchRoute(method: string, path: string): RouteMatch | undefined {

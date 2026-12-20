@@ -29,6 +29,14 @@ export type Point = z.infer<typeof Point>;
 export const MAX_ROUND = 6;
 export const MAX_WRONG_CODES = 5;
 
+/** A thumb after a job: how it went with the other person. */
+export const Thumb = z.enum(['UP', 'DOWN']);
+export type Thumb = z.infer<typeof Thumb>;
+
+/** The thumbs a person was given after their jobs, as poster and as runner together. */
+export const PersonRecord = z.object({ up: z.number().int().min(0), down: z.number().int().min(0) });
+export type PersonRecord = z.infer<typeof PersonRecord>;
+
 export const Job = z.object({
   jobId: JobId,
   /** The poster's board: an email domain or `open`. */
@@ -53,8 +61,16 @@ export const Job = z.object({
   updatedAt: IsoTime,
   /** One decimal. Only in a feed answer, on a job with a place, for a caller who sent a place. */
   distanceKm: z.number().min(0).optional(),
+  /** On a DONE job: the poster's thumb for the runner, once given. */
+  posterThumb: Thumb.optional(),
+  /** On a DONE job: the runner's thumb for the poster, once given. */
+  runnerThumb: Thumb.optional(),
 });
 export type Job = z.infer<typeof Job>;
+
+/** POST /v1/jobs/{jobId}/rate: the poster or the runner of a DONE job, once each. */
+export const RateInput = z.object({ thumb: Thumb });
+export type RateInput = z.infer<typeof RateInput>;
 
 export const Proposal = z.object({
   by: Party,
@@ -149,7 +165,12 @@ export const MineResponse = z.object({
 });
 export type MineResponse = z.infer<typeof MineResponse>;
 
-export const JobDetailResponse = z.object({ job: Job, offers: z.array(Offer) });
+export const JobDetailResponse = z.object({
+  job: Job,
+  offers: z.array(Offer),
+  /** The thumbs of the people this answer names (the poster, the runner, each runner with an offer), when they have any. */
+  records: z.record(z.string(), PersonRecord).optional(),
+});
 export type JobDetailResponse = z.infer<typeof JobDetailResponse>;
 
 export const OfferResponse = z.object({ offer: Offer });

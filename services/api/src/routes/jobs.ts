@@ -78,7 +78,11 @@ export function jobRoutes(deps: RouteDeps): JobRoutes {
       if (!found || found.stored.job.campus !== ctx.caller.campus) throw new ApiError('NOT_FOUND');
       const { job } = found.stored;
       const me = ctx.caller.sub;
-      return json(200, { job: viewOf(job, me), offers: offersFor(job, found.offers, me) });
+      const offers = offersFor(job, found.offers, me);
+      // The thumbs of everyone this answer names, so a poster can weigh an offer and a runner a poster.
+      const named = [job.posterId, ...(job.runnerId === undefined ? [] : [job.runnerId]), ...offers.map((offer) => offer.runnerId)];
+      const records = await deps.store.records(named);
+      return json(200, { job: viewOf(job, me), offers, ...(Object.keys(records).length > 0 ? { records } : {}) });
     },
   };
 }

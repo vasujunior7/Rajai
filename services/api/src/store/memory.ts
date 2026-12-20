@@ -1,4 +1,4 @@
-import type { Job, Offer } from '@oddjobs/contracts';
+import type { Job, Offer, PersonRecord, Thumb } from '@oddjobs/contracts';
 import { BadCursor, FEED_PAGE_SIZE, type Mine, type Store, type StoredJob } from './store';
 
 const offerKey = (jobId: string, runnerId: string) => `${jobId}#${runnerId}`;
@@ -24,6 +24,7 @@ function readCursor(cursor: string): string {
 export class MemoryStore implements Store {
   private readonly jobs = new Map<string, StoredJob>();
   private readonly offers = new Map<string, Offer>();
+  private readonly people = new Map<string, PersonRecord>();
 
   async createJob(stored: StoredJob): Promise<void> {
     if (this.jobs.has(stored.job.jobId)) throw new Error('memory store: the job id exists');
@@ -109,5 +110,22 @@ export class MemoryStore implements Store {
     this.jobs.set(nextJob.job.jobId, structuredClone(nextJob));
     this.offers.set(key, structuredClone(nextOffer));
     return 'ok';
+  }
+
+  async rate(next: StoredJob, expectVersion: number, subjectId: string, thumb: Thumb): Promise<'ok' | 'conflict'> {
+    if (this.jobs.get(next.job.jobId)?.job.version !== expectVersion) return 'conflict';
+    this.jobs.set(next.job.jobId, structuredClone(next));
+    const before = this.people.get(subjectId) ?? { up: 0, down: 0 };
+    this.people.set(subjectId, thumb === 'UP' ? { ...before, up: before.up + 1 } : { ...before, down: before.down + 1 });
+    return 'ok';
+  }
+
+  async records(userIds: string[]): Promise<Record<string, PersonRecord>> {
+    const found: Record<string, PersonRecord> = {};
+    for (const id of userIds) {
+      const record = this.people.get(id);
+      if (record) found[id] = { ...record };
+    }
+    return found;
   }
 }

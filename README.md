@@ -107,6 +107,25 @@ Only the poster sees a 4-digit code. The runner types it at the door to close th
 </tr>
 </table>
 
+### After the door
+
+<table>
+<tr>
+<td width="50%" align="center">
+<img src="docs/screenshots/9-thumbs.png" width="230" alt="A thumb for the other person after a job">
+</td>
+<td width="50%" align="center">
+<img src="docs/screenshots/10-hinglish.png" width="230" alt="The board in Hinglish">
+</td>
+</tr>
+</table>
+
+- **A thumb each way.** When a job is done, poster and runner each give the other a 👍 or 👎, once. A poster sees each runner's record next to their offer ("👍 12 · 👎 1", or "New here"), and a runner sees the poster's.
+- **Share to WhatsApp.** One tap sends an open job to a hostel group with its price, route and a link. The exact door never goes into the message.
+- **Post again.** Tomorrow's milk is the same as today's. A done or cancelled job opens the post form already filled in.
+- **Today on campus.** The board says how many errands were done today and what runners earned, counted in IST.
+- **Hinglish.** One tap in the top bar turns the main buttons and headings into Hinglish ("Kaam daalo", "Mere kaam"). The choice stays on the phone.
+
 ---
 
 ## ⚡ Two taps, one winner
@@ -234,7 +253,6 @@ flowchart LR
 
 - **Bedrock for the sentence box.** Model calls were refused in our AWS account, so a rule-based parser fills the form.
 - **Live push.** The app polls. The loser of a race learns it from the answer to their own tap.
-- **Thumbs and counts** after a job.
 - **A student pilot** didn't run before the deadline, so we claim no pilot numbers.
 - **Email and SMS of our own.** Cognito sends the only email, the sign-up code.
 

@@ -100,7 +100,7 @@ const TEMPLATES = [
 ];
 
 export function sampleJobs(now = Date.now()) {
-  const deadline = new Date(now + 6 * HOUR).toISOString();
+  const deadline = new Date(now + 23 * HOUR).toISOString();
   return TEMPLATES.map((job) => ({ ...job, deadline }));
 }
 
@@ -108,7 +108,7 @@ export function sampleJobs(now = Date.now()) {
 class SamplesError extends Error {}
 
 async function readFreshJobs(call, poster, now) {
-  const cutoff = now + 2 * HOUR;
+  const cutoff = now + 12 * HOUR;
   const jobs = new Map();
   const seenCursors = new Set();
   let cursor;

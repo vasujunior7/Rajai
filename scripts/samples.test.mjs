@@ -20,7 +20,7 @@ function openJob(number, fields = {}) {
     posterId: POSTER.sub,
     title: 'Existing job ' + number,
     status: 'OPEN',
-    deadline: deadline(3),
+    deadline: deadline(20),
     ...fields,
   };
 }
@@ -88,7 +88,7 @@ test('all eight sample jobs parse unchanged with CreateJobInput', async () => {
   for (const job of jobs) {
     assert.deepEqual(CreateJobInput.parse(job), job);
     assert.ok(job.listedPrice >= 20 && job.listedPrice <= 80);
-    assert.equal(job.deadline, deadline(6));
+    assert.equal(job.deadline, deadline(23));
   }
 });
 
@@ -100,7 +100,7 @@ test('an empty board gets eight jobs', async () => {
   assert.equal(result.postedJobIds.length, 8);
   assert.equal(board.sent.length, 8);
   assert.equal(new Set(board.sent.map((job) => job.title)).size, 8);
-  assert.ok(board.sent.every((job) => job.deadline === deadline(6)));
+  assert.ok(board.sent.every((job) => job.deadline === deadline(23)));
 });
 
 test('the refill counts unique fresh open-board jobs from the poster across pages', async () => {
@@ -108,7 +108,7 @@ test('the refill counts unique fresh open-board jobs from the poster across page
   const board = fakeBoard([
     first,
     openJob(2, { posterId: 'different-poster' }),
-    openJob(3, { deadline: deadline(2) }),
+    openJob(3, { deadline: deadline(12) }),
     openJob(4, { deadline: deadline(1) }),
     openJob(5, { status: 'ASSIGNED' }),
     openJob(6, { campus: 'college.test' }),

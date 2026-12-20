@@ -8,6 +8,8 @@ export interface StoredJob {
   job: Job;
   place?: Point;
   wrongTries: number;
+  /** The job version at assignment, absent on older records and unassigned jobs. */
+  assignmentVersion?: number;
 }
 
 /** What `GET /v1/jobs/mine` reads. The jobs are whole: the route passes each through `viewJob`. */

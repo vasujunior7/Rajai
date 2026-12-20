@@ -52,8 +52,9 @@ function handoff(stored: StoredJob, code: string, may: boolean, now: Date): Life
 
 /** The code and the wrong tries belong to one assignment, so a release clears both. */
 function release(stored: StoredJob, offer: Offer | undefined, now: Date): LifecycleOutcome {
-  const { runnerId, runnerName, agreedPrice, handoffCode, ...open } = stored.job;
-  const next: StoredJob = { ...stored, wrongTries: 0, job: { ...touch(open, now), status: 'OPEN' } };
+  const { job, assignmentVersion, ...unassigned } = stored;
+  const { runnerId, runnerName, agreedPrice, handoffCode, ...open } = job;
+  const next: StoredJob = { ...unassigned, wrongTries: 0, job: { ...touch(open, now), status: 'OPEN' } };
   if (offer?.status !== 'ACCEPTED') return { kind: 'moved', next };
   return {
     kind: 'moved',

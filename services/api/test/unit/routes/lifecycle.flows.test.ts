@@ -6,6 +6,7 @@ import {
   aHandoffAndACancelHaveOneWinner,
   aReleasePutsTheJobBackInTheFeed,
   fiveWrongCodesLockTheJob,
+  runnerActionStaysWithItsAssignment,
   theRightCodeClosesAFreshJob,
   wrongCodesAtTheSameMomentAreAllCounted,
   type LifecycleApp,
@@ -22,6 +23,7 @@ function memoryApp(): LifecycleApp {
   const runner = PEOPLE.runnerA;
 
   return {
+    store,
     send: (who, method, path, body) => kit.send(who, method, path, { body }),
     async assigned() {
       const open = aJob({ jobId: deps.newJobId() });
@@ -49,6 +51,9 @@ function memoryApp(): LifecycleApp {
 }
 
 describe('the end of a job, on the store in memory', () => {
+  it.each(['pickup', 'handoff', 'release'] as const)('a delayed %s cannot move a new assignment', (action) =>
+    runnerActionStaysWithItsAssignment(memoryApp(), action));
+
   it('five wrong codes lock the job', () => fiveWrongCodesLockTheJob(memoryApp()));
   it('five wrong codes at the same moment are all counted', () => wrongCodesAtTheSameMomentAreAllCounted(memoryApp()));
   it('a release puts the job back in the feed', () => aReleasePutsTheJobBackInTheFeed(memoryApp()));

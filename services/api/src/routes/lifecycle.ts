@@ -37,10 +37,15 @@ async function run(deps: RouteDeps, action: LifecycleAction, ctx: RequestContext
     return err;
   };
 
+  let assignmentVersion: number | undefined;
   for (let attempt = 1; attempt <= MAX_READS; attempt++) {
     const stored = await store.getJob(jobId);
     if (stored?.job.campus !== ctx.caller.campus) throw refused(new ApiError('NOT_FOUND'));
     const { job } = stored;
+    if (attempt === 1) assignmentVersion = stored.assignmentVersion;
+    if (action !== 'cancel' && job.runnerId === actorId && stored.assignmentVersion !== assignmentVersion) {
+      throw refused(refusal('BAD_STATE', job));
+    }
     const offer = action === 'release' ? await store.getOffer(jobId, actorId) : undefined;
 
     let outcome: LifecycleOutcome;

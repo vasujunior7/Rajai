@@ -178,6 +178,7 @@ describe('acceptOffer', () => {
     const offer = anOffer({ price: 30 });
     const next = acceptOffer(open, offer, 'POSTER', { version: 1 }, NOW, '4821');
     expect(next.job).toEqual({
+      assignmentVersion: 2,
       place: { lat: 28.61, lon: 77.21 },
       wrongTries: 0,
       job: {

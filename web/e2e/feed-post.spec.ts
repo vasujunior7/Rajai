@@ -108,7 +108,7 @@ test('the board asks once about the place, and shows distances only after a yes'
   await expectTouchTargets(page);
   await shot(page, 'board-with-place');
 
-  const kept = await page.evaluate(() => localStorage.getItem('rajai.place'));
+  const kept = await page.evaluate(() => localStorage.getItem(`rajai.place.${localStorage.getItem('rajai.dev.person')}`));
   expect(JSON.parse(kept!)).toEqual({ choice: 'yes', lat: 28.61, lon: 77.21 });
   const withPlace = asked.filter((url) => url.searchParams.has('lat'));
   expect(withPlace.length).toBeGreaterThan(0);

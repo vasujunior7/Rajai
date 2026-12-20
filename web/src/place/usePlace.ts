@@ -4,7 +4,8 @@ import { z } from 'zod';
 
 import { log } from '../lib/log';
 
-const KEY = 'rajai.place';
+const LEGACY_KEY = 'rajai.place';
+const keyFor = (viewerId: string) => `${LEGACY_KEY}.${viewerId}`;
 
 /** All that is kept: the person's choice and, after a yes, two numbers of two decimals. */
 const Kept = z.discriminatedUnion('choice', [Point.extend({ choice: z.literal('yes') }), z.object({ choice: z.literal('no') })]);
@@ -18,7 +19,8 @@ const REFUSED = 1;
 
 const listeners = new Set<() => void>();
 /** The answer of this visit, for a browser that refuses to store anything. */
-let unsaved: string | null = null;
+const unsaved = new Map<string, string>();
+const pendingLookups = new Map<string, symbol>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -29,20 +31,35 @@ function subscribe(listener: () => void) {
   };
 }
 
-function read(): string | null {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(key);
   } catch {
-    return unsaved;
+    return unsaved.get(key) ?? null;
   }
 }
 
-function keep(kept: Kept) {
+function keep(key: string, kept: Kept) {
   const text = JSON.stringify(kept);
   try {
-    localStorage.setItem(KEY, text);
+    localStorage.setItem(key, text);
+    unsaved.delete(key);
   } catch {
-    unsaved = text;
+    unsaved.set(key, text);
+  }
+  listeners.forEach((listener) => listener());
+}
+
+export function clearPlace(viewerId: string) {
+  const key = keyFor(viewerId);
+  pendingLookups.delete(key);
+  unsaved.delete(key);
+  try {
+    localStorage.removeItem(key);
+    localStorage.removeItem(LEGACY_KEY);
+    log({ event: 'place.cleared', storage: 'available' });
+  } catch {
+    log({ event: 'place.cleared', storage: 'unavailable' });
   }
   listeners.forEach((listener) => listener());
 }
@@ -73,37 +90,40 @@ export interface Place {
  * The person's answer to the one question about their place, and the rough
  * spot when they said yes. Every screen that calls it sees the same answer.
  */
-export function usePlace(): Place {
-  const text = useSyncExternalStore(subscribe, read);
+export function usePlace(viewerId: string): Place {
+  const key = keyFor(viewerId);
+  const snapshot = useCallback(() => read(key), [key]);
+  const text = useSyncExternalStore(subscribe, snapshot);
   const kept = useMemo(() => parse(text), [text]);
   const place = useMemo(() => (kept?.choice === 'yes' ? { lat: rough(kept.lat), lon: rough(kept.lon) } : undefined), [kept]);
   const [lookup, setLookup] = useState<Place['lookup']>('idle');
 
   const share = useCallback(() => {
-    const fail = (why: 'refused' | 'failed' | 'unsupported') => {
-      keep({ choice: 'no' });
-      setLookup('failed');
-      log({ event: 'place.answer', answer: 'no', lookup: why });
+    const attempt = Symbol();
+    pendingLookups.set(key, attempt);
+    const finish = (kept: Kept, failure?: 'refused' | 'failed' | 'unsupported') => {
+      if (pendingLookups.get(key) !== attempt) return;
+      pendingLookups.delete(key);
+      keep(key, kept);
+      setLookup(failure === undefined ? 'idle' : 'failed');
+      log({ event: 'place.answer', answer: kept.choice, lookup: failure });
     };
-    if (!('geolocation' in navigator)) return fail('unsupported');
+    if (!('geolocation' in navigator)) return finish({ choice: 'no' }, 'unsupported');
 
     setLookup('looking');
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        keep({ choice: 'yes', lat: rough(coords.latitude), lon: rough(coords.longitude) });
-        setLookup('idle');
-        log({ event: 'place.answer', answer: 'yes' });
-      },
-      (error) => fail(error.code === REFUSED ? 'refused' : 'failed'),
+      ({ coords }) => finish({ choice: 'yes', lat: rough(coords.latitude), lon: rough(coords.longitude) }),
+      (error) => finish({ choice: 'no' }, error.code === REFUSED ? 'refused' : 'failed'),
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 10 * 60_000 },
     );
-  }, []);
+  }, [key]);
 
   const decline = useCallback(() => {
-    keep({ choice: 'no' });
+    pendingLookups.delete(key);
+    keep(key, { choice: 'no' });
     setLookup('idle');
     log({ event: 'place.answer', answer: 'no' });
-  }, []);
+  }, [key]);
 
   return { place, answer: kept?.choice ?? 'unasked', lookup, share, decline };
 }

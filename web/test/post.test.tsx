@@ -197,7 +197,7 @@ describe('the place of a post', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('offers no box when the app knows no place, and posts none', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'no' }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'no' }));
     const fetch = created();
     renderPost(fetch);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -210,7 +210,7 @@ describe('the place of a post', () => {
   });
 
   it('posts no place while the box is not ticked', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
     const fetch = created();
     renderPost(fetch);
     expect(screen.getByRole('checkbox', { name: 'Show this job to people near me' })).not.toBeChecked();
@@ -223,7 +223,7 @@ describe('the place of a post', () => {
   });
 
   it('posts the place with two decimals at most when the box is ticked', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.613912, lon: 77.209021 }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'yes', lat: 28.613912, lon: 77.209021 }));
     const fetch = created();
     renderPost(fetch);
     await fillTheForm();
@@ -237,7 +237,7 @@ describe('the place of a post', () => {
   });
 
   it('ties a field error of the place to the box, so a screen reader says it with the box', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
     const fetch = vi.fn<typeof globalThis.fetch>(async () =>
       json(400, { error: { code: 'VALIDATION_FAILED', message: 'Some fields are wrong.', requestId: 'r-1', fields: { lat: 'Too far north' } } }),
     );

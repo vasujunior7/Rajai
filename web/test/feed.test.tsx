@@ -140,7 +140,7 @@ describe('the board that stays fresh', () => {
   });
 
   it('sends the place that is kept, and shows the distance of each card', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
     const fetch = vi.fn<typeof globalThis.fetch>(page([{ ...open, distanceKm: 0.4 }, { ...second, distanceKm: 1.2 }]));
     renderScreen(<Feed />, fetch);
 
@@ -152,7 +152,7 @@ describe('the board that stays fresh', () => {
   });
 
   it('sends no place when the person said no, and no card shows a distance', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'no' }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'no' }));
     const fetch = vi.fn<typeof globalThis.fetch>(page([open, second]));
     renderScreen(<Feed />, fetch);
 

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 
 import { errorSentence, type ApiError } from '../api/client';
-import { useApi } from '../app/context';
+import { useApi, useViewer } from '../app/context';
 import { Banner } from '../components/Banner';
 import { Button } from '../components/Button';
 import { AlertIcon, CheckIcon } from '../components/Icons';
@@ -48,7 +48,7 @@ export function PostForm({ form }: { form: PostFormState }) {
   const { values, fill, refused, refuse } = form;
   const api = useApi();
   const navigate = useNavigate();
-  const { place } = usePlace();
+  const { place } = usePlace(useViewer().sub);
   const now = useNow(30_000);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);

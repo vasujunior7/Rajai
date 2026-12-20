@@ -45,6 +45,7 @@ export type LogLine =
   | { event: 'feed.state'; state: 'ready' | 'stale' | 'error'; jobs: number; pages: number; withPlace: boolean }
   /** The answer to the question about the place. It says whether a place is kept, never where. */
   | { event: 'place.answer'; answer: 'yes' | 'no'; lookup?: 'refused' | 'failed' | 'unsupported' }
+  | { event: 'place.cleared'; storage: 'available' | 'unavailable' }
   /** One press of the button that posts a job. `fields` names the fields that were wrong, never their text. */
   | {
       event: 'post.submit';

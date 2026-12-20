@@ -1,7 +1,10 @@
-import { renderHook, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { App } from '../src/App';
+import * as auth from '../src/auth';
+import type { AuthPort, AuthState } from '../src/auth/port';
 import { usePlace } from '../src/place/usePlace';
 import { Component as Feed } from '../src/routes/Feed';
 import { job, json } from './fixtures';
@@ -29,6 +32,8 @@ describe('the one question about the place', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'geolocation');
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it('asks on the board, says why and what is kept, and offers two choices', async () => {
@@ -47,7 +52,7 @@ describe('the one question about the place', () => {
 
     expect(screen.queryByRole('button', { name: 'Use my place' })).not.toBeInTheDocument();
     expect(screen.getByText('Newest jobs first.')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'no' });
+    expect(JSON.parse(localStorage.getItem('rajai.place.sub-ravi')!)).toEqual({ choice: 'no' });
     expect(await screen.findByRole('link', { name: /milk/ })).toBeInTheDocument();
     expect(queries(fetch)).toEqual(['']);
 
@@ -65,12 +70,65 @@ describe('the one question about the place', () => {
 
     expect(await screen.findByText('Nearest jobs first, from your rough spot.')).toBeInTheDocument();
     expect(localStorage.length).toBe(1);
-    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'yes', lat: 28.61, lon: 77.21 });
+    expect(JSON.parse(localStorage.getItem('rajai.place.sub-ravi')!)).toEqual({ choice: 'yes', lat: 28.61, lon: 77.21 });
     await waitFor(() => expect(queries(fetch).at(-1)).toBe('?lat=28.61&lon=77.21'));
 
-    const written = [localStorage.getItem('rajai.place'), ...queries(fetch), ...logged.mock.calls.map((call: unknown[]) => JSON.stringify(call))].join(' ');
+    const written = [localStorage.getItem('rajai.place.sub-ravi'), ...queries(fetch), ...logged.mock.calls.map((call: unknown[]) => JSON.stringify(call))].join(' ');
     expect(written).not.toMatch(/28\.613|77\.209/);
     expect(logged.mock.calls.map((call: unknown[]) => JSON.stringify(call)).join(' ')).not.toMatch(/28\.61|77\.21/);
+  });
+
+  it('keeps the place with its viewer and forgets it after sign-out', async () => {
+    const ravi: AuthState = { status: 'signedIn', viewer: { sub: 'sub-ravi', name: 'Ravi' } };
+    const meera: AuthState = { status: 'signedIn', viewer: { sub: 'sub-meera', name: 'Meera' } };
+    let notify: (state: AuthState) => void = () => {};
+    const port: AuthPort = {
+      mode: 'mock',
+      state: async () => ravi,
+      getToken: async () => 'h.mock.s',
+      subscribe: (listener) => {
+        notify = listener;
+        return () => {};
+      },
+      signOut: async () => notify({ status: 'signedOut' }),
+      SignIn: () => <button onClick={() => notify(ravi)}>Sign back in</button>,
+    };
+    const fetch = board();
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test');
+    vi.stubGlobal('fetch', fetch);
+    vi.spyOn(auth, 'loadAuth').mockResolvedValue(port);
+    browserFinds((found) => found({ coords: EXACT }));
+    render(<App />);
+
+    const question = { name: 'See the jobs nearest to you first' };
+    await userEvent.click(await screen.findByRole('button', { name: 'Use my place' }));
+    await waitFor(() => expect(queries(fetch).at(-1)).toBe('?lat=28.61&lon=77.21'));
+
+    fetch.mockClear();
+    act(() => notify(meera));
+    expect(await screen.findByRole('heading', question)).toBeInTheDocument();
+    await waitFor(() => expect(queries(fetch)).toEqual(['']));
+
+    act(() => notify(ravi));
+    expect(await screen.findByText('Nearest jobs first, from your rough spot.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Your account, Ravi' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('button', { name: 'Sign back in' });
+    expect(localStorage.length).toBe(0);
+
+    fetch.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign back in' }));
+    expect(await screen.findByRole('heading', question)).toBeInTheDocument();
+    await waitFor(() => expect(queries(fetch)).toEqual(['']));
+
+    let found!: Parameters<Lookup>[0];
+    browserFinds((onFound) => { found = onFound; });
+    await userEvent.click(screen.getByRole('button', { name: 'Use my place' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Your account, Ravi' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('button', { name: 'Sign back in' });
+    act(() => found({ coords: EXACT }));
+    expect(localStorage.length).toBe(0);
   });
 
   it('leaves a working board when the browser refuses', async () => {
@@ -83,7 +141,7 @@ describe('the one question about the place', () => {
     expect(screen.getByRole('link', { name: /milk/ })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(queries(fetch).every((query) => query === '')).toBe(true);
-    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'no' });
+    expect(JSON.parse(localStorage.getItem('rajai.place.sub-ravi')!)).toEqual({ choice: 'no' });
   });
 
   it('leaves a working board when the lookup finds nothing in time, and logs why without a place', async () => {
@@ -112,7 +170,7 @@ describe('the one question about the place', () => {
   });
 
   it('lets the person change the answer later, from a small line on the board', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
     const fetch = board();
     renderScreen(<Feed />, fetch);
     expect(await screen.findByText('Nearest jobs first, from your rough spot.')).toBeInTheDocument();
@@ -121,22 +179,22 @@ describe('the one question about the place', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop using my place' }));
 
     expect(await screen.findByText('Newest jobs first.')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'no' });
+    expect(JSON.parse(localStorage.getItem('rajai.place.sub-ravi')!)).toEqual({ choice: 'no' });
     await waitFor(() => expect(queries(fetch).at(-1)).toBe(''));
     expect(queries(fetch)[0]).toBe('?lat=28.61&lon=77.21');
   });
 
   it('gives a later screen the place through one hook, rounded even if what was kept is more exact', () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: EXACT.latitude, lon: EXACT.longitude }));
-    const { result } = renderHook(() => usePlace());
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'yes', lat: EXACT.latitude, lon: EXACT.longitude }));
+    const { result } = renderHook(() => usePlace('sub-ravi'));
 
     expect(result.current.answer).toBe('yes');
     expect(result.current.place).toEqual({ lat: 28.61, lon: 77.21 });
   });
 
   it('reads anything it cannot understand as no answer yet', () => {
-    localStorage.setItem('rajai.place', '{"choice":"yes","lat":"north"}');
-    const { result } = renderHook(() => usePlace());
+    localStorage.setItem('rajai.place.sub-ravi', '{"choice":"yes","lat":"north"}');
+    const { result } = renderHook(() => usePlace('sub-ravi'));
 
     expect(result.current.answer).toBe('unasked');
     expect(result.current.place).toBeUndefined();

@@ -1,6 +1,7 @@
 import { isExpired } from '@oddjobs/contracts';
 
 import { errorSentence } from '../api/client';
+import { useViewer } from '../app/context';
 import { Banner } from '../components/Banner';
 import { Button, ButtonLink } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
@@ -15,7 +16,7 @@ import { usePlace } from '../place/usePlace';
 
 /** `/`: the open jobs of the person's board, nearest first when they shared a place. */
 export function Component() {
-  const where = usePlace();
+  const where = usePlace(useViewer().sub);
   const { state, stale, reload, more, loadingMore } = useBoard(where.place);
   // A job leaves the board at its deadline, also between two reads.
   const now = useNow(1000);

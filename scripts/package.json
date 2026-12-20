@@ -4,5 +4,8 @@
   "private": true,
   "scripts": {
     "test": "node --test"
+  },
+  "dependencies": {
+    "fflate": "0.8.4"
   }
 }

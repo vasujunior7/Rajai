@@ -99,6 +99,15 @@ export async function aws(args) {
   }
 }
 
+// The last four digits of the account that the profile reaches. The full id
+// never leaves this function, so no caller can print it.
+export async function accountLastFour() {
+  const identity = await aws(['sts', 'get-caller-identity']);
+  const account = String(identity?.Account ?? '');
+  if (!/^\d{12}$/.test(account)) throw named('NoAccount', 'the caller identity holds no account');
+  return account.slice(-4);
+}
+
 function isFile(file) {
   try {
     return statSync(file).isFile();

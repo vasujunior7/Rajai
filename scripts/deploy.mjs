@@ -8,13 +8,12 @@
 // It prints one line per step, as `deploy step=<name> ms=<n> exit=<code>`, and
 // only fields that it names. It never prints what an AWS or SAM command wrote.
 
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 
-import { aws, resolveProfile, sam } from './lib/aws.mjs';
+import { accountLastFour, aws, resolveProfile, sam } from './lib/aws.mjs';
 import {
   buildOverrides,
   parameterDrift,
@@ -33,10 +32,10 @@ import {
   templatePath,
   webMode,
 } from './lib/guards.mjs';
+import { git, npm, REPO_ROOT, Stop } from './lib/proc.mjs';
 import { stack, stackEvents, stackResources } from './lib/stack.mjs';
 import { mask } from './lib/util.mjs';
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STACK_POLICY_FILE = path.join(REPO_ROOT, 'infra', 'stack-policy.json');
 
 const SERVICES = [
@@ -55,14 +54,6 @@ const GIVE_UP_AFTER_MS = 15 * 60_000;
 
 const print = (line) => process.stdout.write(`${line}\n`);
 
-// A stop that the script chose. Its lines are already safe to print.
-class Stop extends Error {
-  constructor(lines) {
-    super('stop');
-    this.lines = Array.isArray(lines) ? lines : [lines];
-  }
-}
-
 let currentStep = 'start';
 
 async function step(name, work) {
@@ -75,63 +66,6 @@ async function step(name, work) {
   } catch (error) {
     print(`deploy step=${name} ms=${Date.now() - started} exit=1`);
     throw error;
-  }
-}
-
-// Runs a program with no shell. Resolves with the exit code and the output.
-function run(file, args, options = {}) {
-  return new Promise((resolve) => {
-    execFile(
-      file,
-      args,
-      { encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024, ...options },
-      (error, stdout, stderr) => {
-        resolve({
-          code: error ? (typeof error.code === 'number' ? error.code : 1) : 0,
-          stdout: stdout ?? '',
-          stderr: stderr ?? '',
-        });
-      },
-    );
-  });
-}
-
-async function git(args) {
-  const result = await run('git', args, { cwd: REPO_ROOT });
-  if (result.code !== 0) throw new Stop(`git ${args[0]} failed with exit ${result.code}`);
-  return result.stdout.trim();
-}
-
-// npm is a .cmd file on Windows, and Node starts no .cmd file without a shell.
-// So this starts npm's own script with the Node that runs this script.
-function npmCommand(args) {
-  const nodeDir = path.dirname(process.execPath);
-  const candidates = [
-    process.env.npm_execpath,
-    path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    path.join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  ];
-  const cli = candidates.find((c) => c && c.endsWith('npm-cli.js') && existsSync(c));
-  if (cli) return { file: process.execPath, args: [cli, ...args] };
-  if (process.platform === 'win32') {
-    // Reached only when npm is not beside node.exe. The arguments are fixed words.
-    return { file: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/s', '/c', 'npm', ...args] };
-  }
-  return { file: 'npm', args };
-}
-
-function lastLines(text, count) {
-  return text.split(/\r?\n/).filter((line) => line.trim() !== '').slice(-count).map((line) => mask(line));
-}
-
-async function npm(args, cwd) {
-  const command = npmCommand(args);
-  const result = await run(command.file, command.args, { cwd });
-  if (result.code !== 0) {
-    throw new Stop([
-      `npm ${args.join(' ')} failed in ${path.relative(REPO_ROOT, cwd)} with exit ${result.code}`,
-      ...lastLines(`${result.stdout}\n${result.stderr}`, 12).map((line) => `  ${line}`),
-    ]);
   }
 }
 
@@ -293,13 +227,11 @@ async function main() {
   const { profile, region } = await step('profile', () => resolveProfile());
 
   const { sha, dirty, head } = await step('header', async () => {
-    const identity = await aws(['sts', 'get-caller-identity']);
-    const account = String(identity?.Account ?? '');
-    if (!/^\d{12}$/.test(account)) throw new Stop('the caller identity holds no account');
+    const account = await accountLastFour();
     const commit = await git(['rev-parse', 'HEAD']);
     const isDirty = (await git(['status', '--porcelain'])) !== '';
     print(
-      `deploy stage=${stage} stack=${name} profile=${profile} region=${region} account=********${account.slice(-4)} commit=${commit.slice(0, 12)}${isDirty ? '-dirty' : ''}`,
+      `deploy stage=${stage} stack=${name} profile=${profile} region=${region} account=********${account} commit=${commit.slice(0, 12)}${isDirty ? '-dirty' : ''}`,
     );
     return { sha: isDirty ? `${commit}-dirty` : commit, dirty: isDirty, head: commit };
   });

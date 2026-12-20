@@ -1,6 +1,6 @@
 # Infrastructure
 
-`infra/template.yaml` is the whole stack: the HTTP API, the three functions, the table and the user pool. One stack per stage. The stack of a stage is `oddjobs-<stage>`, and a stage is `prod` or `dev-<name>`.
+`infra/template.yaml` is the whole stack: the HTTP API, the three functions, the table, the user pool and the Amplify app that hosts the web app. One stack per stage. The stack of a stage is `oddjobs-<stage>`, and a stage is `prod` or `dev-<name>`.
 
 ## The rules
 
@@ -8,6 +8,7 @@
 - Nobody passes a temporary stack policy. Never use `--stack-policy-during-update-body` or `--stack-policy-during-update-url`. Either one switches off the last barrier for that update.
 - Prod changes only in a release. Section 4.2 of `docs/P1-PLAN.md` lists the releases and their steps, and "Release to prod" below holds the deploy commands. No pull request deploys to prod.
 - After the first release, never rename the logical ids `Table`, `UserPool`, `UserPoolClient` or `HttpApi`, and never change the table's `KeySchema`. A rename deletes the resource and creates an empty one. Leave the pool's sign-in attributes (`UsernameAttributes`), its case rule (`UsernameConfiguration`) and every attribute that `Schema` already holds alone too. Cognito cannot change them on a live pool.
+- Never rename `WebApp` or `WebBranch` either. A rename gives the web app a new address. The address is the origin that the API allows and the link that people hold.
 
 ## Deploy a stage
 
@@ -23,7 +24,7 @@ Every later deploy needs only the stage. The stack keeps the other values:
 node scripts/deploy.mjs --stage dev-<name>
 ```
 
-The script builds the three services, validates the template, makes one change set, reads it, executes it, reads `BUILD_SHA`, the email domains and the sign-up mode back from the functions and runs the probe. It ends with the stack outputs and a line such as `SUMMARY 22 of 22 checks passed`. Its exit code is the number of probe checks that failed, or 1 when it stopped earlier.
+The script builds the three services, validates the template, makes one change set, reads it, executes it, reads `BUILD_SHA`, the email domains and the sign-up mode back from the functions and runs the probe. It ends with the stack outputs and the line `SUMMARY 23 of 23 checks passed`. Its exit code is the number of probe checks that failed, or 1 when it stopped earlier.
 
 | Flag | What it does |
 |---|---|
@@ -57,13 +58,57 @@ node scripts/stack-env.mjs --stage dev-<name>
 
 It prints `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID` and `VITE_REGION`. Paste the four lines into `web/.env.local`. None of them is a secret.
 
+## Deploy the web app
+
+The stack owns an Amplify app. Its address is the `WebUrl` output, and the API takes browser calls from that origin and from `http://localhost:5173` only. Deploy the stack first. The web deploy needs the `WebUrl` and `WebAppId` outputs.
+
+```
+node scripts/deploy-web.mjs --stage dev-<name>
+```
+
+The script runs `npm ci` in `scripts/`, reads the stack outputs, and runs `npm ci` and `npm run build` in `web/` with the four `VITE_` values of the stage. It zips `web/dist` and uploads the zip to the Amplify app. Then it proves the release in three steps:
+
+1. It fetches `release-<id>.txt` from `WebUrl` and expects the id in it. Only this zip holds that file.
+2. It fetches `WebUrl/` until the page equals the local `index.html` byte for byte.
+3. It fetches each script and stylesheet that the page names, and compares its SHA-256 with the local file.
+
+Each step waits up to 60 seconds. The script ends with the `WebUrl` and the line `RELEASE <id> live`, and exits 0. `<id>` is twelve characters of the commit and six random characters, so two releases of one commit differ. Every other ending exits 1. Each step prints one line, `deploy-web step=<name> stage=<stage> release=<id> ms=<n> exit=<code>`.
+
+| Flag | What it does |
+|---|---|
+| `--dir <folder>` | Publishes a folder as it is and skips the build. Dev stages only. The path starts at the repo root, and the folder must hold `index.html` |
+| `--confirm-prod` | A release needs it. See "Release to prod" below |
+
+While `web/` does not exist, publish the placeholder page:
+
+```
+node scripts/deploy-web.mjs --stage dev-<name> --dir scripts/fixtures/placeholder
+```
+
+On a dev stage the script publishes the commit that is checked out, merged or not. That puts a branch on a phone before its merge. The page then calls the API of that dev stage.
+
+On `prod` the script keeps the rules of the stack deploy: `--confirm-prod`, a clean tree, `HEAD` equal to `origin/main`, and no `--dir`. It also deletes `web/node_modules` and `web/dist` before the build. It takes no `--signup`, because a web deploy cannot change the sign-up mode.
+
+The script checks only the page, its scripts and its stylesheets. It does not check an image or a file from `web/public/`. The marker file shows which zip the origin holds. A release replaces the files of the one before: on 20 December, the marker file of a release answered 404 after the next release. Do not test a release with a query string such as `?v=2`. The plan records that Amplify leaves the query string out of its cache key (fact 29), and nobody measured that here.
+
+## Publish by hand
+
+Use this when the script cannot run. It needs the Amplify app of the stack, so it works only after a deploy of this template. `<app-id>` is the `WebAppId` output. Each command also takes `--profile` and `--region`. These are the four calls that the script makes, in order:
+
+1. `aws amplify create-deployment --app-id <app-id> --branch-name main` prints a `jobId` and a `zipUploadUrl`. The URL is signed. Keep it out of chats, logs and pull requests.
+2. Send the zip to `zipUploadUrl` with `PUT` and the header `Content-Type: application/zip`. The zip holds the contents of `web/dist`, with `index.html` at its top level and forward slashes in every entry name.
+3. `aws amplify start-deployment --app-id <app-id> --branch-name main --job-id <jobId>` starts the release.
+4. `aws amplify get-job --app-id <app-id> --branch-name main --job-id <jobId>` prints `job.summary.status`. Repeat it until the status is `SUCCEED`. `FAILED` or `CANCELLED` ends the attempt, and the next one starts at step 1.
+
+A hand publish proves nothing by itself. Open `WebUrl` afterwards and check the page.
+
 ## Run the probe alone
 
 ```
-node scripts/probe-platform.mjs --stage dev-<name> --web absent
+node scripts/probe-platform.mjs --stage dev-<name> --web required
 ```
 
-Use `--web required` once the stack has a `WebUrl` output. The deploy script chooses between the two by itself.
+`--web required` runs check 5, the preflight from `WebUrl`. Use `--web absent` only on a stack from before the Amplify app, which has no `WebUrl` output. The deploy script chooses between the two by itself.
 
 Checks 11 and 12 follow the sign-up mode of the stage, and each uses an address of its own. On an open stage, check 12 also reads the ID token of the guest. It fails unless the token belongs to the user of that sign-up and does not say that the address is verified.
 
@@ -91,16 +136,20 @@ Nobody proved that a guest owns the address. That has three costs:
 
 ## Release to prod
 
-Section 4.2 of `docs/P1-PLAN.md` lists the releases, the four parts of a release and what each release waits for. Take the two deploy commands from here and not from that section. The script refuses a prod run that names no sign-up mode, and the commands of section 4.2 name none.
+Section 4.2 of `docs/P1-PLAN.md` lists the releases, the four parts of a release and what each release waits for. Take the deploy commands from here and not from that section. The stack deploy refuses a prod run that names no sign-up mode, and the commands of section 4.2 name none. A release runs them in this order:
 
 ```
 node scripts/deploy.mjs --stage dev-<name>r --signup closed --ready <list>
+node scripts/deploy-web.mjs --stage dev-<name>r
 node scripts/deploy.mjs --stage prod --confirm-prod --signup closed --ready <list>
+node scripts/deploy-web.mjs --stage prod --confirm-prod
 ```
 
-The first command is the rehearsal on the stage `dev-<name>r`, and the second is the prod run. Both name the same mode, so the rehearsal proves the mode that prod gets. `--signup open` is a deliberate choice. Read "Open sign-up" above first, and then write `--signup open` in both commands. Section 4.2 says what `<list>` holds. The first deploy of a stage also takes `--domains`, `--lat` and `--lon`.
+The first two commands are the rehearsal on the stage `dev-<name>r`, and the last two are the prod run. Each stack deploy comes before its web deploy, because the web build reads the stack outputs. The web deploy joins a release once `web/` is on `main`, which is release R2. It takes no `--signup`. Each web deploy must end with `RELEASE <id> live`.
 
-The probe counts 22 checks with `--web absent` and 23 with `--web required`, because only the second runs check 5. The deploy script chooses `--web required` once the template or the stack has a `WebUrl` output, or the checkout holds `scripts/deploy-web.mjs`. So a release before the web app ends with `SUMMARY 22 of 22 checks passed` on both stages, and a release with the web app ends with `SUMMARY 23 of 23 checks passed`.
+Both stack deploys name the same mode, so the rehearsal proves the mode that prod gets. `--signup open` is a deliberate choice. Read "Open sign-up" above first, and then write `--signup open` in both commands. Section 4.2 says what `<list>` holds. The first deploy of a stage also takes `--domains`, `--lat` and `--lon`.
+
+The probe counts 23 checks with `--web required` and 22 with `--web absent`, because only the first runs check 5. The deploy script chooses `--web required` once the template or the stack has a `WebUrl` output, or the checkout holds `scripts/deploy-web.mjs`. All three hold from this template on, so every stack deploy of a release ends with `SUMMARY 23 of 23 checks passed` on both stages. Section 4.2 names older totals.
 
 ## Delete a dev stage
 

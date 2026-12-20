@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: oddjobs. The table, the user pool with its college-email trigger, the HTTP API and three functions. Deploy it with scripts/deploy.mjs only.
+Description: oddjobs. The table, the user pool with its college-email trigger, the HTTP API, three functions and the web host. Deploy it with scripts/deploy.mjs only.
 
 Parameters:
   Stage:
@@ -163,6 +163,7 @@ Resources:
         # all and neither the lint nor the deploy fails.
         AllowOrigins:
           - http://localhost:5173
+          - !Sub https://main.${WebApp.DefaultDomain}
         AllowMethods: [GET, POST, OPTIONS]
         AllowHeaders: [authorization, content-type]
         MaxAge: 600
@@ -272,6 +273,31 @@ Resources:
             Path: /v1/assist/{proxy+}
             Method: POST
 
+  # The host of the web app. It names no repository, because
+  # scripts/deploy-web.mjs uploads each release as a zip. Never rename WebApp
+  # or WebBranch. A rename gives the app a new address, and the address is the
+  # origin that CORS allows and the link that people hold.
+  WebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub oddjobs-${Stage}
+      Platform: WEB
+      CustomRules:
+        # The app is one page. A path with no file extension, such as /jobs/x,
+        # gets index.html. A path that ends in a listed extension does not, so
+        # a script or an image that does not exist stays a 404.
+        - Source: '</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>'
+          Target: /index.html
+          Status: '200'
+
+  # WebUrl and the second entry of AllowOrigins start with this branch name,
+  # and so does BRANCH in scripts/lib/release.mjs.
+  WebBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt WebApp.AppId
+      BranchName: main
+
 Outputs:
   ApiUrl:
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
@@ -289,3 +315,7 @@ Outputs:
     Value: !Ref AssistLogGroup
   PreSignUpLogGroupName:
     Value: !Ref PreSignUpLogGroup
+  WebUrl:
+    Value: !Sub https://main.${WebApp.DefaultDomain}
+  WebAppId:
+    Value: !GetAtt WebApp.AppId

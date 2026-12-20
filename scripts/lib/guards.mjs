@@ -1,5 +1,6 @@
 // The decisions of scripts/deploy.mjs, as pure functions. None of them reads a
-// file, the clock or AWS. Each one refuses when it cannot tell.
+// file, the clock or AWS. Each one refuses when it cannot tell. prodGuard also
+// serves scripts/deploy-web.mjs, whose other decisions are in release.mjs.
 
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -144,8 +145,10 @@ export function templatePath(flag, repoRoot) {
   return file;
 }
 
-// The reasons to refuse a prod deploy. Empty on a dev stage.
-export function prodGuard({ stage, confirmProd, dirty, head, originMain, stubs = [], flags = {} }) {
+// The reasons to refuse a prod run of scripts/deploy.mjs or of
+// scripts/deploy-web.mjs. Empty on a dev stage. Only the web deploy passes
+// deploysStack: false. It cannot change the sign-up mode, so it names none.
+export function prodGuard({ stage, confirmProd, dirty, head, originMain, stubs = [], flags = {}, deploysStack = true }) {
   if (!parseStage(stage).prod) return [];
   const reasons = [];
   if (confirmProd !== true) reasons.push('prod needs --confirm-prod');
@@ -153,7 +156,9 @@ export function prodGuard({ stage, confirmProd, dirty, head, originMain, stubs =
   if (!head || !originMain || head !== originMain) reasons.push('HEAD is not origin/main');
   if (stubs.length > 0) reasons.push(`prod takes no stub, and these would ship one: ${stubs.join(', ')}`);
   // SAM keeps the mode of the last deploy, so a release must say which one it ships.
-  if (flags.signup === undefined) reasons.push('prod must name its sign-up mode: --signup closed or --signup open');
+  if (deploysStack && flags.signup === undefined) {
+    reasons.push('prod must name its sign-up mode: --signup closed or --signup open');
+  }
   if (flags.template !== undefined) reasons.push('--template is for dev stages only');
   if (flags.allowReplace) reasons.push('--allow-replace is for dev stages only');
   if (flags.stub !== undefined && flags.stub.length > 0) reasons.push('--stub is for dev stages only');

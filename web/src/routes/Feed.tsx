@@ -1,42 +1,64 @@
-import { useState } from 'react';
+import { isExpired } from '@oddjobs/contracts';
 
 import { errorSentence } from '../api/client';
-import { useLoad } from '../api/useLoad';
-import { useApi } from '../app/context';
 import { Banner } from '../components/Banner';
-import { ButtonLink } from '../components/Button';
+import { Button, ButtonLink } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { JobCard } from '../components/JobCard';
 import { Loading } from '../components/Loading';
 import { Screen } from '../components/Screen';
+import '../feed/feed.css';
+import { useBoard } from '../feed/useBoard';
+import { useNow } from '../feed/useNow';
+import { PlaceAsk } from '../place/PlaceAsk';
+import { usePlace } from '../place/usePlace';
 
-/** `/`: the open jobs of the person's board. Task C2 fills in the refresh, the place and the expiry. */
+/** `/`: the open jobs of the person's board, nearest first when they shared a place. */
 export function Component() {
-  const api = useApi();
-  const { state, reload } = useLoad(() => api.listJobs(), [api]);
-  const [now] = useState(() => new Date());
+  const where = usePlace();
+  const { state, stale, reload, more, loadingMore } = useBoard(where.place);
+  // A job leaves the board at its deadline, also between two reads.
+  const now = useNow(1000);
+  const jobs = state.status === 'ready' ? state.data.jobs.filter((job) => !isExpired(job, now)) : [];
+  const hasMore = state.status === 'ready' && state.data.nextCursor !== null;
 
   return (
     <Screen>
       <h1 className="rj-heading">
         Open jobs
-        {state.status === 'ready' && state.data.jobs.length > 0 && <span className="rj-heading__count">{state.data.jobs.length} on the board</span>}
+        {jobs.length > 0 && (
+          <span className="rj-heading__count">
+            {jobs.length}
+            {hasMore && '+'} on the board
+          </span>
+        )}
       </h1>
+      <PlaceAsk where={where} />
       {state.status === 'loading' && <Loading label="Loading jobs" />}
       {state.status === 'error' && <Banner onRetry={reload}>{errorSentence(state.error)}</Banner>}
-      {state.status === 'ready' && state.data.jobs.length === 0 && (
+      {stale && (
+        <p className="rj-board-stale" role="status">
+          Couldn't refresh the board. Trying again in a few seconds.
+        </p>
+      )}
+      {state.status === 'ready' && jobs.length === 0 && (
         <EmptyState title="The board is clear" action={<ButtonLink to="/post">Post a job</ButtonLink>}>
           Need something from the parlour? Post it and stay in your quilt.
         </EmptyState>
       )}
-      {state.status === 'ready' && state.data.jobs.length > 0 && (
+      {jobs.length > 0 && (
         <ul className="rj-list">
-          {state.data.jobs.map((job) => (
+          {jobs.map((job) => (
             <li key={job.jobId}>
               <JobCard job={job} now={now} />
             </li>
           ))}
         </ul>
+      )}
+      {hasMore && (
+        <Button kind="secondary" block busy={loadingMore} onClick={more}>
+          Show more jobs
+        </Button>
       )}
     </Screen>
   );

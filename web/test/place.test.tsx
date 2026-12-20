@@ -1,0 +1,129 @@
+import { renderHook, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { usePlace } from '../src/place/usePlace';
+import { Component as Feed } from '../src/routes/Feed';
+import { job, json } from './fixtures';
+import { renderScreen } from './render';
+
+const open = { ...job, deadline: new Date(Date.now() + 42 * 60_000).toISOString() };
+const board = () => vi.fn<typeof globalThis.fetch>(async () => json(200, { jobs: [open], nextCursor: null }));
+const queries = (fetch: ReturnType<typeof board>) => fetch.mock.calls.map(([input]) => new URL(String(input)).search);
+
+type Lookup = (found: (position: { coords: { latitude: number; longitude: number } }) => void, failed: (error: { code: number }) => void) => void;
+
+function browserFinds(lookup: Lookup) {
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: vi.fn(lookup) } });
+}
+
+const EXACT = { latitude: 28.613912, longitude: 77.209021 };
+
+describe('the one question about the place', () => {
+  let logged: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    logged = vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'geolocation');
+    vi.restoreAllMocks();
+  });
+
+  it('asks on the board, says why and what is kept, and offers two choices', async () => {
+    renderScreen(<Feed />, board());
+
+    expect(await screen.findByRole('heading', { name: 'See the jobs nearest to you first' })).toBeInTheDocument();
+    expect(screen.getByText('Rajai keeps a rough spot, about a kilometre wide, and never your exact place.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use my place' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+  });
+
+  it('keeps a no, stops asking, and sends no place', async () => {
+    const fetch = board();
+    const first = renderScreen(<Feed />, fetch);
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+    expect(screen.queryByRole('button', { name: 'Use my place' })).not.toBeInTheDocument();
+    expect(screen.getByText('Newest jobs first.')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'no' });
+    expect(await screen.findByRole('link', { name: /milk/ })).toBeInTheDocument();
+    expect(queries(fetch)).toEqual(['']);
+
+    first.unmount();
+    renderScreen(<Feed />, fetch);
+    expect(await screen.findByRole('link', { name: /milk/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use my place' })).not.toBeInTheDocument();
+  });
+
+  it('rounds the place to two decimals the moment it arrives, and keeps, sends and logs nothing more exact', async () => {
+    browserFinds((found) => found({ coords: EXACT }));
+    const fetch = board();
+    renderScreen(<Feed />, fetch);
+    await userEvent.click(await screen.findByRole('button', { name: 'Use my place' }));
+
+    expect(await screen.findByText('Nearest jobs first, from your rough spot.')).toBeInTheDocument();
+    expect(localStorage.length).toBe(1);
+    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'yes', lat: 28.61, lon: 77.21 });
+    await waitFor(() => expect(queries(fetch).at(-1)).toBe('?lat=28.61&lon=77.21'));
+
+    const written = [localStorage.getItem('rajai.place'), ...queries(fetch), ...logged.mock.calls.map((call: unknown[]) => JSON.stringify(call))].join(' ');
+    expect(written).not.toMatch(/28\.613|77\.209/);
+    expect(logged.mock.calls.map((call: unknown[]) => JSON.stringify(call)).join(' ')).not.toMatch(/28\.61|77\.21/);
+  });
+
+  it('leaves a working board when the browser refuses', async () => {
+    browserFinds((_found, failed) => failed({ code: 1 }));
+    const fetch = board();
+    renderScreen(<Feed />, fetch);
+    await userEvent.click(await screen.findByRole('button', { name: 'Use my place' }));
+
+    expect(await screen.findByText("Couldn't find your place, so the newest jobs come first.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /milk/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(queries(fetch).every((query) => query === '')).toBe(true);
+    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'no' });
+  });
+
+  it('leaves a working board when the browser has no way to look a place up', async () => {
+    const fetch = board();
+    renderScreen(<Feed />, fetch);
+    await userEvent.click(await screen.findByRole('button', { name: 'Use my place' }));
+
+    expect(await screen.findByText("Couldn't find your place, so the newest jobs come first.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /milk/ })).toBeInTheDocument();
+    expect(queries(fetch).every((query) => query === '')).toBe(true);
+  });
+
+  it('lets the person change the answer later, from a small line on the board', async () => {
+    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
+    const fetch = board();
+    renderScreen(<Feed />, fetch);
+    expect(await screen.findByText('Nearest jobs first, from your rough spot.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Stop using my place' }));
+
+    expect(await screen.findByText('Newest jobs first.')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('rajai.place')!)).toEqual({ choice: 'no' });
+    await waitFor(() => expect(queries(fetch).at(-1)).toBe(''));
+    expect(queries(fetch)[0]).toBe('?lat=28.61&lon=77.21');
+  });
+
+  it('gives a later screen the place through one hook, rounded even if what was kept is more exact', () => {
+    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: EXACT.latitude, lon: EXACT.longitude }));
+    const { result } = renderHook(() => usePlace());
+
+    expect(result.current.answer).toBe('yes');
+    expect(result.current.place).toEqual({ lat: 28.61, lon: 77.21 });
+  });
+
+  it('reads anything it cannot understand as no answer yet', () => {
+    localStorage.setItem('rajai.place', '{"choice":"yes","lat":"north"}');
+    const { result } = renderHook(() => usePlace());
+
+    expect(result.current.answer).toBe('unasked');
+    expect(result.current.place).toBeUndefined();
+  });
+});

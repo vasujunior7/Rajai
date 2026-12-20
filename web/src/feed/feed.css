@@ -1,0 +1,5 @@
+/* The quiet line of a refresh that failed. The cards stay, so it does not shout. */
+.rj-board-stale {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}

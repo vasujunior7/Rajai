@@ -143,6 +143,9 @@ export const MineResponse = z.object({
   posted: z.array(Job),
   running: z.array(Job),
   offered: z.array(z.object({ job: Job, offer: Offer })),
+  // jobId -> how many PENDING offers on that posted OPEN job wait for the poster's answer.
+  // Present only when at least one job has such an offer.
+  waiting: z.record(z.string(), z.number().int().positive()).optional(),
 });
 export type MineResponse = z.infer<typeof MineResponse>;
 

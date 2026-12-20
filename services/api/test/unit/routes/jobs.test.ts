@@ -380,6 +380,29 @@ describe('GET /v1/jobs/mine', () => {
     expect(mine.posted[0]?.handoffCode).toBe('4821');
   });
 
+  it('counts, per open posted job, the offers that wait for the poster, and leaves out the ones that wait for a runner', async () => {
+    const kit = buildKit();
+    await kit.store.createJob(aJob({ jobId: id(1) }));
+    await kit.store.createJob(aJob({ jobId: id(2) }));
+    await kit.store.createOffer(anOffer({ jobId: id(1), runnerId: 'runner-a' }));
+    await kit.store.createOffer(anOffer({ jobId: id(1), runnerId: 'runner-b' }));
+    // The poster countered, so this one waits for the runner.
+    await kit.store.createOffer(anOffer({ jobId: id(2), runnerId: 'runner-a', lastProposedBy: 'POSTER', round: 2 }));
+    const res = await kit.send('poster', 'GET', '/v1/jobs/mine');
+    expect(res.status).toBe(200);
+    expect(MineResponse.parse(res.body).waiting).toEqual({ [id(1)]: 2 });
+  });
+
+  it('sends no waiting counts when no offer waits for the poster', async () => {
+    const kit = buildKit();
+    await kit.store.createJob(aJob({ jobId: id(1) }));
+    await kit.store.createJob(aJob({ jobId: id(2), status: 'ASSIGNED', runnerId: 'runner-a', handoffCode: '4821', version: 2 }));
+    await kit.store.createOffer(anOffer({ jobId: id(2), runnerId: 'runner-b' }));
+    const res = await kit.send('poster', 'GET', '/v1/jobs/mine');
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty('waiting');
+  });
+
   it('leaves out a job that is not on the board of the caller', async () => {
     const kit = buildKit();
     await kit.store.createJob(aJob({ posterId: 'outsider-1' }));

@@ -1,4 +1,4 @@
-import { CreateJobInput, deadlineProblem } from '@oddjobs/contracts';
+import { CreateJobInput, deadlineProblem, isExpired } from '@oddjobs/contracts';
 import type { Routes } from '../app';
 import type { RouteDeps } from '../deps';
 import { logPolicyBlocked, logTransition } from '../domain/events';
@@ -52,10 +52,24 @@ export function jobRoutes(deps: RouteDeps): JobRoutes {
       // A job of another board does not exist for the caller, on this route too.
       const onMyBoard = (job: { campus: string }) => job.campus === ctx.caller.campus;
       const mine = await deps.store.mine(me);
+      const posted = mine.posted.filter(onMyBoard);
+      // How many offers on each open posted job wait for the poster to answer.
+      const now = deps.now();
+      const counts = await Promise.all(
+        posted
+          .filter((job) => job.status === 'OPEN' && !isExpired(job, now))
+          .map(async (job) => {
+            const found = await deps.store.getJobWithOffers(job.jobId);
+            const pending = (found?.offers ?? []).filter((o) => o.status === 'PENDING' && o.lastProposedBy === 'RUNNER');
+            return [job.jobId, pending.length] as const;
+          }),
+      );
+      const waiting = Object.fromEntries(counts.filter(([, n]) => n > 0));
       return json(200, {
-        posted: mine.posted.filter(onMyBoard).map((job) => viewOf(job, me)),
+        posted: posted.map((job) => viewOf(job, me)),
         running: mine.running.filter(onMyBoard).map((job) => viewOf(job, me)),
         offered: mine.offered.filter(({ job }) => onMyBoard(job)).map(({ job, offer }) => ({ job: viewOf(job, me), offer })),
+        ...(Object.keys(waiting).length > 0 ? { waiting } : {}),
       });
     },
 

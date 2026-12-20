@@ -3,3 +3,102 @@
   color: var(--fg-muted);
   font-size: var(--text-sm);
 }
+
+.rj-board-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 48em) {
+  .rj-board-head {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 36%);
+    gap: var(--space-2) var(--space-5);
+    align-items: center;
+  }
+
+  .rj-board-head .rj-heading {
+    justify-content: start;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+    font-size: var(--text-2xl);
+  }
+
+  .rj-board-head .rj-heading__count {
+    padding-inline-start: var(--space-4);
+    border-inline-start: var(--stitch-width) dashed var(--stitch);
+    font-size: var(--text-md);
+  }
+
+  .rj-board-head .rj-place-note {
+    justify-content: start;
+    gap: var(--space-1);
+    margin: 0;
+  }
+
+  .rj-board-head .rj-place-note__text,
+  .rj-board-head .rj-place-note .rj-btn {
+    font-size: var(--text-md);
+  }
+
+  .rj-board-head .rj-place {
+    --fg: var(--on-field);
+    --fg-muted: var(--on-field-muted);
+    gap: var(--space-1) var(--space-3);
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .rj-board-head .rj-place::after {
+    content: none;
+  }
+
+  .rj-board-head .rj-place__title {
+    font-size: var(--text-md);
+  }
+
+  .rj-board-head .rj-weather-slot {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    block-size: auto;
+    min-block-size: 7rem;
+  }
+
+  .rj-board-head .rj-weather-strip {
+    min-block-size: inherit;
+    align-content: center;
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .rj-board-head .rj-weather-strip__line strong {
+    font-size: var(--text-xl);
+  }
+
+  .rj-board-head .rj-weather-strip__cold {
+    color: var(--haldi-300);
+  }
+}
+
+@media (min-width: 68em) {
+  .rj-board-head .rj-place {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .rj-board-head .rj-place__choices {
+    grid-area: 1 / 2 / 3;
+    margin-top: 0;
+  }
+
+  .rj-board-head .rj-weather-strip {
+    background: var(--neel-900) url('../styles/campus.svg') right bottom / min(43%, 12.5rem) auto no-repeat;
+    padding-inline-end: min(39%, 12.5rem);
+  }
+
+  .rj-board-head .rj-weather-strip__cold {
+    flex-basis: 100%;
+    padding: 0;
+    border: 0;
+  }
+}

@@ -61,6 +61,11 @@
   --space-7: 3rem;
   --gutter: var(--space-4);
   --column: 430px;
+  --board-width: min(92%, 102.5rem);
+  --board-inset: calc((100% - var(--board-width)) / 2);
+  --board-gap: 1.25rem;
+  --job-min-width: 21rem;
+  --reading-width: 42rem;
   --touch: 44px;
   --control: 48px;
   --bar: 56px;

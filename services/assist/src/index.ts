@@ -1,14 +1,22 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { createHandler, json, notImplemented, type Route } from './http';
+import { createHandler, json, type Route } from './http';
+import { jsonBody, parseRoute } from './parse';
+import { RuleModel, type ModelPort } from './rule-model';
 import { defaultCell, dynamoCachePort, getWeather, openMeteoPort, placeFor, type Cell, type WeatherDeps } from './weather';
 
 /**
- * The real route table, keyed by `<METHOD> <path>`, with its ports passed in. D3b replaces the parse entry.
+ * The real route table, keyed by `<METHOD> <path>`, with its ports passed in.
  * `fallback` is the stack's default place, for a caller who sends none. A stack may have none.
+ * The model is the rule model, which needs no network, unless a test passes its own.
  */
-export function buildRoutes(deps: WeatherDeps, fallback?: Cell): Record<string, Route> {
+export function buildRoutes(deps: WeatherDeps & { model?: ModelPort }, fallback?: Cell): Record<string, Route> {
+  const model = deps.model ?? new RuleModel();
   return {
-    'POST /v1/assist/parse': notImplemented,
+    'POST /v1/assist/parse': async (event) => {
+      // Refuses a body that is not JSON with 400 before the model is called.
+      const body = jsonBody(event);
+      return json(200, await parseRoute({ model }, body, new Date()));
+    },
     'GET /v1/assist/weather': async (event) => {
       // Refuses a bad place with 400 before any port is called.
       const { cell, place } = placeFor(event.queryStringParameters, fallback);

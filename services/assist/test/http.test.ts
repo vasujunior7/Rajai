@@ -84,7 +84,7 @@ describe('assist skeleton', () => {
   });
 
   const requests: Array<[string, () => Promise<APIGatewayProxyStructuredResultV2>, string, number]> = [
-    ['a 501 on a known route', () => handler(apiEvent('POST', '/v1/assist/parse')), 'POST /v1/assist/parse', 501],
+    ['a 400 on a known route', () => handler(apiEvent('POST', '/v1/assist/parse')), 'POST /v1/assist/parse', 400],
     ['a 404 on an unknown path', () => handler(apiEvent('GET', '/v1/assist/nope')), 'other', 404],
     [
       'a 401 for an access token',

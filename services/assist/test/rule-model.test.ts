@@ -85,6 +85,8 @@ describe('rule 1, words', () => {
     ['milk\tfrom\n  canteen', { kind: 'FETCH', title: 'Milk', pickup: 'Canteen' }],
     // Only punctuation at the end of a word is cut.
     ['milk from c.c.d, to BH-3', { kind: 'FETCH', title: 'Milk', pickup: 'C.c.d', dropArea: 'BH-3' }],
+    // A word of punctuation alone leaves nothing at the end of a title or a pickup, not even a space.
+    ['milk? !! from canteen ,', { kind: 'FETCH', title: 'Milk', pickup: 'Canteen' }],
   ]);
 });
 

@@ -10,7 +10,10 @@ import { proveAsset, proveIndex, proveMarker } from './proof.mjs';
 const ID = '0123456789ab-k3x9qz';
 const INDEX = '<!doctype html><link rel="stylesheet" href="/assets/app.css"><p>new build</p>\n';
 const CSS = 'p { color: #123456; }\n';
-const FAST = { waitMs: 400, pollMs: 40 };
+// A proof that must fail takes its whole wait, so that wait is short. A proof
+// that must pass returns at the first good answer, so its wait can be long.
+const FAST = { waitMs: 300, pollMs: 30 };
+const PATIENT = { waitMs: 10_000, pollMs: 30 };
 
 // The folder that a deploy published.
 function localSite(t) {
@@ -45,7 +48,7 @@ async function origin(t, pages) {
 
 test('proveMarker passes when the origin serves the marker file of this release', async (t) => {
   const web = await origin(t, { [`/release-${ID}.txt`]: ID });
-  await proveMarker(web.url, ID, FAST);
+  await proveMarker(web.url, ID, PATIENT);
 });
 
 test('proveMarker fails when the origin has no marker file for this release', async (t) => {
@@ -60,7 +63,7 @@ test('proveMarker fails when the marker path answers 200 with another body, as a
 
 test('proveMarker waits for an origin that serves the marker only after a few calls', async (t) => {
   const web = await origin(t, { [`/release-${ID}.txt`]: (call) => (call < 3 ? 'old' : ID) });
-  await proveMarker(web.url, ID, FAST);
+  await proveMarker(web.url, ID, PATIENT);
   assert.equal(web.calls[`/release-${ID}.txt`], 3);
 });
 
@@ -68,7 +71,7 @@ test('proveMarker waits for an origin that serves the marker only after a few ca
 
 test('proveIndex passes when the origin serves the local index.html byte for byte', async (t) => {
   const web = await origin(t, { '/': INDEX });
-  await proveIndex(web.url, localSite(t), FAST);
+  await proveIndex(web.url, localSite(t), PATIENT);
 });
 
 test('proveIndex fails when the page differs in one byte', async (t) => {
@@ -78,7 +81,7 @@ test('proveIndex fails when the page differs in one byte', async (t) => {
 
 test('proveIndex waits while the origin still serves the page of the build before', async (t) => {
   const web = await origin(t, { '/': (call) => (call < 4 ? '<p>old build</p>' : INDEX) });
-  await proveIndex(web.url, localSite(t), FAST);
+  await proveIndex(web.url, localSite(t), PATIENT);
   assert.equal(web.calls['/'], 4);
 });
 
@@ -86,7 +89,7 @@ test('proveIndex waits while the origin still serves the page of the build befor
 
 test('proveAsset passes when the origin serves the local file, and returns its SHA-256', async (t) => {
   const web = await origin(t, { '/assets/app.css': CSS });
-  const sha256 = await proveAsset(web.url, localSite(t), '/assets/app.css', FAST);
+  const sha256 = await proveAsset(web.url, localSite(t), '/assets/app.css', PATIENT);
   assert.match(sha256, /^[0-9a-f]{64}$/);
 });
 
@@ -104,7 +107,7 @@ test('proveAsset fails when the origin does not have the file', async (t) => {
 
 test('proveAsset fetches a reference with its query string and reads the local file without it', async (t) => {
   const web = await origin(t, { '/assets/app.css?v=2': CSS });
-  await proveAsset(web.url, localSite(t), '/assets/app.css?v=2', FAST);
+  await proveAsset(web.url, localSite(t), '/assets/app.css?v=2', PATIENT);
   assert.equal(web.calls['/assets/app.css?v=2'], 1);
 });
 

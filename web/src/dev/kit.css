@@ -1,0 +1,38 @@
+/* The kit page only. It lays the pieces out and adds no look of its own. */
+.rj-kit {
+  gap: var(--space-6);
+}
+
+.rj-kit__piece {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rj-kit__name {
+  color: var(--on-field-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.rj-kit__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rj-kit__stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rj-kit__frame {
+  display: grid;
+  gap: var(--space-2);
+  margin-inline: calc(var(--gutter) * -1);
+}
+
+.rj-kit__frame > * {
+  position: relative;
+}

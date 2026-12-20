@@ -1,0 +1,196 @@
+/*
+ * The job page once a job has a runner. Every value comes from tokens.css.
+ * The panel sits on the indigo field: the code and the pad are cotton tiles on
+ * it, and the job itself is one patch.
+ */
+.rj-active {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.rj-active__head {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rj-active__headline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.rj-active__title {
+  font-size: var(--text-xl);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.rj-active__hint {
+  justify-self: center;
+  max-width: 32ch;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.rj-active__details {
+  margin-top: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.rj-active__door {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+
+.rj-active__door .rj-route__word {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.rj-active__pay {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--stitch-width) dashed var(--stitch);
+  font-size: var(--text-sm);
+}
+
+/* ---- Where the job stands: three knots on one thread ---- */
+
+.rj-steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.rj-steps__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.rj-steps__step + .rj-steps__step {
+  flex: 1;
+}
+
+/* The thread to this knot, then the knot, then its word. */
+.rj-steps__step + .rj-steps__step::before {
+  content: '';
+  flex: 1;
+  order: -2;
+  min-width: var(--space-3);
+  border-top: var(--stitch-width) dashed currentColor;
+}
+
+.rj-steps__step::after {
+  content: '';
+  flex: none;
+  order: -1;
+  width: var(--space-3);
+  height: var(--space-3);
+  border: var(--stitch-width) solid currentColor;
+  border-radius: 50%;
+}
+
+.rj-steps__step--reached {
+  color: var(--fg);
+}
+
+.rj-steps__step--reached::after {
+  background: currentColor;
+}
+
+.rj-steps__step[aria-current='step'] {
+  font-weight: 600;
+}
+
+.rj-steps__step[aria-current='step']::after {
+  background: var(--haldi-400);
+  border-color: var(--haldi-400);
+}
+
+/* ---- The poster's code ---- */
+
+.rj-doorcode {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.rj-doorcode__title,
+.rj-handoff__title {
+  font-size: var(--text-lg);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---- The runner's code pad ---- */
+
+.rj-handoff {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rj-pad {
+  position: relative;
+  justify-self: center;
+}
+
+.rj-pad__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: var(--text-md);
+  cursor: text;
+}
+
+.rj-pad__input:disabled {
+  cursor: not-allowed;
+}
+
+/* The field is not drawn, so the box that takes the next digit shows the focus. */
+.rj-pad:focus-within .rj-pad__next {
+  outline: calc(var(--stitch-width) * 2) solid var(--haldi-400);
+  outline-offset: calc(var(--space-1) / 2);
+}
+
+.rj-pad--locked .rj-code__digit {
+  background: var(--rui-200);
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+/* ---- Done ---- */
+
+.rj-done__job {
+  max-width: 28ch;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.rj-done__pay {
+  max-width: 30ch;
+  margin-bottom: var(--space-4);
+  color: var(--fg);
+  font-weight: 600;
+  text-wrap: balance;
+}

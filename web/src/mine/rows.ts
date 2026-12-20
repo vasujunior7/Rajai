@@ -55,7 +55,7 @@ const asked = (price: number) => (price === 0 ? 'no money' : rupees(price));
 function offeredRow({ job, offer }: { job: Job; offer: Offer }, now: Date): Row {
   const poster = firstName(job.posterName);
   const mine = { ...base(job), price: offer.price };
-  if (offer.status === 'ACCEPTED') return runningRow(job);
+  if (offer.status === 'ACCEPTED' || job.runnerId === offer.runnerId) return runningRow(job);
   if (offer.status === 'DECLINED') return { ...mine, status: `${poster} said no`, tone: 'over' };
   if (offer.status === 'WITHDRAWN') return { ...mine, status: 'You took your offer back', tone: 'over' };
   if (job.status === 'CANCELLED') return { ...mine, status: 'Cancelled', tone: 'over' };

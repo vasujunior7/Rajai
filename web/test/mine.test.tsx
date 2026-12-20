@@ -109,6 +109,18 @@ describe('my jobs', () => {
     expect(taken).toHaveTextContent('Someone else took it');
   });
 
+  it('shows the assignment and agreed price on an offer when the same runner claimed it', async () => {
+    const claimed = forAsha('J', 'Ginger tea and a bun', { status: 'ASSIGNED', agreedPrice: 40 });
+    const pending = { ...offer, jobId: claimed.jobId, runnerId: 'sub-ravi', price: 30 };
+    show({ ...nothing, running: [claimed], offered: [{ job: claimed, offer: pending }] });
+
+    await userEvent.click(await screen.findByRole('tab', { name: /^Offers/ }));
+    const row = screen.getByRole('link', { name: /Ginger tea and a bun/ });
+    expect(row).toHaveTextContent('Pick it up');
+    expect(row).toHaveTextContent('₹40');
+    expect(row).toHaveTextContent('Needs you');
+  });
+
   it('puts a job that is done or over after the ones still under way', async () => {
     show({ ...nothing, posted: [mine('E', 'Muffler from hall 3', { ...withMeera, status: 'DONE' }), mine('F', 'Notes for the quiz', { status: 'CANCELLED' }), mine('B', 'Noodles from the back gate')] });
     await screen.findByRole('tab', { name: /^Posted/, selected: true });

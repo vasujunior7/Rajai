@@ -277,3 +277,95 @@ describe('parseRoute with a model of the test', () => {
     expect(res.body.error).toMatchObject({ code: 'INTERNAL', requestId: 'req-123' });
   });
 });
+
+/** The JSON lines the request wrote, parsed. */
+const lines = () => written.map((line) => JSON.parse(line) as Record<string, unknown>);
+const linesOf = (event: string) => lines().filter((line) => line.event === event);
+
+/** The words of a text in lower case, and the parts of a word such as `BH-3`. */
+const wordsOf = (text: string) => [
+  ...new Set(
+    text
+      .toLowerCase()
+      .split(/\s+/)
+      .flatMap((word) => [word, ...word.split(/[^a-z0-9]+/)])
+      .filter((word) => word !== ''),
+  ),
+];
+/** Every word of the logged lines, keys and values alike, split at whatever is not a letter or a digit. */
+const loggedWords = () => new Set(written.join('\n').toLowerCase().split(/[^a-z0-9]+/));
+
+// The clock stands still in this file, so every `ms` is 0 and no logged number can equal a number of a text by chance.
+describe('what the parse route logs', () => {
+  it('logs assist.model_call with the adapter, ms, the outcome and the request id', async () => {
+    await postText(row(1).text);
+
+    expect(linesOf('assist.model_call')).toStrictEqual([
+      { event: 'assist.model_call', adapter: 'rule', ms: 0, outcome: 'ok', requestId: 'req-123', stage: 'test' },
+    ]);
+    expect(linesOf('policy.blocked')).toHaveLength(0);
+  });
+
+  it('logs policy.blocked with the category and the request id for a refused text', async () => {
+    await postText(row(12).text);
+
+    expect(linesOf('policy.blocked')).toStrictEqual([{ event: 'policy.blocked', category: 'DRUGS', requestId: 'req-123', stage: 'test' }]);
+    expect(linesOf('assist.model_call')).toHaveLength(1);
+  });
+
+  it('logs the outcome error with the name of the error when the model throws, and never its message', async () => {
+    const model: ModelPort = { adapter: 'test', draft: async () => Promise.reject(new TypeError('cannot read thadi')) };
+
+    const res = await post(JSON.stringify({ text: row(12).text }), handlerWith(model));
+
+    expect(res.status).toBe(500);
+    expect(linesOf('assist.model_call')).toStrictEqual([
+      { event: 'assist.model_call', adapter: 'test', ms: 0, outcome: 'error', errorName: 'TypeError', requestId: 'req-123', stage: 'test' },
+    ]);
+    // The policy check comes after the model, so a failed call logs no refusal.
+    expect(linesOf('policy.blocked')).toHaveLength(0);
+    for (const line of written) expect(line).not.toContain('thadi');
+  });
+
+  const refusals: Array<[name: string, body: string, reason: string]> = [
+    ['a body that is not JSON', 'ganja from thadi', 'not_json'],
+    ['a body with no text', '{ "note": "ganja from thadi" }', 'no_text'],
+    ['a text of 281 characters', JSON.stringify({ text: 'ganja from thadi '.repeat(17).slice(0, 281) }), 'too_long'],
+  ];
+  for (const [name, body, reason] of refusals) {
+    it(`logs assist.parse_refused with the reason ${reason} for ${name}, and nothing of the body`, async () => {
+      const res = await post(body);
+
+      expect(res.status).toBe(400);
+      expect(linesOf('assist.parse_refused')).toStrictEqual([{ event: 'assist.parse_refused', reason, requestId: 'req-123', stage: 'test' }]);
+      expect(linesOf('assist.model_call')).toHaveLength(0);
+      for (const line of written) {
+        expect(line).not.toContain('ganja');
+        expect(line).not.toContain('thadi');
+      }
+    });
+  }
+
+  const texts: Array<[name: string, text: string, events: string[]]> = [
+    ['a refused text', row(12).text, ['assist.model_call', 'policy.blocked', 'http.request']],
+    ['a plain text', 'milk from the parlour to BH-3 in 2 hours for 20', ['assist.model_call', 'http.request']],
+  ];
+  for (const [name, text, events] of texts) {
+    it(`logs no word of ${name}, and no field of its draft`, async () => {
+      const res = await postText(text);
+
+      expect(res.status).toBe(200);
+      expect(lines().map((line) => line.event)).toStrictEqual(events);
+      const logged = loggedWords();
+      for (const word of wordsOf(text)) {
+        expect(logged.has(word), `the word ${word} is in a logged line`).toBe(false);
+        // A word of three letters or more must not be inside a longer logged word either.
+        if (word.length >= 3) for (const line of written) expect(line.toLowerCase()).not.toContain(word);
+      }
+      // The kind, the title, the pickup and the drop area, and the deadline of the text that has one.
+      const fields = Object.values(res.body.draft ?? {}).filter((value) => typeof value === 'string');
+      expect(fields.length).toBeGreaterThanOrEqual(4);
+      for (const value of fields) for (const line of written) expect(line).not.toContain(value);
+    });
+  }
+});

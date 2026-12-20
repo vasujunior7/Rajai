@@ -14,8 +14,9 @@ export function buildRoutes(deps: WeatherDeps & { model?: ModelPort }, fallback?
   return {
     'POST /v1/assist/parse': async (event) => {
       // Refuses a body that is not JSON with 400 before the model is called.
-      const body = jsonBody(event);
-      return json(200, await parseRoute({ model }, body, new Date()));
+      const trace = { requestId: event.requestContext.requestId };
+      const body = jsonBody(event, trace);
+      return json(200, await parseRoute({ model }, body, new Date(), trace));
     },
     'GET /v1/assist/weather': async (event) => {
       // Refuses a bad place with 400 before any port is called.

@@ -250,6 +250,14 @@ export function readBackLine({ logicalId, variables, codeSha256, sha, params }) 
   return { line: `deploy readback function=${logicalId} ${fields.join(' ')}`, bad };
 }
 
+// The reason to fail a run that named --signup when the stack then holds
+// another mode. SAM makes no change set when it finds nothing to change, so
+// no other step compares the two.
+export function signUpMismatch(requested, stackMode) {
+  if (requested === undefined || requested === stackMode) return undefined;
+  return `the stack does not hold the sign-up mode that this run asked for with --signup ${requested}`;
+}
+
 // `sam deploy --no-execute-changeset --output json` ends with one JSON line of
 // type "result". Any ending other than the two below is a failure. SAM writes
 // plain text after the record, so a line that is not JSON is passed over,

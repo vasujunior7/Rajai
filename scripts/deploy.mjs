@@ -26,6 +26,7 @@ import {
   samePolicy,
   samResult,
   sentParameters,
+  signUpMismatch,
   stackAction,
   stackName,
   stubSource,
@@ -242,7 +243,7 @@ async function waitForStack(stage, lastSeenId) {
   }
 }
 
-async function readBack(stage, sha) {
+async function readBack(stage, sha, signup) {
   const resources = await stackResources(stage);
   const current = await stack(stage);
   let bad = 0;
@@ -264,6 +265,8 @@ async function readBack(stage, sha) {
     print(read.line);
     bad += read.bad;
   }
+  const mismatch = signUpMismatch(signup, current?.params?.SignUpMode);
+  if (mismatch) throw new Stop(mismatch);
   if (bad > 0) throw new Stop(`${bad} read-back value(s) differ from what this run sent or from what the stack holds`);
 }
 
@@ -452,7 +455,7 @@ async function main() {
   if (prod) await step('termination-protection', () => protectFromDelete(stage));
   if (wantsPolicy && !policySet) await step('stack-policy', () => applyStackPolicy(stage));
 
-  await step('readback', () => readBack(stage, sha));
+  await step('readback', () => readBack(stage, sha, options.signup));
 
   const outputs = (await stack(stage))?.outputs ?? {};
   for (const key of Object.keys(outputs).sort()) print(`output ${key}=${mask(outputs[key])}`);

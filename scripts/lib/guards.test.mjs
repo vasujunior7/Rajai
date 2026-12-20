@@ -15,6 +15,7 @@ import {
   samePolicy,
   samResult,
   sentParameters,
+  signUpMismatch,
   stackAction,
   stackName,
   stubSource,
@@ -780,6 +781,17 @@ test('webMode reads past a comment line in the Outputs section, at any indent', 
   assert.equal(webMode({ templateText: mixed, hadWebUrl: false, hasDeployWeb: false }), 'required');
   const afterOutputs = 'Outputs:\n  ApiUrl:\n    Value: x\n# end\nMetadata:\n  WebUrl:\n    Value: y\n';
   assert.equal(webMode({ templateText: afterOutputs, hadWebUrl: false, hasDeployWeb: false }), 'absent');
+});
+
+// ------------------------------------------------------------ signUpMismatch
+
+test('signUpMismatch gives a reason only when the run named a mode and the stack holds another', () => {
+  for (const held of ['closed', 'open', undefined]) assert.equal(signUpMismatch(undefined, held), undefined);
+  assert.equal(signUpMismatch('closed', 'closed'), undefined);
+  assert.equal(signUpMismatch('open', 'open'), undefined);
+  for (const [asked, held] of [['closed', 'open'], ['open', 'closed'], ['closed', undefined], ['open', 'Open']]) {
+    assert.match(signUpMismatch(asked, held), new RegExp(`--signup ${asked}`), `${asked} against ${held}`);
+  }
 });
 
 // -------------------------------------------------------------- readBackLine

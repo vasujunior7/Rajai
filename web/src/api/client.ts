@@ -9,6 +9,7 @@ import {
   MineResponse,
   OfferResponse,
   ParseResponse,
+  TodayResponse,
   WeatherResponse,
   type AcceptInput,
   type CounterInput,
@@ -148,6 +149,7 @@ export function createClient(options: ClientOptions) {
     listJobs: (page: { cursor?: string; place?: Point } = {}) =>
       get('/v1/jobs', '/v1/jobs', FeedResponse, { cursor: page.cursor, ...placeQuery(page.place) }),
     listMine: () => get('/v1/jobs/mine', '/v1/jobs/mine', MineResponse),
+    getToday: () => get('/v1/board/today', '/v1/board/today', TodayResponse),
     getJob: (jobId: string) => get('/v1/jobs/{jobId}', `/v1/jobs/${id(jobId)}`, JobDetailResponse),
     claimJob: (jobId: string) => post('/v1/jobs/{jobId}/claim', `/v1/jobs/${id(jobId)}/claim`, JobResponse),
     makeOffer: (jobId: string, input: z.input<typeof OfferInput>) =>

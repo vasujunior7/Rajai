@@ -1,0 +1,8 @@
+/* The day's count of the board: a quiet line on the indigo field, the number in turmeric. */
+.rj-today {
+  margin: 0 0 var(--space-3);
+  color: var(--on-field);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}

@@ -176,6 +176,18 @@ export function mine(ctx: Ctx): Result {
   });
 }
 
+/** The date in India of a moment, as YYYY-MM-DD. */
+const istDay = (at: Date) => new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+
+/** As the API: the jobs of the caller's board that closed today in India, and what their runners were paid. */
+export function today(ctx: Ctx): Result {
+  const day = istDay(ctx.now);
+  const closed = [...ctx.state.jobs.values()].filter(
+    (job) => job.campus === ctx.caller.board && job.status === 'DONE' && istDay(new Date(job.updatedAt)) === day,
+  );
+  return ok({ day, done: closed.length, paid: closed.reduce((sum, job) => sum + (job.agreedPrice ?? 0), 0) });
+}
+
 export function detail(ctx: Ctx): Result {
   const job = jobOr404(ctx);
   const me = ctx.caller.sub;

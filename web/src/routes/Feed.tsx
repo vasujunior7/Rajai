@@ -16,13 +16,14 @@ import { PlaceAsk } from '../place/PlaceAsk';
 import { usePlace } from '../place/usePlace';
 import { weatherPlaceKey } from '../weather/readings';
 import { WeatherStrip } from '../weather/WeatherStrip';
+import { TodayLine } from '../board/TodayLine';
 
 export function BoardRoute() {
-  return <Component Weather={WeatherStrip} />;
+  return <Component Weather={WeatherStrip} Today={TodayLine} />;
 }
 
 /** `/`: the open jobs of the person's board, nearest first when they shared a place. */
-export function Component({ Weather }: { Weather?: ComponentType<{ place: Point | undefined }> } = {}) {
+export function Component({ Weather, Today }: { Weather?: ComponentType<{ place: Point | undefined }>; Today?: ComponentType } = {}) {
   const where = usePlace(useViewer().sub);
   const { state, stale, reload, more, loadingMore } = useBoard(where.place);
   // A job leaves the board at its deadline, also between two reads.
@@ -43,6 +44,7 @@ export function Component({ Weather }: { Weather?: ComponentType<{ place: Point 
       </h1>
       <PlaceAsk where={where} />
       {Weather !== undefined && <Weather key={weatherPlaceKey(where.place)} place={where.place} />}
+      {Today !== undefined && <Today />}
       {state.status === 'loading' && <Loading label="Loading jobs" />}
       {state.status === 'error' && <Banner onRetry={reload}>{errorSentence(state.error)}</Banner>}
       {stale && (

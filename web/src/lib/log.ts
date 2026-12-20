@@ -8,6 +8,7 @@ export type RoutePattern =
   | '/health'
   | '/v1/jobs'
   | '/v1/jobs/mine'
+  | '/v1/board/today'
   | '/v1/jobs/{jobId}'
   | '/v1/jobs/{jobId}/claim'
   | '/v1/jobs/{jobId}/offers'

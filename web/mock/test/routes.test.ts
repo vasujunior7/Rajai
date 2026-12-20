@@ -8,6 +8,7 @@ import {
   MineResponse,
   OfferResponse,
   ParseResponse,
+  TodayResponse,
   WeatherResponse,
 } from '@oddjobs/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -516,5 +517,18 @@ describe('POST /v1/jobs/{jobId}/rate', () => {
     const job = doneJob();
     refused(sim.post(`/v1/jobs/${job.jobId}/rate`, MEERA, { thumb: 'UP' }), 403, 'FORBIDDEN');
     refused(sim.post(`/v1/jobs/${job.jobId}/rate`, ASHA, { thumb: 'MEH' }), 400, 'VALIDATION_FAILED');
+  });
+});
+
+describe('GET /v1/board/today', () => {
+  it("counts the caller's board's jobs that closed today in India, with what their runners were paid", () => {
+    expect(parsed(sim.get('/v1/board/today', ASHA), 200, TodayResponse)).toMatchObject({ done: 0, paid: 0 });
+    const job = sim.postJob(ASHA, { listedPrice: 25 });
+    sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
+    sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode });
+    expect(parsed(sim.get('/v1/board/today', MEERA), 200, TodayResponse)).toMatchObject({ done: 1, paid: 25 });
+    // The day turns at midnight in India.
+    sim.tick(24 * 60);
+    expect(parsed(sim.get('/v1/board/today', MEERA), 200, TodayResponse)).toMatchObject({ done: 0, paid: 0 });
   });
 });

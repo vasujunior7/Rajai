@@ -95,5 +95,8 @@ export function refused(answer: Answer, status: number, code: ErrorCode): z.infe
   const { error } = ErrorBody.parse(answer.body);
   expect(error.code).toBe(code);
   expect(error.requestId).toMatch(/^req-\d+$/);
+  // Section 5.5: `fields` appears on 400 and `current` on 409.
+  if (status === 400) expect(Object.keys(error.fields ?? {})).not.toEqual([]);
+  if (status === 409) expect(Object.keys(error.current ?? {})).not.toEqual([]);
   return error;
 }

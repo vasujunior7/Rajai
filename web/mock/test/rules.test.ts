@@ -54,6 +54,15 @@ describe('who may do what', () => {
     expect(declined).toMatchObject({ status: 'DECLINED', version: 3 });
   });
 
+  it('refuses an accept of a declined offer on a job that is still open with 409 OFFER_CLOSED', () => {
+    const job = sim.postJob(ASHA);
+    sim.offer(job.jobId, RAVI, 40);
+    sim.post(`/v1/jobs/${job.jobId}/offers/${RAVI.sub}/decline`, ASHA);
+    const error = refused(sim.post(`/v1/jobs/${job.jobId}/offers/${RAVI.sub}/accept`, ASHA, { version: 2 }), 409, 'OFFER_CLOSED');
+    expect(error.current).toEqual({ status: 'DECLINED', version: 2 });
+    expect(sim.stored(job.jobId).status).toBe('OPEN');
+  });
+
   it('answers 404 NOT_FOUND for an offer that does not exist', () => {
     const job = sim.postJob(ASHA);
     refused(sim.post(`/v1/jobs/${job.jobId}/offers/${RAVI.sub}/accept`, ASHA, { version: 1 }), 404, 'NOT_FOUND');

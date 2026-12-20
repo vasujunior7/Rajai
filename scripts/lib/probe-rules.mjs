@@ -86,5 +86,8 @@ export function guestTokenProblems({ userSub, claims }) {
   if (claims?.email_verified === true || claims?.email_verified === 'true') {
     problems.push('the ID token says that the address is verified');
   }
+  // An access token has the same subject and never says verified, so it would
+  // pass the two rules above and prove nothing about the ID token.
+  if (claims?.token_use !== 'id') problems.push('the token is not an ID token');
   return problems;
 }

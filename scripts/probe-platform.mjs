@@ -9,8 +9,9 @@
 //
 // Checks 11 and 12 follow the stage's SignUpMode parameter. On a closed stage
 // the trigger must refuse an address outside the college, and on an open
-// stage it must take that address as a guest. The probe deletes every user
-// that it made, also when a check fails, and no user that it did not make.
+// stage it must take that address as a guest. Each user of a run has an
+// address of its own, and the run deletes it by the id that the pool gave,
+// also when a check fails. It deletes no user that it did not make.
 //
 // It prints only fields that it names. A token, a password and the address of
 // a real user never reach the output.
@@ -18,7 +19,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { aws, resolveProfile } from './lib/aws.mjs';
-import { ensureUser, ownUsers, randomPassword, removeUser, signIn, signInWithPassword } from './lib/cognito.mjs';
+import { ownUsers, randomPassword, removeUser, signIn, signInWithPassword } from './lib/cognito.mjs';
 import { parseReady, parseStage, SMOKE_DOMAIN } from './lib/guards.mjs';
 import { assistRoleProblems, guestSignUpProblems, guestTokenProblems, WEATHER_ONLY } from './lib/probe-rules.mjs';
 import { stack, stackResources } from './lib/stack.mjs';
@@ -31,7 +32,6 @@ const REFUSALS = {
   collegeOnly: 'Use your college email address to sign up',
   cannotSignUp: 'This email address cannot sign up here',
 };
-const PROBE_USER = `probe@${SMOKE_DOMAIN}`;
 // No college owns this domain, so nobody lists it. Checks 11 and 12 send
 // nothing on a stage that does list it, because a public sign-up at a listed
 // domain sends a real email.
@@ -110,22 +110,18 @@ async function main() {
     print('SUMMARY 0 of 1 checks passed');
     return 1;
   }
-  // PROBE_USER is a fixed address that only the probe uses, and the smoke
-  // domain cannot sign up in public. So a user at that address is the probe's
-  // own, also when a run that was killed left it there, and this removal is
-  // what clears it. A stack with no pool has no such user.
+  // Every user of a run has an address that only this run uses, and the run
+  // deletes it by the id that the pool gave. So two runs on one stage share
+  // no user, and a run never deletes a user that took an address later. A
+  // run that is killed leaves its users in the pool, and infra/README.md says
+  // how to list them.
   const poolId = deployed.outputs.UserPoolId;
-  const removeProbeUser = async () => {
-    if (poolId !== undefined) await removeUser(poolId, PROBE_USER);
-  };
-  return withCleanup(
-    () => runChecks(options, deployed),
-    removeProbeUser,
-    (error) => print(`WARN the probe user was not removed  error=${mask(error?.name ?? 'Error')}`),
-  );
+  const warn = (error) => print(`WARN a user of this run was not removed  error=${mask(error?.name ?? 'Error')}`);
+  const own = ownUsers((id) => removeUser(poolId, id), warn);
+  return withCleanup(() => runChecks(options, deployed, own), () => own.removeRest(), warn);
 }
 
-async function runChecks({ stage, prod, webRequired, ready }, deployed) {
+async function runChecks({ stage, prod, webRequired, ready }, deployed, own) {
   const { ApiUrl: apiUrl, UserPoolId: poolId, UserPoolClientId: clientId, TableName: tableName, WebUrl: webUrl } = deployed.outputs;
   const resources = await stackResources(stage);
   const apiId = resources.HttpApi?.physicalId;
@@ -288,11 +284,16 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
       throw error;
     }
   };
-  const own = ownUsers((email) => removeUser(poolId, email));
   // Every check that asks the pool for a user runs through this, so that a
   // user of this run is gone after the check passed, failed or threw. An
   // address that already has a user fails the check, and that user stays.
+  // A public sign-up needs only the app client, and the removal needs the
+  // pool. So a stack that names one of the two and not the other gets no
+  // sign-up at all.
   const withOwnUser = async (email, work) => {
+    if (poolId === undefined || clientId === undefined) {
+      return { pass: false, detail: `mode=${signUpMode} the stack names no user pool or no app client, so the probe sent nothing` };
+    }
     try {
       return await own.thenRemove(email, work);
     } catch (error) {
@@ -303,14 +304,16 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
       };
     }
   };
-  const adminCreate = (email) =>
+  // SUPPRESS stops Cognito from sending an invitation, so no email leaves the
+  // pool.
+  const adminCreate = (email, more = []) =>
     own.make(email, () =>
       aws([
         'cognito-idp', 'admin-create-user',
         '--user-pool-id', poolId,
         '--username', email,
         '--message-action', 'SUPPRESS',
-        '--user-attributes', JSON.stringify([{ Name: 'email', Value: email }, { Name: 'name', Value: 'Probe' }]),
+        '--user-attributes', JSON.stringify([{ Name: 'email', Value: email }, { Name: 'name', Value: 'Probe' }, ...more]),
       ]));
   const publicSignUp = (email, password) =>
     own.make(email, () =>
@@ -398,11 +401,15 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
 
   // ------------------------------------------------------------- with a token
 
+  // The probe user signs in for the checks below and stays until the run
+  // ends, when `main` removes it. The smoke domain cannot sign up in public,
+  // so only the admin call makes it.
+  const probeUser = `probe-user-${r}@${SMOKE_DOMAIN}`;
   let tokens;
   let signInProblem = 'the probe user could not sign in';
   try {
-    await ensureUser(poolId, PROBE_USER, 'Probe');
-    tokens = await signIn(poolId, clientId, PROBE_USER);
+    await adminCreate(probeUser, [{ Name: 'email_verified', Value: 'true' }]);
+    tokens = await signIn(poolId, clientId, probeUser);
   } catch (error) {
     signInProblem = `the probe user could not sign in: ${mask(error?.name ?? 'Error')}`;
   }
@@ -413,7 +420,7 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
     const emailMutable = (pool?.SchemaAttributes ?? []).find((attribute) => attribute.Name === 'email')?.Mutable;
     const verifyFirst = (pool?.UserAttributeUpdateSettings?.AttributesRequireVerificationBeforeUpdate ?? []).includes('email');
     const currentEmail = async () => {
-      const user = await aws(['cognito-idp', 'admin-get-user', '--user-pool-id', poolId, '--username', PROBE_USER]);
+      const user = await aws(['cognito-idp', 'admin-get-user', '--user-pool-id', poolId, '--username', probeUser]);
       return (user?.UserAttributes ?? []).find((attribute) => attribute.Name === 'email')?.Value;
     };
     const change = async () => {
@@ -431,7 +438,7 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
 
     if (emailMutable === false) {
       const outcome = await change();
-      const unchanged = (await currentEmail()) === PROBE_USER;
+      const unchanged = (await currentEmail()) === probeUser;
       return {
         pass: outcome.error === 'InvalidParameterException' && unchanged,
         label: 'refused',
@@ -446,7 +453,7 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
       return { pass: true, label: 'pending', detail: 'form=fallback verifyBeforeUpdate=true sent=nothing' };
     }
     const outcome = await change();
-    const unchanged = (await currentEmail()) === PROBE_USER;
+    const unchanged = (await currentEmail()) === probeUser;
     return {
       pass: outcome.error === 'none' && outcome.deliveries > 0 && unchanged,
       label: 'pending',

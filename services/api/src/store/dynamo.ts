@@ -17,6 +17,7 @@ import {
   type TransactWriteCommandInput,
 } from '@aws-sdk/lib-dynamodb';
 import { JobId, type Job, type Offer } from '@oddjobs/contracts';
+import { requestLog } from '../log';
 import { jobItem, offerFromItem, offerItem, storedFromItem, type Item } from './items';
 import { feedSortKey, feedStartKey, JOB_SK, jobKey, offerKey, openBoardKey, userKey, writeCursor } from './keys';
 import { FEED_PAGE_SIZE, type Mine, type Store, type StoredJob } from './store';
@@ -59,14 +60,14 @@ function metATransaction(err: unknown): boolean {
 /** The store on the `Table` of `infra/template.yaml`, with the keys of section 5.6. */
 export class DynamoStore implements Store {
   private readonly client: DynamoDBDocumentClient;
-  private readonly log: StoreLog;
+  private readonly fallbackLog: StoreLog;
 
   constructor(
     readonly tableName: string,
     options: DynamoStoreOptions = {},
   ) {
     this.client = options.client ?? sharedClient;
-    this.log = options.log ?? ((event, fields) => console.log(JSON.stringify({ event, ...fields })));
+    this.fallbackLog = options.log ?? ((event, fields) => console.log(JSON.stringify({ event, ...fields })));
   }
 
   async createJob(stored: StoredJob): Promise<void> {
@@ -218,7 +219,7 @@ export class DynamoStore implements Store {
     const jobs = new Map<string, Job>();
     for (let from = 0; from < jobIds.length; from += BATCH_GET_KEYS) {
       let keys: Item[] | undefined = jobIds.slice(from, from + BATCH_GET_KEYS).map(jobKey);
-      while (keys?.length) {
+      for (let attempt = 1; keys?.length; attempt++) {
         const batch: BatchGetCommandOutput = await this.client.send(
           new BatchGetCommand({ RequestItems: { [this.tableName]: { Keys: keys, ConsistentRead: true } } }),
         );
@@ -228,12 +229,16 @@ export class DynamoStore implements Store {
         }
         keys = batch.UnprocessedKeys?.[this.tableName]?.Keys;
         if (keys?.length) {
-          this.log('store.batch_get_unprocessed', { keys: keys.length });
+          this.log('store.batch_get_unprocessed', { op: 'jobsById', attempt, keys: keys.length });
           await pause(50);
         }
       }
     }
     return jobs;
+  }
+
+  private log(event: string, fields: Record<string, unknown>): void {
+    (requestLog.getStore() ?? this.fallbackLog)(event, fields);
   }
 
   /** One conditional Put of a whole item. False when the condition did not hold. */

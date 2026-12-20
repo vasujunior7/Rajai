@@ -1,12 +1,12 @@
 import type { JobKind } from '@oddjobs/contracts';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 
 import { errorSentence, type ApiError } from '../api/client';
 import { useApi } from '../app/context';
 import { Banner } from '../components/Banner';
 import { Button } from '../components/Button';
-import { CheckIcon } from '../components/Icons';
+import { AlertIcon, CheckIcon } from '../components/Icons';
 import { TextField } from '../components/TextField';
 import { useNow } from '../feed/useNow';
 import { KIND_LABEL } from '../lib/format';
@@ -55,6 +55,7 @@ export function PostForm({ form }: { form: PostFormState }) {
   const [failure, setFailure] = useState<string>();
   const [wrongAt, setWrongAt] = useState(0);
   const formElement = useRef<HTMLFormElement>(null);
+  const nearId = useId();
 
   const checked = checkPost(values, now, place);
   const errors: FieldErrors = { ...(tried && !checked.ok ? checked.errors : {}), ...refused };
@@ -96,6 +97,7 @@ export function PostForm({ form }: { form: PostFormState }) {
     setWrongAt((count) => count + 1);
   }
 
+  const placeError = errors.lat ?? errors.lon;
   const example = EXAMPLE[values.kind];
   const closes = clock.format(new Date(now.getTime() + values.dueInMinutes * 60_000));
 
@@ -178,14 +180,28 @@ export function PostForm({ form }: { form: PostFormState }) {
         {place !== undefined && (
           <div className="rj-field">
             <label className="rj-check">
-              <input type="checkbox" className="rj-check__input" checked={values.nearMe} onChange={(event) => fill({ nearMe: event.target.checked })} />
+              <input
+                type="checkbox"
+                className="rj-check__input"
+                checked={values.nearMe}
+                onChange={(event) => fill({ nearMe: event.target.checked })}
+                aria-invalid={placeError === undefined ? undefined : true}
+                aria-describedby={placeError === undefined ? `${nearId}-hint` : `${nearId}-hint ${nearId}-error`}
+              />
               <span className="rj-check__box" aria-hidden="true">
                 <CheckIcon size={18} />
               </span>
               <span className="rj-check__label">Show this job to people near me</span>
             </label>
-            <span className="rj-field__hint">Your rough spot goes with the job, so people nearby see how far it is.</span>
-            {(errors.lat ?? errors.lon) !== undefined && <p className="rj-field__error">{errors.lat ?? errors.lon}</p>}
+            <span className="rj-field__hint" id={`${nearId}-hint`}>
+              Your rough spot goes with the job, so people nearby see how far it is.
+            </span>
+            {placeError !== undefined && (
+              <p className="rj-field__error" id={`${nearId}-error`}>
+                <AlertIcon size={18} />
+                {placeError}
+              </p>
+            )}
           </div>
         )}
       </div>

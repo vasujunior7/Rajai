@@ -235,6 +235,21 @@ describe('the place of a post', () => {
     expect(bodyOf(fetch).lon).toBe(77.21);
     expect(String(fetch.mock.calls[0]![1]!.body)).not.toMatch(/28\.613|77\.209/);
   });
+
+  it('ties a field error of the place to the box, so a screen reader says it with the box', async () => {
+    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.61, lon: 77.21 }));
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      json(400, { error: { code: 'VALIDATION_FAILED', message: 'Some fields are wrong.', requestId: 'r-1', fields: { lat: 'Too far north' } } }),
+    );
+    renderPost(fetch);
+    await fillTheForm();
+    const box = screen.getByRole('checkbox', { name: 'Show this job to people near me' });
+    await userEvent.click(box);
+    await post();
+
+    await waitFor(() => expect(box).toHaveAttribute('aria-invalid', 'true'));
+    expect(box).toHaveAccessibleDescription(expect.stringContaining('Too far north'));
+  });
 });
 
 describe('the values of the form', () => {

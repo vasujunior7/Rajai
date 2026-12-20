@@ -122,7 +122,14 @@ Only the owner runs this test. It measures whether a Cognito email reaches a col
 4. Write the result in the pull request as `inbox`, `spam` or `not arrived`. Each of the three is a valid result.
 5. Delete the user.
 
-With `not arrived`, tell the team at once. P1 then confirms pilot users with `aws cognito-idp admin-confirm-sign-up`, and only a person who shows P1 the college mailbox, face to face or on a call. Such a user has no verified address and cannot reset a password.
+With `not arrived`, tell the team at once. P1 then confirms a pilot user by hand, and only a person who shows P1 the college mailbox, face to face or on a call. It takes two commands, and each also takes `--user-pool-id` and `--username`.
+
+```
+aws cognito-idp admin-confirm-sign-up
+aws cognito-idp admin-update-user-attributes --user-attributes Name=email_verified,Value=true
+```
+
+The second command matters. A college board needs a listed domain and a verified address, so a user without it lands on the `open` board. Such a user still cannot reset a password, because the reset email would not arrive either.
 
 ## Traps
 

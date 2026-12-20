@@ -2,7 +2,7 @@
 // Deploys one stage of the stack and proves that the platform behaves.
 //
 //   node scripts/deploy.mjs --stage <stage> [--check] [--domains a,b] [--lat N] [--lon E]
-//     [--param Key=Value] [--stub api|assist] [--ready api,weather,parse]
+//     [--signup closed|open] [--param Key=Value] [--stub api|assist] [--ready api,weather,parse]
 //     [--template <file in infra/>] [--allow-replace] [--stack-policy] [--confirm-prod]
 //
 // It prints one line per step, as `deploy step=<name> ms=<n> exit=<code>`, and
@@ -22,8 +22,10 @@ import {
   parseStage,
   prodGuard,
   protectedChanges,
+  readBackLine,
   samePolicy,
   samResult,
+  sentParameters,
   stackAction,
   stackName,
   stubSource,
@@ -43,7 +45,7 @@ const SERVICES = [
 ];
 
 const USAGE =
-  'usage: node scripts/deploy.mjs --stage <stage> [--check] [--domains a,b] [--lat N] [--lon E] [--param Key=Value] ' +
+  'usage: node scripts/deploy.mjs --stage <stage> [--check] [--domains a,b] [--lat N] [--lon E] [--signup closed|open] [--param Key=Value] ' +
   '[--stub api|assist] [--ready api,weather,parse] [--template <file in infra/>] [--allow-replace] [--stack-policy] [--confirm-prod]';
 
 const POLL_MS = 5_000;
@@ -252,20 +254,17 @@ async function readBack(stage, sha) {
       continue;
     }
     const config = await aws(['lambda', 'get-function-configuration', '--function-name', physicalId]);
-    const variables = config?.Environment?.Variables ?? {};
-    const shaMatches = variables.BUILD_SHA === sha;
-    if (!shaMatches) bad += 1;
-    let line = `deploy readback function=${service.logicalId} buildSha=${shaMatches ? 'match' : 'MISMATCH'} codeSha256=${config?.CodeSha256 ?? 'unknown'}`;
-    if (service.logicalId === 'PreSignUpFunction') {
-      const expected = current?.params?.AllowedEmailDomains;
-      const domainsMatch = typeof expected === 'string' && variables.ALLOWED_EMAIL_DOMAINS === expected;
-      if (!domainsMatch) bad += 1;
-      const count = String(variables.ALLOWED_EMAIL_DOMAINS ?? '').split(',').filter((d) => d.trim() !== '').length;
-      line += ` allowedEmailDomains=${domainsMatch ? 'match' : 'MISMATCH'} domains=${count}`;
-    }
-    print(line);
+    const read = readBackLine({
+      logicalId: service.logicalId,
+      variables: config?.Environment?.Variables ?? {},
+      codeSha256: config?.CodeSha256,
+      sha,
+      params: current?.params,
+    });
+    print(read.line);
+    bad += read.bad;
   }
-  if (bad > 0) throw new Stop(`${bad} read-back value(s) differ from what this run sent`);
+  if (bad > 0) throw new Stop(`${bad} read-back value(s) differ from what this run sent or from what the stack holds`);
 }
 
 function runProbe(stage, web, ready) {
@@ -325,7 +324,7 @@ async function main() {
       head,
       originMain,
       stubs,
-      flags: { template: options.template, allowReplace: options.allowReplace, stub: options.stub },
+      flags: { template: options.template, allowReplace: options.allowReplace, stub: options.stub, signup: options.signup },
     });
     if (reasons.length > 0) throw new Stop(reasons.map((reason) => `REFUSED prod: ${reason}`));
   });
@@ -352,7 +351,7 @@ async function main() {
     const built = buildOverrides({
       stage,
       sha,
-      flags: { domains: options.domains, lat: options.lat, lon: options.lon },
+      flags: { domains: options.domains, lat: options.lat, lon: options.lon, signup: options.signup },
       params: options.params,
       creating,
     });
@@ -420,7 +419,7 @@ async function main() {
       }
 
       const found = protectedChanges(described.Changes);
-      const drift = parameterDrift(described.Parameters, { Stage: stage, BuildSha: sha });
+      const drift = parameterDrift(described.Parameters, sentParameters(overrides));
       print(`deploy step=guard changes=${described.Changes.length} protected=${found.length}`);
 
       const refusals = drift.map((d) => `REFUSED parameter ${d.key} is not the value that this run sent`);

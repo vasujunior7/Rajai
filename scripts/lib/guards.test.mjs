@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -10,8 +11,10 @@ import {
   parseStage,
   prodGuard,
   protectedChanges,
+  readBackLine,
   samePolicy,
   samResult,
+  sentParameters,
   stackAction,
   stackName,
   stubSource,
@@ -25,7 +28,7 @@ const SHA = '0123456789abcdef0123456789abcdef01234567';
 
 test('parseStage accepts prod and dev-<name>', () => {
   assert.deepEqual(parseStage('prod'), { stage: 'prod', prod: true });
-  assert.deepEqual(parseStage('dev-suman'), { stage: 'dev-suman', prod: false });
+  assert.deepEqual(parseStage('dev-asha'), { stage: 'dev-asha', prod: false });
   assert.deepEqual(parseStage('dev-a1'), { stage: 'dev-a1', prod: false });
   assert.deepEqual(parseStage('dev-abcdefghijkl'), { stage: 'dev-abcdefghijkl', prod: false });
 });
@@ -41,7 +44,7 @@ test('parseStage throws on a name outside the Stage pattern', () => {
 
 test('stackName is oddjobs-<stage> and refuses a bad stage', () => {
   assert.equal(stackName('prod'), 'oddjobs-prod');
-  assert.equal(stackName('dev-suman'), 'oddjobs-dev-suman');
+  assert.equal(stackName('dev-asha'), 'oddjobs-dev-asha');
   assert.throws(() => stackName('proto'), /stage/);
 });
 
@@ -106,15 +109,15 @@ test('buildOverrides: a create with two domains, lat and lon gives five override
   const { overrides, missing } = buildOverrides({
     ...base,
     creating: true,
-    flags: { domains: 'a.ac.in,b.ac.in', lat: '26.94', lon: '75.92' },
+    flags: { domains: 'a.ac.in,b.ac.in', lat: '28.61', lon: '77.21' },
   });
   assert.deepEqual(missing, []);
   assert.deepEqual(overrides, [
     'Stage=dev-x',
     `BuildSha=${SHA}`,
     'AllowedEmailDomains=a.ac.in,b.ac.in',
-    'CampusLat=26.94',
-    'CampusLon=75.92',
+    'CampusLat=28.61',
+    'CampusLon=77.21',
   ]);
 });
 
@@ -151,16 +154,15 @@ test('buildOverrides: --param refuses every key outside the allowed two', () => 
   }
 });
 
-test('buildOverrides: a repeated --param key throws', () => {
-  assert.throws(
-    () => buildOverrides({ ...base, params: ['ShowDashboard=on', 'ShowDashboard=on'] }),
-    /more than once/,
-  );
+test('buildOverrides: a repeated --param key throws, for each of the two keys', () => {
+  for (const key of ['ShowDashboard', 'AssistModelId']) {
+    assert.throws(() => buildOverrides({ ...base, params: [`${key}=on`, `${key}=on`] }), /more than once/, key);
+  }
 });
 
 test('buildOverrides: a value with a space throws, because SAM would read two assignments', () => {
   assert.throws(() => buildOverrides({ ...base, params: ['AssistModelId=x Stage=prod'] }), /character/);
-  assert.throws(() => buildOverrides({ ...base, flags: { lat: '26.9 Stage=prod' } }), /character/);
+  assert.throws(() => buildOverrides({ ...base, flags: { lat: '28.6 Stage=prod' } }), /character/);
   assert.throws(() => buildOverrides({ ...base, flags: { domains: 'a.ac.in b.ac.in' } }), /character/);
   assert.throws(() => buildOverrides({ ...base, sha: 'abc def' }), /character/);
 });
@@ -179,6 +181,63 @@ test('buildOverrides: an empty flag value throws', () => {
 test('buildOverrides: --domains refuses a list that holds the smoke domain', () => {
   assert.throws(() => buildOverrides({ ...base, flags: { domains: 'college.ac.in,smoke.oddjobs.test' } }), /smoke/);
   assert.throws(() => buildOverrides({ ...base, flags: { domains: 'SMOKE.oddjobs.TEST' } }), /smoke/);
+});
+
+test('buildOverrides: --domains refuses an empty entry, a repeat and a name that is not a lower-case domain', () => {
+  for (const domains of [
+    ',,', ',', 'a.ac.in,', ',a.ac.in', 'a.ac.in,,b.ac.in', 'a.ac.in,a.ac.in', 'localhost', 'ac', 'A.ac.in', 'a.AC.in',
+    'a..in', '.a.in', 'a.in.', '-a.in', 'a-.in', 'a.-in', 'a_b.in', 'a.in/x', 'x@a.in', 'a.in:80',
+  ]) {
+    assert.throws(() => buildOverrides({ ...base, flags: { domains } }), /--domains/, domains);
+  }
+});
+
+test('buildOverrides: --domains takes one domain or several, with digits and hyphens', () => {
+  for (const domains of ['a.ac.in', 'a.ac.in,b.ac.in', 'my-college.edu', 'x1.y2.z3', 'xn--80ak6aa92e.com']) {
+    assert.deepEqual(buildOverrides({ ...base, flags: { domains } }).overrides.at(-1), `AllowedEmailDomains=${domains}`);
+  }
+});
+
+test('buildOverrides: --lat takes a plain decimal from -90 to 90', () => {
+  for (const lat of ['0', '-0', '28.61', '-33.86', '90', '-90', '90.0', '89.999999']) {
+    assert.equal(buildOverrides({ ...base, flags: { lat } }).overrides.at(-1), `CampusLat=${lat}`);
+  }
+  for (const lat of ['x', '90.1', '-90.01', '91', '999', '1e1', '28.', '.5', '28.61.0', '--5', '-', '0x10', 'NaN', 'Infinity']) {
+    assert.throws(() => buildOverrides({ ...base, flags: { lat } }), /--lat/, lat);
+  }
+});
+
+test('buildOverrides: --lon takes a plain decimal from -180 to 180', () => {
+  for (const lon of ['0', '77.21', '-151.2', '180', '-180', '180.00']) {
+    assert.equal(buildOverrides({ ...base, flags: { lon } }).overrides.at(-1), `CampusLon=${lon}`);
+  }
+  for (const lon of ['x', '999', '180.5', '-181', '1e2', '77.', '.2', '-']) {
+    assert.throws(() => buildOverrides({ ...base, flags: { lon } }), /--lon/, lon);
+  }
+});
+
+test('buildOverrides: two different --param keys give two overrides', () => {
+  assert.deepEqual(buildOverrides({ ...base, params: ['ShowDashboard=on', 'AssistModelId=m'] }).overrides, [
+    'Stage=dev-x',
+    `BuildSha=${SHA}`,
+    'ShowDashboard=on',
+    'AssistModelId=m',
+  ]);
+});
+
+test('buildOverrides: --signup sets SignUpMode, and a create does not need it', () => {
+  assert.deepEqual(buildOverrides({ ...base, flags: { signup: 'open' } }).overrides, [
+    'Stage=dev-x',
+    `BuildSha=${SHA}`,
+    'SignUpMode=open',
+  ]);
+  const { overrides, missing } = buildOverrides({
+    ...base,
+    creating: true,
+    flags: { domains: 'a.ac.in', lat: '28.61', lon: '77.21' },
+  });
+  assert.deepEqual(missing, []);
+  assert.equal(overrides.some((override) => override.startsWith('SignUpMode=')), false);
 });
 
 test('buildOverrides refuses a bad stage name', () => {
@@ -219,7 +278,7 @@ test('templatePath throws for a subfolder of infra/, where each CodeUri would po
 // ----------------------------------------------------------------- prodGuard
 
 const cleanProd = {
-  stage: 'prod', confirmProd: true, dirty: false, head: SHA, originMain: SHA, stubs: [], flags: {},
+  stage: 'prod', confirmProd: true, dirty: false, head: SHA, originMain: SHA, stubs: [], flags: { signup: 'closed' },
 };
 
 test('prodGuard gives no reason on a dev stage, whatever the flags say', () => {
@@ -236,16 +295,25 @@ test('prodGuard gives no reason for a clean prod call', () => {
   assert.deepEqual(prodGuard(cleanProd), []);
 });
 
+test('prodGuard throws on a stage that is no stage, and never reads it as a dev stage', () => {
+  for (const stage of ['PROD', 'production', 'prod ', 'dev-', '', undefined]) {
+    assert.throws(() => prodGuard({ ...cleanProd, confirmProd: false, stage }), /stage/, String(stage));
+  }
+});
+
 test('prodGuard gives one reason for each broken prod rule', () => {
   const cases = [
     [{ confirmProd: false }, /--confirm-prod/],
     [{ dirty: true }, /dirty/],
     [{ head: 'a'.repeat(40) }, /origin\/main/],
     [{ stubs: ['api'] }, /stub/],
-    [{ flags: { template: 'infra/template.scratch.yaml' } }, /--template/],
-    [{ flags: { allowReplace: true } }, /--allow-replace/],
-    [{ flags: { stub: ['assist'] } }, /--stub/],
-    [{ flags: { dir: 'web/dist' } }, /--dir/],
+    [{ flags: { signup: 'closed', template: 'infra/template.scratch.yaml' } }, /--template/],
+    [{ flags: { signup: 'closed', template: '' } }, /--template/],
+    [{ flags: { signup: 'open', allowReplace: true } }, /--allow-replace/],
+    [{ flags: { signup: 'closed', stub: ['assist'] } }, /--stub/],
+    [{ flags: { signup: 'closed', dir: 'web/dist' } }, /--dir/],
+    [{ flags: {} }, /--signup/],
+    [{ flags: { signup: undefined } }, /--signup/],
   ];
   for (const [change, pattern] of cases) {
     const reasons = prodGuard({ ...cleanProd, ...change });
@@ -265,7 +333,12 @@ test('prodGuard reports every broken rule at once', () => {
     stage: 'prod', confirmProd: false, dirty: true, head: 'a', originMain: 'b', stubs: ['api'],
     flags: { template: 'infra/t.yaml', allowReplace: true, stub: ['api'], dir: 'web/dist' },
   });
-  assert.equal(reasons.length, 8);
+  assert.equal(reasons.length, 9);
+});
+
+test('prodGuard takes either sign-up mode on prod, as long as the run names one', () => {
+  assert.deepEqual(prodGuard({ ...cleanProd, flags: { signup: 'open' } }), []);
+  assert.deepEqual(prodGuard({ ...cleanProd, flags: { signup: 'closed' } }), []);
 });
 
 // ---------------------------------------------------------- protectedChanges
@@ -301,6 +374,13 @@ test('protectedChanges returns a Modify with no Replacement key whose detail may
     const found = protectedChanges([table({ Action: 'Modify', Details: [detail('Never'), detail(recreation)] })]);
     assert.equal(found.length, 1, recreation);
     assert.equal(found[0].replacement, 'absent');
+  }
+});
+
+test('protectedChanges returns a Modify with no Replacement key when a detail is unreadable or names a value that nobody knows', () => {
+  for (const unknown of [detail('Future'), detail(undefined), {}, null]) {
+    const found = protectedChanges([table({ Action: 'Modify', Details: [detail('Never'), unknown] })]);
+    assert.equal(found.length, 1, JSON.stringify(unknown));
   }
 });
 
@@ -377,6 +457,39 @@ test('protectedChanges refuses a change that it cannot read', () => {
   assert.throws(() => protectedChanges({ Changes: [] }), /list/);
 });
 
+test('protectedChanges reads a null Replacement as a missing key, and never as "no replacement"', () => {
+  assert.equal(protectedChanges([table({ Action: 'Modify', Replacement: null })]).length, 1);
+  assert.equal(protectedChanges([table({ Action: 'Modify', Replacement: null, Details: [detail('Always')] })]).length, 1);
+  assert.equal(protectedChanges([table({ Action: 'Remove', Replacement: null })]).length, 1);
+  assert.deepEqual(protectedChanges([table({ Action: 'Modify', Replacement: null, Details: [detail('Never')] })]), []);
+});
+
+test('protectedChanges refuses a change that names a type and no readable action', () => {
+  for (const rc of [{}, { Action: 7 }, { Action: null }]) {
+    assert.deepEqual(
+      protectedChanges([table(rc)]),
+      [{ logicalId: 'Table', type: 'unreadable', action: 'unreadable', replacement: 'unreadable' }],
+      JSON.stringify(rc),
+    );
+  }
+  const unprotected = protectedChanges([change({ LogicalResourceId: 'ApiLogGroup', ResourceType: 'AWS::Logs::LogGroup' })]);
+  assert.equal(unprotected.length, 1);
+  assert.equal(unprotected[0].action, 'unreadable');
+});
+
+test('protectedChanges protects the four logical ids, whatever type the change names', () => {
+  for (const logicalId of ['Table', 'UserPool', 'UserPoolClient', 'HttpApi']) {
+    for (const type of ['AWS::Logs::LogGroup', 'AWS::Something::New', '']) {
+      const of = (rc) => protectedChanges([change({ LogicalResourceId: logicalId, ResourceType: type, ...rc })]);
+      assert.deepEqual(of({ Action: 'Remove' }), [{ logicalId, type, action: 'Remove', replacement: 'absent' }], `${logicalId} ${type}`);
+      assert.equal(of({ Action: 'Modify', Replacement: 'True' }).length, 1, `${logicalId} ${type}`);
+      assert.equal(of({ Action: 'Modify' }).length, 1, `${logicalId} ${type}`);
+      assert.deepEqual(of({ Action: 'Modify', Replacement: 'False' }), [], `${logicalId} ${type}`);
+      assert.deepEqual(of({ Action: 'Add' }), [], `${logicalId} ${type}`);
+    }
+  }
+});
+
 test('protectedChanges gives nothing for an empty change set', () => {
   assert.deepEqual(protectedChanges([]), []);
 });
@@ -417,6 +530,30 @@ test('parameterDrift reads the last entry when a key is listed twice', () => {
   assert.equal(parameterDrift(parameters, { Stage: 'dev-x' }).length, 1);
 });
 
+test('sentParameters gives the key and the value of each override of a run', () => {
+  assert.deepEqual(
+    sentParameters(['Stage=dev-x', `BuildSha=${SHA}`, 'AllowedEmailDomains=a.ac.in,b.ac.in', 'CampusLat=-33.86', 'SignUpMode=open']),
+    { Stage: 'dev-x', BuildSha: SHA, AllowedEmailDomains: 'a.ac.in,b.ac.in', CampusLat: '-33.86', SignUpMode: 'open' },
+  );
+});
+
+test('parameterDrift names every parameter of a run that the change set holds with another value', () => {
+  const { overrides } = buildOverrides({
+    ...base,
+    flags: { domains: 'a.ac.in', lat: '28.61', lon: '77.21', signup: 'open' },
+    params: ['ShowDashboard=on'],
+  });
+  const held = (changed) =>
+    Object.entries({ ...sentParameters(overrides), ...changed }).map(([ParameterKey, ParameterValue]) => ({ ParameterKey, ParameterValue }));
+
+  assert.deepEqual(parameterDrift(held({}), sentParameters(overrides)), []);
+  assert.deepEqual(
+    parameterDrift(held({ AllowedEmailDomains: 'b.ac.in', CampusLon: '77.2', SignUpMode: 'closed', ShowDashboard: 'off' }), sentParameters(overrides))
+      .map((drift) => drift.key),
+    ['AllowedEmailDomains', 'CampusLon', 'SignUpMode', 'ShowDashboard'],
+  );
+});
+
 // ---------------------------------------------------------------- samePolicy
 
 const POLICY = {
@@ -442,6 +579,17 @@ test('samePolicy is false for another policy, a missing policy and broken JSON',
   assert.equal(samePolicy(JSON.stringify(POLICY), ''), false);
   assert.equal(samePolicy(JSON.stringify(POLICY), '{'), false);
   assert.equal(samePolicy('{', '{'), false);
+});
+
+test('the shipped stack policy denies a replace and a delete of exactly the table and the pool', () => {
+  const shipped = JSON.parse(readFileSync(new URL('../../infra/stack-policy.json', import.meta.url), 'utf8'));
+  const list = (value) => (Array.isArray(value) ? [...value].sort() : [value]);
+  const denies = shipped.Statement.filter((statement) => statement.Effect === 'Deny');
+  assert.equal(denies.length, 1);
+  assert.deepEqual(list(denies[0].Action), ['Update:Delete', 'Update:Replace']);
+  assert.deepEqual(list(denies[0].Resource), ['LogicalResourceId/Table', 'LogicalResourceId/UserPool']);
+  assert.equal(denies[0].Principal, '*');
+  assert.deepEqual(Object.keys(denies[0]).sort(), ['Action', 'Effect', 'Principal', 'Resource']);
 });
 
 // ----------------------------------------------------------------- samResult
@@ -489,17 +637,33 @@ test('samResult is failed for every other ending', () => {
   }
 });
 
+test('samResult is failed when the last record is cut off, also after an earlier success', () => {
+  const created = JSON.stringify({ type: 'result', status: 'changeset_created', changeset_id: CHANGE_SET });
+  assert.deepEqual(samResult([created, created.slice(0, 60)]), { status: 'failed' });
+  assert.deepEqual(samResult([created, '{"type":"result","status":"fai', '']), { status: 'failed' });
+  assert.deepEqual(samResult([created, '  {"type":"result"', 'Waiting for the stack']), { status: 'failed' });
+  assert.deepEqual(samResult([JSON.stringify({ type: 'result', status: 'no_changes' }), '{']), { status: 'failed' });
+});
+
+test('samResult still reads past the plain text that SAM writes after the record', () => {
+  const created = JSON.stringify({ type: 'result', status: 'changeset_created', changeset_id: CHANGE_SET });
+  assert.deepEqual(samResult([created, '', 'Changeset created successfully.', 'Run the following command to deploy', '']), {
+    status: 'changeset_created',
+    changeSetId: CHANGE_SET,
+  });
+});
+
 // ----------------------------------------------------------- parseDeployArgs
 
 test('parseDeployArgs reads every flag of the deploy script', () => {
   const options = parseDeployArgs([
-    '--stage', 'dev-x', '--domains', 'a.ac.in,b.ac.in', '--lat', '26.94', '--lon', '75.92',
+    '--stage', 'dev-x', '--domains', 'a.ac.in,b.ac.in', '--lat', '28.61', '--lon', '77.21',
     '--param', 'ShowDashboard=on', '--param', 'AssistModelId=m', '--stub', 'api', '--stub', 'assist',
-    '--ready', 'api,weather', '--template', 'infra/template.scratch.yaml',
+    '--ready', 'api,weather', '--template', 'infra/template.scratch.yaml', '--signup', 'open',
     '--allow-replace', '--stack-policy', '--confirm-prod', '--check',
   ]);
   assert.deepEqual(options, {
-    stage: 'dev-x', domains: 'a.ac.in,b.ac.in', lat: '26.94', lon: '75.92',
+    stage: 'dev-x', domains: 'a.ac.in,b.ac.in', lat: '28.61', lon: '77.21', signup: 'open',
     ready: ['api', 'weather'], template: 'infra/template.scratch.yaml',
     params: ['ShowDashboard=on', 'AssistModelId=m'], stub: ['api', 'assist'],
     check: true, allowReplace: true, stackPolicy: true, confirmProd: true,
@@ -508,13 +672,45 @@ test('parseDeployArgs reads every flag of the deploy script', () => {
 
 test('parseDeployArgs leaves every switch off when only the stage is given', () => {
   assert.deepEqual(parseDeployArgs(['--stage', 'prod']), {
-    stage: 'prod', domains: undefined, lat: undefined, lon: undefined, ready: [], template: undefined,
+    stage: 'prod', domains: undefined, lat: undefined, lon: undefined, signup: undefined, ready: [], template: undefined,
     params: [], stub: [], check: false, allowReplace: false, stackPolicy: false, confirmProd: false,
   });
 });
 
 test('parseDeployArgs takes a value that starts with a dash', () => {
   assert.equal(parseDeployArgs(['--stage', 'dev-x', '--lat', '-33.87']).lat, '-33.87');
+});
+
+test('parseDeployArgs takes a negative coordinate, which starts with one dash', () => {
+  const options = parseDeployArgs(['--stage', 'dev-x', '--lat', '-33.86', '--lon', '-151.2', '--check']);
+  assert.equal(options.lat, '-33.86');
+  assert.equal(options.lon, '-151.2');
+  assert.equal(options.check, true);
+});
+
+test('parseDeployArgs throws when a flag stands where a value must be', () => {
+  for (const argv of [
+    ['--stage', 'dev-x', '--lat', '--check'],
+    ['--stage', 'prod', '--confirm-prod', '--domains', '--check'],
+    ['--stage', 'dev-x', '--param', '--check'],
+    ['--stage', 'dev-x', '--stub', '--stack-policy'],
+    ['--stage', 'dev-x', '--template', '--allow-replace'],
+    ['--stage', 'dev-x', '--signup', '--check'],
+    ['--stage', 'dev-x', '--lon', '--lat'],
+    ['--stage', 'dev-x', '--ready', '--not-a-flag'],
+    ['--stage', '--check'],
+  ]) {
+    assert.throws(() => parseDeployArgs(argv), /needs a value/, argv.join(' '));
+  }
+});
+
+test('parseDeployArgs reads --signup closed and --signup open, and no other value', () => {
+  assert.equal(parseDeployArgs(['--stage', 'dev-x', '--signup', 'open']).signup, 'open');
+  assert.equal(parseDeployArgs(['--stage', 'dev-x', '--signup', 'closed']).signup, 'closed');
+  for (const bad of ['Open', 'OPEN', 'on', 'true', 'closed,open', ' open', '']) {
+    assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--signup', bad]), /--signup takes closed or open/, JSON.stringify(bad));
+  }
+  assert.throws(() => parseDeployArgs(['--stage', 'dev-x', '--signup', 'open', '--signup', 'closed']), /more than once/);
 });
 
 test('parseDeployArgs throws on an argument that it does not know', () => {
@@ -577,6 +773,77 @@ test('webMode reads WebUrl only as an output', () => {
   assert.equal(webMode({ templateText: commented, hadWebUrl: false, hasDeployWeb: false }), 'absent');
 });
 
+test('webMode reads past a comment line in the Outputs section, at any indent', () => {
+  const columnZero = 'Outputs:\n# The web origin.\n  WebUrl:\n    Value: y\n';
+  assert.equal(webMode({ templateText: columnZero, hadWebUrl: false, hasDeployWeb: false }), 'required');
+  const mixed = 'Outputs:\n  ApiUrl:\n    Value: x\n  # indented\n#\n  WebUrl:\n    Value: y\n';
+  assert.equal(webMode({ templateText: mixed, hadWebUrl: false, hasDeployWeb: false }), 'required');
+  const afterOutputs = 'Outputs:\n  ApiUrl:\n    Value: x\n# end\nMetadata:\n  WebUrl:\n    Value: y\n';
+  assert.equal(webMode({ templateText: afterOutputs, hadWebUrl: false, hasDeployWeb: false }), 'absent');
+});
+
+// -------------------------------------------------------------- readBackLine
+
+const readBackBase = {
+  sha: SHA,
+  codeSha256: 'abc=',
+  params: { AllowedEmailDomains: 'a.ac.in,b.ac.in', SignUpMode: 'open' },
+};
+const triggerEnv = {
+  BUILD_SHA: SHA, ALLOWED_EMAIL_DOMAINS: 'a.ac.in,b.ac.in', SMOKE_EMAIL_DOMAIN: 'smoke.oddjobs.test', SIGN_UP_MODE: 'open',
+};
+
+test('readBackLine: the trigger line shows the build, the domain count, the smoke domain and the sign-up mode', () => {
+  assert.deepEqual(readBackLine({ ...readBackBase, logicalId: 'PreSignUpFunction', variables: triggerEnv }), {
+    line: 'deploy readback function=PreSignUpFunction buildSha=match codeSha256=abc= allowedEmailDomains=match domains=2 smokeEmailDomain=match signUpMode=open',
+    bad: 0,
+  });
+});
+
+test('readBackLine: the api line covers the two domain values, and the assist line the build alone', () => {
+  const { SIGN_UP_MODE: _mode, ...apiEnv } = triggerEnv;
+  assert.deepEqual(readBackLine({ ...readBackBase, logicalId: 'ApiFunction', variables: apiEnv }), {
+    line: 'deploy readback function=ApiFunction buildSha=match codeSha256=abc= allowedEmailDomains=match domains=2 smokeEmailDomain=match',
+    bad: 0,
+  });
+  assert.deepEqual(readBackLine({ ...readBackBase, logicalId: 'AssistFunction', variables: { BUILD_SHA: SHA } }), {
+    line: 'deploy readback function=AssistFunction buildSha=match codeSha256=abc=',
+    bad: 0,
+  });
+});
+
+test('readBackLine counts each value that differs from what the stack holds', () => {
+  const of = (logicalId, changed, params = readBackBase.params) =>
+    readBackLine({ ...readBackBase, params, logicalId, variables: { ...triggerEnv, ...changed } });
+
+  assert.match(of('PreSignUpFunction', { SIGN_UP_MODE: 'closed' }).line, / signUpMode=MISMATCH$/);
+  assert.equal(of('PreSignUpFunction', { SIGN_UP_MODE: 'closed' }).bad, 1);
+  assert.equal(of('PreSignUpFunction', { SIGN_UP_MODE: undefined }).bad, 1);
+  assert.equal(of('PreSignUpFunction', {}, { AllowedEmailDomains: 'a.ac.in,b.ac.in' }).bad, 1);
+  assert.equal(of('PreSignUpFunction', {}, { AllowedEmailDomains: 'a.ac.in,b.ac.in', SignUpMode: 'maybe' }).bad, 1);
+
+  assert.match(of('ApiFunction', { ALLOWED_EMAIL_DOMAINS: 'a.ac.in' }).line, / allowedEmailDomains=MISMATCH domains=1 /);
+  assert.equal(of('ApiFunction', { ALLOWED_EMAIL_DOMAINS: undefined }).bad, 1);
+  assert.match(of('ApiFunction', { SMOKE_EMAIL_DOMAIN: 'example.org' }).line, / smokeEmailDomain=MISMATCH$/);
+  assert.equal(of('PreSignUpFunction', { SMOKE_EMAIL_DOMAIN: undefined }).bad, 1);
+
+  assert.match(of('AssistFunction', { BUILD_SHA: 'other' }).line, / buildSha=MISMATCH /);
+  assert.equal(of('PreSignUpFunction', { BUILD_SHA: 'other', SIGN_UP_MODE: 'x', ALLOWED_EMAIL_DOMAINS: 'c.in' }).bad, 3);
+  assert.match(
+    readBackLine({ ...readBackBase, codeSha256: undefined, logicalId: 'AssistFunction', variables: triggerEnv }).line,
+    /codeSha256=unknown$/,
+  );
+});
+
+test('readBackLine never prints a domain', () => {
+  const { line } = readBackLine({
+    ...readBackBase,
+    logicalId: 'PreSignUpFunction',
+    variables: { ...triggerEnv, ALLOWED_EMAIL_DOMAINS: 'c.ac.in' },
+  });
+  assert.equal(/ac\.in|smoke\.oddjobs/.test(line), false);
+});
+
 // ---------------------------------------------------------------- stubSource
 
 async function loadStub(service) {
@@ -634,10 +901,35 @@ test('the stub answers as the deploy section says, and logs one JSON line per ca
   assert.equal(jobs.headers['content-type'], 'application/json');
 
   assert.equal(lines.length, 6);
-  assert.deepEqual(JSON.parse(lines[3]), {
-    event: 'http.request', requestId: 'req-1', stage: 'dev-x', method: 'GET', route: '/v1/jobs', status: 501, stub: 'api',
+  const { ms, ...logged } = JSON.parse(lines[3]);
+  assert.deepEqual(logged, {
+    event: 'http.request', requestId: 'req-1', stage: 'dev-x', method: 'GET', route: 'other', status: 501, stub: 'api',
   });
+  assert.ok(Number.isInteger(ms) && ms >= 0, `ms=${ms}`);
+  assert.equal(JSON.parse(lines[0]).route, 'GET /health');
+  assert.equal(JSON.parse(lines[5]).route, 'other');
   for (const line of lines) assert.ok(line.endsWith('\n'));
+});
+
+test('the stub never logs the path, which can hold what a client typed', async (t) => {
+  const lines = [];
+  t.mock.method(process.stdout, 'write', (chunk) => {
+    lines.push(String(chunk));
+    return true;
+  });
+  const api = await loadStub('api');
+  const assist = await loadStub('assist');
+  await api(stubEvent('GET', '/v1/jobs/private@example.invalid', 'id'));
+  await api(stubEvent('POST', '/v1/jobs/Asha%20Rao/notes', 'access'));
+  await assist(stubEvent('GET', '/v1/assist/parse/buy-two-samosas', 'id'));
+  await api(stubEvent('GET', '/health/private@example.invalid'));
+  t.mock.restoreAll();
+
+  assert.equal(lines.length, 4);
+  for (const line of lines) {
+    assert.equal(JSON.parse(line).route, 'other');
+    assert.equal(/private|example\.invalid|Asha|samosas|\/v1/.test(line), false, line);
+  }
 });
 
 test('stubSource exists for api and assist only', () => {

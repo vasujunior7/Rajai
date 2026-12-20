@@ -17,11 +17,22 @@ const PARAM_KEYS = ['AssistModelId', 'ShowDashboard'];
 
 const CHANGE_SET_ARN = /^arn:[a-z0-9-]+:cloudformation:[a-z0-9-]+:\d{12}:changeSet\/[^\s]+$/;
 
+// A new stack needs each of these, because the template gives them no default.
 const FLAG_PARAMETERS = [
   ['domains', 'AllowedEmailDomains'],
   ['lat', 'CampusLat'],
   ['lon', 'CampusLon'],
 ];
+
+export const SIGN_UP_MODES = ['closed', 'open'];
+
+// Lower case only. The trigger compares in lower case, and one spelling per
+// domain keeps the repeat test simple.
+const DOMAIN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+
+// The same form as services/assist/src/weather.ts, which reads the two values.
+const PLAIN_DECIMAL = /^-?\d+(\.\d+)?$/;
+const COORDINATE_LIMITS = { lat: 90, lon: 180 };
 
 export const PROTECTED_TYPES = [
   'AWS::DynamoDB::Table',
@@ -31,6 +42,10 @@ export const PROTECTED_TYPES = [
   'AWS::Amplify::App',
   'AWS::Amplify::Branch',
 ];
+
+// A change set could name one of these with a type that the list above does
+// not hold, and the data would go all the same.
+const PROTECTED_IDS = ['Table', 'UserPool', 'UserPoolClient', 'HttpApi'];
 
 export function parseStage(text) {
   if (typeof text !== 'string' || !STAGE.test(text)) {
@@ -69,6 +84,7 @@ export function buildOverrides({ stage, sha, flags = {}, params = [], creating =
       pairs.push([key, flags[flag]]);
     }
   }
+  if (flags.signup !== undefined) pairs.push(['SignUpMode', flags.signup]);
 
   const seen = new Set();
   for (const param of params) {
@@ -90,13 +106,29 @@ export function buildOverrides({ stage, sha, flags = {}, params = [], creating =
   }
 
   if (flags.domains !== undefined) {
-    const domains = flags.domains.split(',').map((d) => d.trim().toLowerCase());
-    if (domains.includes(SMOKE_DOMAIN)) {
+    const domains = flags.domains.split(',');
+    if (domains.some((domain) => domain.toLowerCase() === SMOKE_DOMAIN)) {
       throw new Error(`--domains must not hold the smoke domain ${SMOKE_DOMAIN}`);
+    }
+    if (!domains.every((domain) => DOMAIN.test(domain))) {
+      throw new Error('--domains takes lower-case domains with a dot, such as college.ac.in, separated by commas');
+    }
+    if (new Set(domains).size !== domains.length) throw new Error('--domains names a domain more than once');
+  }
+  for (const [flag, limit] of Object.entries(COORDINATE_LIMITS)) {
+    const text = flags[flag];
+    if (text !== undefined && (!PLAIN_DECIMAL.test(text) || Math.abs(Number(text)) > limit)) {
+      throw new Error(`--${flag} takes a plain decimal from -${limit} to ${limit}`);
     }
   }
 
   return { overrides: pairs.map(([key, value]) => `${key}=${value}`), missing };
+}
+
+// The overrides of a run as an object, for parameterDrift. A value holds no
+// "=", because buildOverrides refuses one.
+export function sentParameters(overrides) {
+  return Object.fromEntries(overrides.map((override) => override.split('=')));
 }
 
 // SAM reads each CodeUri from the folder of the template file, so another
@@ -120,6 +152,8 @@ export function prodGuard({ stage, confirmProd, dirty, head, originMain, stubs =
   if (dirty !== false) reasons.push('the tree is dirty, or its state could not be read');
   if (!head || !originMain || head !== originMain) reasons.push('HEAD is not origin/main');
   if (stubs.length > 0) reasons.push(`prod takes no stub, and these would ship one: ${stubs.join(', ')}`);
+  // SAM keeps the mode of the last deploy, so a release must say which one it ships.
+  if (flags.signup === undefined) reasons.push('prod must name its sign-up mode: --signup closed or --signup open');
   if (flags.template !== undefined) reasons.push('--template is for dev stages only');
   if (flags.allowReplace) reasons.push('--allow-replace is for dev stages only');
   if (flags.stub !== undefined && flags.stub.length > 0) reasons.push('--stub is for dev stages only');
@@ -153,7 +187,8 @@ export function protectedChanges(changes) {
       });
       continue;
     }
-    if (!PROTECTED_TYPES.includes(change.ResourceType) || !mayReplace(change)) continue;
+    const guarded = PROTECTED_TYPES.includes(change.ResourceType) || PROTECTED_IDS.includes(change.LogicalResourceId);
+    if (!guarded || !mayReplace(change)) continue;
     found.push({
       logicalId: String(change.LogicalResourceId),
       type: change.ResourceType,
@@ -186,14 +221,47 @@ export function samePolicy(fileText, stackPolicyBody) {
   }
 }
 
+const FUNCTIONS_WITH_THE_DOMAINS = ['PreSignUpFunction', 'ApiFunction'];
+
+// One line of the deploy's read-back: what a function's environment holds
+// beside what this run sent and what the stack holds. `bad` counts the values
+// that differ. The line shows the number of domains and never a domain.
+export function readBackLine({ logicalId, variables, codeSha256, sha, params }) {
+  let bad = 0;
+  const verdict = (name, matches, shown = 'match') => {
+    if (!matches) bad += 1;
+    return `${name}=${matches ? shown : 'MISMATCH'}`;
+  };
+
+  const fields = [verdict('buildSha', variables.BUILD_SHA === sha), `codeSha256=${codeSha256 ?? 'unknown'}`];
+  if (FUNCTIONS_WITH_THE_DOMAINS.includes(logicalId)) {
+    const listed = params?.AllowedEmailDomains;
+    const count = String(variables.ALLOWED_EMAIL_DOMAINS ?? '').split(',').filter((domain) => domain.trim() !== '').length;
+    fields.push(
+      verdict('allowedEmailDomains', typeof listed === 'string' && variables.ALLOWED_EMAIL_DOMAINS === listed),
+      `domains=${count}`,
+      verdict('smokeEmailDomain', variables.SMOKE_EMAIL_DOMAIN === SMOKE_DOMAIN),
+    );
+  }
+  if (logicalId === 'PreSignUpFunction') {
+    const mode = params?.SignUpMode;
+    fields.push(verdict('signUpMode', SIGN_UP_MODES.includes(mode) && variables.SIGN_UP_MODE === mode, mode));
+  }
+  return { line: `deploy readback function=${logicalId} ${fields.join(' ')}`, bad };
+}
+
 // `sam deploy --no-execute-changeset --output json` ends with one JSON line of
-// type "result". Any ending other than the two below is a failure.
+// type "result". Any ending other than the two below is a failure. SAM writes
+// plain text after the record, so a line that is not JSON is passed over,
+// unless it starts as a record: that one was cut off, and an earlier record
+// must not stand in for it.
 export function samResult(lines) {
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     let parsed;
     try {
       parsed = JSON.parse(lines[i]);
     } catch {
+      if (lines[i].trimStart().startsWith('{')) return { status: 'failed' };
       continue;
     }
     if (parsed?.type !== 'result') continue;
@@ -216,6 +284,7 @@ const VALUE_FLAGS = {
   '--lon': 'lon',
   '--ready': 'ready',
   '--template': 'template',
+  '--signup': 'signup',
 };
 const REPEAT_FLAGS = { '--param': 'params', '--stub': 'stub' };
 const SWITCHES = {
@@ -241,8 +310,8 @@ export function parseReady(text) {
 // know, so a mistyped --confirm-prod or --allow-replace never passes in silence.
 export function parseDeployArgs(argv) {
   const options = {
-    stage: undefined, domains: undefined, lat: undefined, lon: undefined, ready: undefined, template: undefined,
-    params: [], stub: [], check: false, allowReplace: false, stackPolicy: false, confirmProd: false,
+    stage: undefined, domains: undefined, lat: undefined, lon: undefined, signup: undefined, ready: undefined,
+    template: undefined, params: [], stub: [], check: false, allowReplace: false, stackPolicy: false, confirmProd: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -251,7 +320,9 @@ export function parseDeployArgs(argv) {
     } else if (Object.hasOwn(VALUE_FLAGS, arg) || Object.hasOwn(REPEAT_FLAGS, arg)) {
       i += 1;
       const value = argv[i];
-      if (value === undefined) throw new Error(`${arg} needs a value`);
+      // A token that starts with two dashes is the next flag, so this one has
+      // no value. A negative number starts with one dash and is a value.
+      if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
       if (Object.hasOwn(REPEAT_FLAGS, arg)) {
         options[REPEAT_FLAGS[arg]].push(value);
       } else {
@@ -268,6 +339,9 @@ export function parseDeployArgs(argv) {
     if (!SERVICES_WITH_A_STUB.includes(service)) throw new Error('--stub takes api or assist');
   }
   if (new Set(options.stub).size !== options.stub.length) throw new Error('--stub names a service more than once');
+  if (options.signup !== undefined && !SIGN_UP_MODES.includes(options.signup)) {
+    throw new Error(`--signup takes ${SIGN_UP_MODES.join(' or ')}`);
+  }
   options.ready = parseReady(options.ready);
   return options;
 }
@@ -279,6 +353,8 @@ export function webMode({ templateText, hadWebUrl, hasDeployWeb }) {
   let inOutputs = false;
   let templateHasWebUrl = false;
   for (const line of String(templateText).split(/\r?\n/)) {
+    // A YAML comment may start in column zero without ending a section.
+    if (/^\s*#/.test(line)) continue;
     if (/^\S/.test(line)) inOutputs = /^Outputs\s*:/.test(line);
     else if (inOutputs && /^\s+WebUrl\s*:/.test(line)) templateHasWebUrl = true;
   }
@@ -300,14 +376,15 @@ const json = (statusCode, body) => ({
 });
 
 export const handler = async (event) => {
+  const started = Date.now();
   const requestId = event?.requestContext?.requestId ?? 'unknown';
   const stage = process.env.STAGE ?? 'unknown';
   const method = event?.requestContext?.http?.method ?? 'unknown';
-  const route = event?.rawPath ?? 'unknown';
+  const isHealth = method === 'GET' && event?.rawPath === '/health';
   const tokenUse = event?.requestContext?.authorizer?.jwt?.claims?.token_use;
 
   let res;
-  if (method === 'GET' && route === '/health') {
+  if (isHealth) {
     res = json(200, { ok: true, stage });
   } else if (tokenUse !== 'id') {
     res = json(401, { error: { code: 'UNAUTHENTICATED', message: 'Send the ID token.', requestId } });
@@ -315,8 +392,13 @@ export const handler = async (event) => {
     res = json(501, { error: { code: 'INTERNAL', message: SERVICE + ': not implemented', requestId } });
   }
 
+  // The route is a key that this file knows, or "other". A path can hold what
+  // a client typed, so it never reaches the log.
+  const route = isHealth ? 'GET /health' : 'other';
   process.stdout.write(
-    JSON.stringify({ event: 'http.request', requestId, stage, method, route, status: res.statusCode, stub: SERVICE }) + '\\n',
+    JSON.stringify({
+      event: 'http.request', requestId, stage, method, route, status: res.statusCode, ms: Date.now() - started, stub: SERVICE,
+    }) + '\\n',
   );
   return res;
 };

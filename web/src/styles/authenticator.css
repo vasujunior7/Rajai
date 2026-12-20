@@ -45,15 +45,15 @@
 [data-amplify-authenticator] [data-amplify-router]::after {
   content: '';
   position: absolute;
-  inset: calc(var(--stitch-inset) * -1);
+  inset: var(--stitch-gap);
   border: var(--stitch-width) dashed var(--stitch-on-cotton);
-  border-radius: calc(var(--radius-patch) - 5px);
+  border-radius: var(--patch-stitch-radius);
   opacity: 0.6;
   pointer-events: none;
 }
 
 [data-amplify-authenticator] [data-amplify-form] {
-  padding: var(--space-4) calc(var(--space-4) + var(--space-1)) var(--space-5);
+  padding: var(--space-4) var(--patch-panel-padding) var(--space-5);
 }
 
 [data-amplify-authenticator] [data-amplify-footer] {
@@ -61,12 +61,12 @@
 }
 
 .rj-auth__title {
-  padding: var(--space-4) calc(var(--space-4) + var(--space-1)) 0;
+  padding: var(--space-4) var(--patch-panel-padding) 0;
   font-size: var(--text-xl);
 }
 
 .rj-auth__lead {
-  padding: var(--space-1) calc(var(--space-4) + var(--space-1)) 0;
+  padding: var(--space-1) var(--patch-panel-padding) 0;
   color: var(--ink-muted);
   font-size: var(--text-sm);
 }
@@ -74,7 +74,7 @@
 /* The two tabs: sign in, create account. */
 [data-amplify-authenticator] .amplify-tabs__list {
   gap: var(--space-1);
-  padding: var(--space-4) calc(var(--space-4) + var(--space-1)) 0;
+  padding: var(--space-4) var(--patch-panel-padding) 0;
   border: 0;
 }
 
@@ -99,7 +99,7 @@
 
 [data-amplify-authenticator] .amplify-tabs__item--active {
   background: var(--rui-100);
-  border-bottom-color: var(--neel-700);
+  border-bottom-color: var(--stitch-on-cotton);
   color: var(--ink);
 }
 
@@ -127,6 +127,12 @@
 [data-amplify-authenticator] .amplify-input:focus {
   border-color: var(--neel-900);
   box-shadow: 0 0 0 1px var(--neel-900);
+}
+
+[data-amplify-authenticator] .amplify-input:focus-visible {
+  outline: 3px solid var(--haldi-400);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--neel-950);
 }
 
 [data-amplify-authenticator] .amplify-input[aria-invalid='true'] {
@@ -181,10 +187,10 @@
 
 [data-amplify-authenticator] .amplify-button--primary.amplify-button--disabled,
 [data-amplify-authenticator] .amplify-button--primary.amplify-button--loading {
-  background: var(--haldi-400);
+  background: var(--rui-200);
   box-shadow: none;
-  color: var(--neel-900);
-  opacity: 0.6;
+  color: var(--ink-muted);
+  opacity: 1;
 }
 
 [data-amplify-authenticator] .amplify-button--link {

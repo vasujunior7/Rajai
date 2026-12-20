@@ -57,7 +57,7 @@
 }
 
 [data-amplify-authenticator] [data-amplify-footer] {
-  padding: 0 0 var(--space-3);
+  padding: 0;
 }
 
 .rj-auth__title {

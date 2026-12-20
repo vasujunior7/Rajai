@@ -770,7 +770,7 @@ textarea.rj-field__input {
   display: grid;
   gap: var(--space-3);
   padding-bottom: var(--space-5);
-  background: var(--border-print) repeat-x left bottom / 18px 10px;
+  background: var(--border-print) round no-repeat left bottom / 18px 10px;
 }
 
 .rj-signin__tagline {

@@ -38,7 +38,7 @@ function openBoardAndPost(send: typeof fetch) {
 
 describe('winter on the board and post form', () => {
   beforeEach(() => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'no' }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'no' }));
     vi.spyOn(console, 'info').mockImplementation(() => {});
   });
   afterEach(() => {
@@ -48,7 +48,7 @@ describe('winter on the board and post form', () => {
   });
 
   it('shows whole degrees and the cold tip and sends the same rough place as the board', async () => {
-    localStorage.setItem('rajai.place', JSON.stringify({ choice: 'yes', lat: 28.6139, lon: 77.209 }));
+    localStorage.setItem('rajai.place.sub-ravi', JSON.stringify({ choice: 'yes', lat: 28.6139, lon: 77.209 }));
     const send = transport(() => json(200, reading));
     renderScreen(<Feed />, send);
 

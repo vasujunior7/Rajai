@@ -86,7 +86,7 @@ test('a person signs in on mocks, lands on the feed and opens the four routes', 
 
   await page.getByRole('button', { name: /^Asha/ }).click();
   await expect(page.getByRole('heading', { name: 'Open jobs' })).toBeVisible();
-  const cards = page.getByRole('main').getByRole('link');
+  const cards = page.getByRole('main').locator('a[href^="/jobs/"]');
   await expect(cards.first()).toContainText('₹');
   expect(await cards.count()).toBeGreaterThan(3);
   expect(await page.evaluate(() => document.fonts.check('600 16px Hind', '₹'))).toBe(true);
@@ -104,7 +104,7 @@ test('a person signs in on mocks, lands on the feed and opens the four routes', 
   await shot(page, 'mine');
 
   await page.getByRole('link', { name: 'Board', exact: true }).click();
-  await page.getByRole('main').getByRole('link').first().click();
+  await page.getByRole('main').locator('a[href^="/jobs/"]').first().click();
   await expect(page).toHaveURL(/\/jobs\/.+/);
   await expect(page.getByRole('heading', { level: 1, name: 'Job' })).toBeVisible();
   await shot(page, 'job');

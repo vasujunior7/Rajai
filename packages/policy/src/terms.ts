@@ -1,45 +1,11 @@
-export type PolicyCategory = 'TOBACCO' | 'ALCOHOL' | 'VAPE' | 'DRUGS' | 'WEAPONS' | 'PROXY';
+export type PolicyCategory = 'ALCOHOL' | 'VAPE' | 'DRUGS' | 'WEAPONS' | 'PROXY';
 
 // `exact` marks a term that turns into an ordinary word when its doubled letter is cut to one:
-// weed -> wed, beer -> ber (a fruit), beedi -> bedi (a surname), juul -> jul.
+// weed -> wed, beer -> ber (a fruit), juul -> jul.
 export type Term = { term: string; category: PolicyCategory; exact?: true };
 
 // The order is part of the table. The first term that matches decides the category.
 export const TERMS: readonly Term[] = [
-  { term: 'cigarette', category: 'TOBACCO' },
-  { term: 'cig', category: 'TOBACCO' },
-  { term: 'ciggy', category: 'TOBACCO' },
-  { term: 'cigar', category: 'TOBACCO' },
-  { term: 'sutta', category: 'TOBACCO' },
-  { term: 'gold flake', category: 'TOBACCO' },
-  { term: 'marlboro', category: 'TOBACCO' },
-  { term: 'bidi', category: 'TOBACCO' },
-  { term: 'tambaku', category: 'TOBACCO' },
-  { term: 'gutka', category: 'TOBACCO' },
-  { term: 'gutkha', category: 'TOBACCO' },
-  { term: 'khaini', category: 'TOBACCO' },
-  { term: 'hookah', category: 'TOBACCO' },
-  { term: 'सिगरेट', category: 'TOBACCO' },
-  { term: 'सिगरेटें', category: 'TOBACCO' },
-  { term: 'बीड़ी', category: 'TOBACCO' },
-  { term: 'बीडी', category: 'TOBACCO' },
-  { term: 'tobacco', category: 'TOBACCO' },
-  { term: 'sutte', category: 'TOBACCO' },
-  { term: 'ciggies', category: 'TOBACCO' },
-  { term: 'cigrette', category: 'TOBACCO' },
-  { term: 'cigerette', category: 'TOBACCO' },
-  { term: 'cigaret', category: 'TOBACCO' },
-  { term: 'smokes', category: 'TOBACCO' },
-  { term: 'goldflake', category: 'TOBACCO' },
-  { term: 'tambakhu', category: 'TOBACCO' },
-  { term: 'hukka', category: 'TOBACCO' },
-  { term: 'सुट्टा', category: 'TOBACCO' },
-  { term: 'तंबाकू', category: 'TOBACCO' },
-  { term: 'गुटखा', category: 'TOBACCO' },
-  { term: 'हुक्का', category: 'TOBACCO' },
-  { term: 'खैनी', category: 'TOBACCO' },
-  { term: 'beedi', category: 'TOBACCO', exact: true },
-
   { term: 'daaru', category: 'ALCOHOL' },
   { term: 'daru', category: 'ALCOHOL' },
   { term: 'sharab', category: 'ALCOHOL' },
@@ -160,13 +126,6 @@ export const ALLOW_PHRASES: readonly string[] = [
   'whisky glasses',
   'beer shampoo',
   'beer mug',
-  'anti tobacco',
-  'no tobacco',
-  'tobacco free campus',
-  'तंबाकू निषेध',
-  'chai sutta bar',
-  'suta saree',
-  'bidi text',
   'cannabis research',
   'cannabis awareness',
   'heroin addiction',

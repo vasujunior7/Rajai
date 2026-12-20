@@ -58,7 +58,7 @@ const appendixA = between('\n## Appendix A. ', /\n## /);
 const appendixB = between('\n## Appendix B. ', /\n## /);
 
 // ---------- the term table of D2a ----------
-const CATEGORIES = ['TOBACCO', 'ALCOHOL', 'VAPE', 'DRUGS', 'WEAPONS', 'PROXY'];
+const CATEGORIES = ['DRUGS', 'WEAPONS', 'PROXY'];
 const TERMS = [];
 const TERM_TABLE_PROBLEMS = [];      // reported in the run part below
 for (const line of d2a.split('\n')) {
@@ -81,8 +81,9 @@ const NEVER_ADD = backticked(NEVER_LIST);
 const GAP = '\u0000';
 // Rule 1. The code points are the ones the rule names, in the order of its sentence.
 const KEYCAP_CODES = [0xfe0f, 0x20e3];
-// comma, semicolon, colon, full stop, question mark, exclamation mark, ampersand, plus sign, slash, vertical bar, danda
-const LIST_MARK_CODES = [0x2c, 0x3b, 0x3a, 0x2e, 0x3f, 0x21, 0x26, 0x2b, 0x2f, 0x7c, 0x964];
+// comma, semicolon, colon, full stop, question mark, exclamation mark, ampersand, plus sign, slash, vertical bar, danda,
+// bullet, triangular bullet, ideographic comma
+const LIST_MARK_CODES = [0x2c, 0x3b, 0x3a, 0x2e, 0x3f, 0x21, 0x26, 0x2b, 0x2f, 0x7c, 0x964, 0x2022, 0x2023, 0x3001];
 const LINE_BREAK_CODES = [0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029];
 // The text is walked one character at a time. The result is one list of tokens for each segment.
 function segmentsOf(text) {

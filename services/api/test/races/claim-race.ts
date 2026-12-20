@@ -91,7 +91,11 @@ export async function claimRace(app: RaceApp): Promise<void> {
   }
 
   const stored = await app.store.getJob(jobId);
-  expect(stored).toEqual({ job: { ...assigned, handoffCode: expect.stringMatching(/^\d{4}$/) }, wrongTries: 0 });
+  expect(stored).toEqual({
+    assignmentVersion: 2,
+    job: { ...assigned, handoffCode: expect.stringMatching(/^\d{4}$/) },
+    wrongTries: 0,
+  });
   if (!stored) throw new Error('claim race: the job is gone');
   expect(viewJob(stored.job, seed.job.posterId)).toEqual(stored.job);
   const { dropExact, ...forOthers } = assigned;

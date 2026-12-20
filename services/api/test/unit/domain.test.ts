@@ -31,6 +31,7 @@ describe('assignJob', () => {
     const open = aJob({ version: 4, dropExact: 'Room 12' }, { place: { lat: 28.61, lon: 77.21 }, wrongTries: 3 });
     const assigned = assignJob(open, RUNNER, 25, NOW, '4821');
     expect(assigned).toEqual({
+      assignmentVersion: 5,
       job: {
         ...open.job,
         status: 'ASSIGNED',

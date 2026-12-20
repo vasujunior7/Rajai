@@ -5,7 +5,7 @@ import { liveDeps } from '../../src/deps';
 import { buildRoutes } from '../../src/routes';
 import { DynamoStore } from '../../src/store/dynamo';
 import { apiEvent, type TestUser } from '../unit/event';
-import { acceptRacesClaim, acceptRacesCounter, type RaceApp } from '../unit/routes/offers.races';
+import { acceptRacesClaim, acceptRacesCounter, offerMoveRequiresAnOpenJob, type RaceApp } from '../unit/routes/offers.races';
 
 /** Every route on the table, with three people of this call on a board that is new for the call and ends in `.itest`. */
 function tableApp(): RaceApp {
@@ -43,3 +43,6 @@ describe('the offer races on DynamoDB', () => {
     await acceptRacesClaim(app, (jobId) => app.send('runnerB', 'POST', `/v1/jobs/${jobId}/claim`));
   });
 });
+
+it.each(['counter', 'accept', 'decline', 'withdraw'] as const)('a delayed %s requires the job to stay OPEN', (move) =>
+  offerMoveRequiresAnOpenJob(tableApp(), move));

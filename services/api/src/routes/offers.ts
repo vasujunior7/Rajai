@@ -65,12 +65,18 @@ export function offerRoutes(deps: RouteDeps): OfferRoutes {
         const { stored, offer } = await readThread(ctx);
         const next = await refusing(ctx, { ...offer, move }, async () => {
           partyOr403(stored.job, offer, ctx.caller.sub, by);
-          return closeOffer(stored.job, offer, by, deps.now());
+          const updated = closeOffer(stored.job, offer, by, deps.now());
+          const written = await store.writeOffer(updated, offer.version);
+          if (written === 'job_not_open') throw refusal('OFFER_CLOSED', (await readThread(ctx)).offer);
+          if (written === 'conflict') {
+            ctx.log('offer.write_conflict', { jobId: offer.jobId, runnerId: offer.runnerId, move, expectVersion: offer.version });
+            return undefined;
+          }
+          return updated;
         });
-        if ((await store.writeOffer(next, offer.version)) === 'ok') {
-          logOfferMove(ctx.log, { ...next, move });
-          return json(200, { offer: next });
-        }
+        if (!next) continue;
+        logOfferMove(ctx.log, { ...next, move });
+        return json(200, { offer: next });
       }
     };
 
@@ -98,8 +104,12 @@ export function offerRoutes(deps: RouteDeps): OfferRoutes {
       return refusing(ctx, { ...offer, move: 'counter' }, async () => {
         const party = partyOr403(stored.job, offer, ctx.caller.sub);
         const next = counterOffer(stored.job, offer, party, readInput(CounterInput, ctx.body), deps.now());
-        if ((await store.writeOffer(next, offer.version)) === 'conflict') {
-          throw refusal('OFFER_CHANGED', (await readThread(ctx)).offer);
+        const written = await store.writeOffer(next, offer.version);
+        if (written !== 'ok') {
+          const current = (await readThread(ctx)).offer;
+          // A concurrent acceptance can change both records. Report the stale offer version.
+          const code = written === 'job_not_open' && current.version === offer.version ? 'OFFER_CLOSED' : 'OFFER_CHANGED';
+          throw refusal(code, current);
         }
         logOfferMove(ctx.log, { ...next, move: 'counter' });
         return json(200, { offer: next });

@@ -16,7 +16,8 @@ import {
   type QueryCommandInput,
   type TransactWriteCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { Job, Offer } from '@oddjobs/contracts';
+import { JobId, type Job, type Offer } from '@oddjobs/contracts';
+import { requestLog } from '../log';
 import { jobItem, offerFromItem, offerItem, storedFromItem, type Item } from './items';
 import { feedSortKey, feedStartKey, JOB_SK, jobKey, offerKey, openBoardKey, userKey, writeCursor } from './keys';
 import { FEED_PAGE_SIZE, type Mine, type Store, type StoredJob } from './store';
@@ -59,14 +60,14 @@ function metATransaction(err: unknown): boolean {
 /** The store on the `Table` of `infra/template.yaml`, with the keys of section 5.6. */
 export class DynamoStore implements Store {
   private readonly client: DynamoDBDocumentClient;
-  private readonly log: StoreLog;
+  private readonly fallbackLog: StoreLog;
 
   constructor(
     readonly tableName: string,
     options: DynamoStoreOptions = {},
   ) {
     this.client = options.client ?? sharedClient;
-    this.log = options.log ?? ((event, fields) => console.log(JSON.stringify({ event, ...fields })));
+    this.fallbackLog = options.log ?? ((event, fields) => console.log(JSON.stringify({ event, ...fields })));
   }
 
   async createJob(stored: StoredJob): Promise<void> {
@@ -109,10 +110,11 @@ export class DynamoStore implements Store {
         ...(cursor === undefined ? {} : { ExclusiveStartKey: feedStartKey(campus, cursor) }),
       }),
     );
-    const jobs = (page.Items ?? []).slice(0, FEED_PAGE_SIZE).map(storedFromItem);
+    const items = page.Items ?? [];
+    const jobs = items.slice(0, FEED_PAGE_SIZE).map(storedFromItem);
     const last = jobs.at(-1);
-    if (page.LastEvaluatedKey === undefined || !last) return { jobs };
-    return { jobs, nextCursor: writeCursor(feedSortKey(last.job)) };
+    const after = items.length > FEED_PAGE_SIZE && last ? feedSortKey(last.job) : page.LastEvaluatedKey?.GSI1SK;
+    return typeof after === 'string' ? { jobs, nextCursor: writeCursor(after) } : { jobs };
   }
 
   async mine(userId: string): Promise<Mine> {
@@ -126,10 +128,21 @@ export class DynamoStore implements Store {
     // GSI2 holds the jobs that a person posted and the offers that the person made, newest first.
     const [postedOrOffered, ran] = await Promise.all([ofUser('GSI2'), ofUser('GSI3')]);
     const offers = postedOrOffered.filter((item) => item.SK !== JOB_SK).map(offerFromItem);
-    const jobs = await this.jobsById(offers.map((offer) => offer.jobId));
+    const postedIds = postedOrOffered.filter((item) => item.SK === JOB_SK).map((item) => JobId.parse(item.jobId));
+    const runningIds = ran.map((item) => JobId.parse(item.jobId));
+    const jobIds = new Set([...postedIds, ...runningIds, ...offers.map((offer) => offer.jobId)]);
+    const jobs = await this.jobsById([...jobIds]);
+
+    const currentJobs = (ids: string[], belongsToUser: (job: Job) => boolean) =>
+      [...new Set(ids)].flatMap((id) => {
+        const job = jobs.get(id);
+        return job && belongsToUser(job) ? [job] : [];
+      });
     return {
-      posted: postedOrOffered.filter((item) => item.SK === JOB_SK).map((item) => storedFromItem(item).job),
-      running: ran.map((item) => storedFromItem(item).job),
+      posted: currentJobs(postedIds, (job) => job.posterId === userId),
+      running: currentJobs(runningIds, (job) => job.runnerId === userId).sort(
+        (a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.jobId.localeCompare(a.jobId),
+      ),
       offered: offers.flatMap((offer) => {
         const job = jobs.get(offer.jobId);
         return job ? [{ job, offer }] : [];
@@ -143,23 +156,20 @@ export class DynamoStore implements Store {
 
   async createOffer(offer: Offer): Promise<'ok' | 'exists' | 'job_not_open'> {
     const stopped = await this.transact('createOffer', [
-      {
-        ConditionCheck: {
-          TableName: this.tableName,
-          Key: jobKey(offer.jobId),
-          ConditionExpression: '#status = :open',
-          ExpressionAttributeNames: { '#status': 'status' },
-          ExpressionAttributeValues: { ':open': 'OPEN' },
-        },
-      },
+      this.requireOpenJob(offer.jobId),
       { Put: { TableName: this.tableName, Item: offerItem(offer), ...KEY_IS_NEW } },
     ]);
     if (!stopped) return 'ok';
     return stopped[0] ? 'job_not_open' : 'exists';
   }
 
-  async writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict'> {
-    return (await this.put('writeOffer', offerItem(next), versionIs(expectVersion))) ? 'ok' : 'conflict';
+  async writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict' | 'job_not_open'> {
+    const stopped = await this.transact('writeOffer', [
+      this.requireOpenJob(next.jobId),
+      { Put: { TableName: this.tableName, Item: offerItem(next), ...versionIs(expectVersion) } },
+    ]);
+    if (!stopped) return 'ok';
+    return stopped[0] ? 'job_not_open' : 'conflict';
   }
 
   async writeJobAndOffer(
@@ -174,6 +184,18 @@ export class DynamoStore implements Store {
     ]);
     if (!stopped) return 'ok';
     return stopped[0] ? 'job_conflict' : 'offer_conflict';
+  }
+
+  private requireOpenJob(jobId: string) {
+    return {
+      ConditionCheck: {
+        TableName: this.tableName,
+        Key: jobKey(jobId),
+        ConditionExpression: '#status = :open',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: { ':open': 'OPEN' },
+      },
+    };
   }
 
   /** A strongly consistent read of one item. */
@@ -197,7 +219,7 @@ export class DynamoStore implements Store {
     const jobs = new Map<string, Job>();
     for (let from = 0; from < jobIds.length; from += BATCH_GET_KEYS) {
       let keys: Item[] | undefined = jobIds.slice(from, from + BATCH_GET_KEYS).map(jobKey);
-      while (keys?.length) {
+      for (let attempt = 1; keys?.length; attempt++) {
         const batch: BatchGetCommandOutput = await this.client.send(
           new BatchGetCommand({ RequestItems: { [this.tableName]: { Keys: keys, ConsistentRead: true } } }),
         );
@@ -207,12 +229,16 @@ export class DynamoStore implements Store {
         }
         keys = batch.UnprocessedKeys?.[this.tableName]?.Keys;
         if (keys?.length) {
-          this.log('store.batch_get_unprocessed', { keys: keys.length });
+          this.log('store.batch_get_unprocessed', { op: 'jobsById', attempt, keys: keys.length });
           await pause(50);
         }
       }
     }
     return jobs;
+  }
+
+  private log(event: string, fields: Record<string, unknown>): void {
+    (requestLog.getStore() ?? this.fallbackLog)(event, fields);
   }
 
   /** One conditional Put of a whole item. False when the condition did not hold. */

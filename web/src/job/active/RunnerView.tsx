@@ -67,7 +67,7 @@ export function RunnerView(panel: JobPanelProps) {
           Already at the door? Type {poster}'s code
         </h3>
       )}
-      <CodePad value={code} onChange={type} disabled={moving} locked={locked} />
+      <CodePad value={code} onChange={type} busy={moving} locked={locked} />
       {pad.kind !== 'open' && <Banner>{pad.line}</Banner>}
       {locked && (
         <p className="rj-active__hint">

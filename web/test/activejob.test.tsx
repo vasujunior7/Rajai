@@ -247,14 +247,52 @@ describe('the moves of a job with a runner', () => {
     expect(calls).toEqual(['pickup']);
     expect(pickup).toBeDisabled();
     expect(release).toBeDisabled();
-    expect(await pad()).toBeDisabled();
+    expect(await pad()).toHaveAttribute('readonly');
+    await userEvent.type(await pad(), '12');
+    expect(await pad()).toHaveValue('');
     await userEvent.click(release);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await act(async () => pending.resolve(refuse('INTERNAL')));
     expect(pickup).toBeEnabled();
     expect(release).toBeEnabled();
+    expect(await pad()).not.toHaveAttribute('readonly');
+  });
+
+  it('keeps the code pad in focus while a code is checked, so a wrong code needs no second tap', async () => {
+    const pending = deferredResponse();
+    show(async (_input, init) => (init?.method === 'POST' ? pending.promise : json(200, { job: pickedUp, offers: [] })));
+
+    await userEvent.type(await pad(), '1234');
+    expect(await pad()).toHaveAttribute('readonly');
     expect(await pad()).toBeEnabled();
+
+    await act(async () => pending.resolve(refuse('BAD_CODE', { triesLeft: 3 })));
+    expect(await pad()).not.toHaveAttribute('readonly');
+  });
+
+  it('frees the runner moves once a read shows the job moved on, even when the answer of the move never comes', async () => {
+    vi.useFakeTimers();
+    try {
+      let current: Job = assigned;
+      show(async (_input, init) => {
+        if (init?.method === 'POST') {
+          current = pickedUp;
+          return new Promise<Response>(() => {});
+        }
+        return json(200, { job: current, offers: [] });
+      });
+      await act(async () => {});
+      fireEvent.click(screen.getByRole('button', { name: 'I picked it up' }));
+      await act(async () => {});
+      await act(async () => vi.advanceTimersByTimeAsync(4000));
+
+      const codePad = screen.getByRole('textbox', { name: '4-digit code' });
+      expect(codePad).toBeEnabled();
+      expect(codePad).not.toHaveAttribute('readonly');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('disables pickup and the release confirmation while release is pending', async () => {

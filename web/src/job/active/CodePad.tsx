@@ -4,8 +4,8 @@ interface Props {
   /** The digits typed so far. */
   value: string;
   onChange: (digits: string) => void;
-  /** The code is on its way: the digits stay and the pad takes no more. */
-  disabled?: boolean;
+  /** The code is on its way: the digits stay, the pad keeps its focus and takes no more. */
+  busy?: boolean;
   /** The code is locked: the pad loses its dye and takes no digit. */
   locked?: boolean;
 }
@@ -14,7 +14,7 @@ interface Props {
  * Four boxes for the code of a handoff. One field lies over them, so the phone
  * shows its number keys and a screen reader meets one control.
  */
-export function CodePad({ value, onChange, disabled = false, locked = false }: Props) {
+export function CodePad({ value, onChange, busy = false, locked = false }: Props) {
   return (
     <div className={locked ? 'rj-pad rj-pad--locked' : 'rj-pad'}>
       <div className="rj-code" aria-hidden="true">
@@ -32,7 +32,8 @@ export function CodePad({ value, onChange, disabled = false, locked = false }: P
         autoComplete="off"
         maxLength={CODE_LENGTH}
         value={value}
-        disabled={disabled || locked}
+        readOnly={busy}
+        disabled={locked}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
       />
     </div>

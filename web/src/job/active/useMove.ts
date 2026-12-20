@@ -14,35 +14,43 @@ export const triesLeftOf = (error: ApiError) => {
 };
 
 /**
- * Runs the moves of one job. A move that worked reads the job again, and its
- * button stays busy until the job on screen is the new one. A move that failed
- * puts its sentence above the panel, and a 409 also reads the job again.
+ * Runs the moves of one job, one at a time. A move that worked reads the job
+ * again, and its button stays busy until the job on screen is the new one. A
+ * move that failed puts its sentence above the panel, and a 409 also reads the
+ * job again. Once a read shows a newer job, the moves are free again, even if
+ * the answer of the sent move never comes, and a late answer changes nothing.
  */
 export function useMove({ job, refresh, say }: JobPanelProps) {
-  const inFlight = useRef(false);
-  const [sent, setSent] = useState<{ move: Move; version: number; pending: boolean }>();
-  const busy = sent && (sent.pending || sent.version === job.version) ? sent.move : undefined;
+  const shown = useRef(job.version);
+  shown.current = job.version;
+  const inFlight = useRef<number | undefined>(undefined);
+  const [sent, setSent] = useState<{ move: Move; version: number }>();
+  const busy = sent?.version === job.version ? sent.move : undefined;
 
   /** Resolves to a refusal with one of the codes in `own`, which the caller shows itself, or to nothing. */
   async function run(move: Move, send: () => Promise<ApiResult<unknown>>, own: readonly ErrorCode[] = []): Promise<Refusal | undefined> {
-    if (inFlight.current || busy !== undefined) {
+    if (inFlight.current === job.version || busy !== undefined) {
       screenLog({ event: 'job.move', jobId: job.jobId, move, outcome: 'busy' });
       return undefined;
     }
 
-    inFlight.current = true;
+    const version = job.version;
+    inFlight.current = version;
     say();
-    setSent({ move, version: job.version, pending: true });
+    setSent({ move, version });
     const result = await send();
-    inFlight.current = false;
+    if (inFlight.current === version) inFlight.current = undefined;
+    if (shown.current !== version) {
+      screenLog({ event: 'job.move', jobId: job.jobId, move, outcome: 'late', ...(result.ok || result.error.kind === 'network' ? {} : { status: result.error.status }) });
+      return undefined;
+    }
     if (result.ok) {
-      setSent({ move, version: job.version, pending: false });
       screenLog({ event: 'job.move', jobId: job.jobId, move, outcome: 'ok' });
       refresh();
       return undefined;
     }
 
-    setSent(undefined);
+    setSent((last) => (last?.version === version && last.move === move ? undefined : last));
     const { error } = result;
     const triesLeft = triesLeftOf(error);
     screenLog({

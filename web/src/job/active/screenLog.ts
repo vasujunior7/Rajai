@@ -15,7 +15,7 @@ export type ScreenLine =
       event: 'job.move';
       jobId: string;
       move: Move;
-      outcome: 'ok' | 'refused' | 'failed' | 'busy';
+      outcome: 'ok' | 'refused' | 'failed' | 'busy' | 'late';
       status?: number;
       code?: ErrorCode;
       requestId?: string;

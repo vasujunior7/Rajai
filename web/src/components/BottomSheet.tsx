@@ -53,15 +53,16 @@ interface ConfirmProps extends Omit<SheetProps, 'children'> {
   confirmKind?: Extract<ButtonKind, 'primary' | 'danger'>;
   /** The action is running. */
   busy?: boolean;
+  confirmDisabled?: boolean;
 }
 
 /** A bottom sheet that asks before an action that the person cannot take back. */
-export function ConfirmSheet({ body, confirmLabel, cancelLabel = 'Not now', onConfirm, confirmKind = 'primary', busy, ...sheet }: ConfirmProps) {
+export function ConfirmSheet({ body, confirmLabel, cancelLabel = 'Not now', onConfirm, confirmKind = 'primary', busy, confirmDisabled, ...sheet }: ConfirmProps) {
   return (
     <BottomSheet {...sheet}>
       {body && <div className="rj-sheet__body">{body}</div>}
       <div className="rj-sheet__actions">
-        <Button kind={confirmKind} block busy={busy} onClick={onConfirm}>
+        <Button kind={confirmKind} block busy={busy} disabled={confirmDisabled} onClick={onConfirm}>
           {confirmLabel}
         </Button>
         <Button kind="quiet" block onClick={sheet.onClose}>

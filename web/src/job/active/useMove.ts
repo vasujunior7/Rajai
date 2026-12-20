@@ -1,5 +1,5 @@
 import type { ErrorCode } from '@oddjobs/contracts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { errorSentence, type ApiError, type ApiResult } from '../../api/client';
 import type { JobPanelProps } from '../panel';
@@ -19,15 +19,24 @@ export const triesLeftOf = (error: ApiError) => {
  * puts its sentence above the panel, and a 409 also reads the job again.
  */
 export function useMove({ job, refresh, say }: JobPanelProps) {
-  const [sent, setSent] = useState<{ move: Move; version: number }>();
-  const busy = sent?.version === job.version ? sent.move : undefined;
+  const inFlight = useRef(false);
+  const [sent, setSent] = useState<{ move: Move; version: number; pending: boolean }>();
+  const busy = sent && (sent.pending || sent.version === job.version) ? sent.move : undefined;
 
   /** Resolves to a refusal with one of the codes in `own`, which the caller shows itself, or to nothing. */
   async function run(move: Move, send: () => Promise<ApiResult<unknown>>, own: readonly ErrorCode[] = []): Promise<Refusal | undefined> {
+    if (inFlight.current || busy !== undefined) {
+      screenLog({ event: 'job.move', jobId: job.jobId, move, outcome: 'busy' });
+      return undefined;
+    }
+
+    inFlight.current = true;
     say();
-    setSent({ move, version: job.version });
+    setSent({ move, version: job.version, pending: true });
     const result = await send();
+    inFlight.current = false;
     if (result.ok) {
+      setSent({ move, version: job.version, pending: false });
       screenLog({ event: 'job.move', jobId: job.jobId, move, outcome: 'ok' });
       refresh();
       return undefined;

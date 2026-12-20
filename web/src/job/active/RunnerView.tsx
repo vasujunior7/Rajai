@@ -23,6 +23,7 @@ export function RunnerView(panel: JobPanelProps) {
   const api = useApi();
   const viewer = useViewer();
   const { busy, run } = useMove(panel);
+  const moving = busy !== undefined;
   const [code, setCode] = useState('');
   const [pad, setPad] = useState<PadState>({ kind: 'open' });
   const [asking, setAsking] = useState(false);
@@ -66,7 +67,7 @@ export function RunnerView(panel: JobPanelProps) {
           Already at the door? Type {poster}'s code
         </h3>
       )}
-      <CodePad value={code} onChange={type} busy={busy === 'handoff'} locked={locked} />
+      <CodePad value={code} onChange={type} disabled={moving} locked={locked} />
       {pad.kind !== 'open' && <Banner>{pad.line}</Banner>}
       {locked && (
         <p className="rj-active__hint">
@@ -81,7 +82,7 @@ export function RunnerView(panel: JobPanelProps) {
         </p>
       )}
       {!locked && (
-        <Button kind={pickedUp ? 'primary' : 'secondary'} block busy={busy === 'handoff'} disabled={code.length < CODE_LENGTH} onClick={() => void handOver(code)}>
+        <Button kind={pickedUp ? 'primary' : 'secondary'} block busy={busy === 'handoff'} disabled={moving || code.length < CODE_LENGTH} onClick={() => void handOver(code)}>
           Hand over
         </Button>
       )}
@@ -97,7 +98,7 @@ export function RunnerView(panel: JobPanelProps) {
       <JobPatch job={job}>{price === 0 ? `This one is a favour for ${poster}.` : `${poster} pays you ${rupees(price)} at the door, in cash or by UPI.`}</JobPatch>
 
       {can.includes('pickup') && !locked && (
-        <Button block busy={busy === 'pickup'} onClick={() => void run('pickup', () => api.pickupJob(job.jobId))}>
+        <Button block busy={busy === 'pickup'} disabled={moving} onClick={() => void run('pickup', () => api.pickupJob(job.jobId))}>
           I picked it up
         </Button>
       )}
@@ -106,7 +107,7 @@ export function RunnerView(panel: JobPanelProps) {
 
       {can.includes('release') && (
         <>
-          <Button kind="quiet" onClick={() => setAsking(true)}>
+          <Button kind="quiet" disabled={moving} onClick={() => setAsking(true)}>
             Give this job back
           </Button>
           <ConfirmSheet
@@ -118,6 +119,7 @@ export function RunnerView(panel: JobPanelProps) {
             cancelLabel="Keep it"
             confirmKind="danger"
             busy={busy === 'release'}
+            confirmDisabled={moving}
             onConfirm={() => void giveBack()}
           />
         </>

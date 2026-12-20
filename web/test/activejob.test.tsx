@@ -231,6 +231,48 @@ describe('the moves of a job with a runner', () => {
     }
   });
 
+  it('disables every runner move while pickup is pending and enables them after a refusal', async () => {
+    const pending = deferredResponse();
+    const calls: string[] = [];
+    show(async (input, init) => {
+      if (init?.method !== 'POST') return json(200, { job: assigned, offers: [] });
+      const move = new URL(String(input)).pathname.split('/').at(-1)!;
+      calls.push(move);
+      return move === 'pickup' ? pending.promise : refuse('INTERNAL');
+    });
+
+    const pickup = await screen.findByRole('button', { name: 'I picked it up' });
+    const release = screen.getByRole('button', { name: 'Give this job back' });
+    await userEvent.click(pickup);
+    expect(calls).toEqual(['pickup']);
+    expect(pickup).toBeDisabled();
+    expect(release).toBeDisabled();
+    expect(await pad()).toBeDisabled();
+    await userEvent.click(release);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await act(async () => pending.resolve(refuse('INTERNAL')));
+    expect(pickup).toBeEnabled();
+    expect(release).toBeEnabled();
+    expect(await pad()).toBeEnabled();
+  });
+
+  it('disables pickup and the release confirmation while release is pending', async () => {
+    const pending = deferredResponse();
+    show(async (_input, init) =>
+      init?.method === 'POST' ? pending.promise : json(200, { job: assigned, offers: [] }),
+    );
+
+    const pickup = await screen.findByRole('button', { name: 'I picked it up' });
+    await userEvent.click(screen.getByRole('button', { name: 'Give this job back' }));
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Give this job back' });
+    await userEvent.click(confirm);
+    expect(confirm).toBeDisabled();
+    expect(pickup).toBeDisabled();
+
+    await act(async () => pending.resolve(refuse('INTERNAL')));
+  });
+
   it('sends the pickup, reads the job again and makes the code pad the main thing', async () => {
     const api = server(assigned);
     api.on('pickup', () => pickedUp);

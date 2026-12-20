@@ -17,7 +17,7 @@ describe('who may do what', () => {
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
     for (const other of [ASHA, MEERA]) {
       refused(sim.post(`/v1/jobs/${job.jobId}/pickup`, other), 403, 'FORBIDDEN');
-      refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, other, { code: job.handoffCode }), 403, 'FORBIDDEN');
+      refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, other, { code: sim.stored(job.jobId).handoffCode }), 403, 'FORBIDDEN');
       refused(sim.post(`/v1/jobs/${job.jobId}/release`, other), 403, 'FORBIDDEN');
     }
     expect(sim.stored(job.jobId)).toMatchObject({ status: 'ASSIGNED', version: 2 });
@@ -97,7 +97,7 @@ describe('versions', () => {
       sim.post(`/v1/jobs/${job.jobId}/release`, RAVI),
       sim.post(`/v1/jobs/${job.jobId}/claim`, MEERA),
       sim.post(`/v1/jobs/${job.jobId}/pickup`, MEERA),
-      sim.post(`/v1/jobs/${job.jobId}/handoff`, MEERA, { code: job.handoffCode }),
+      sim.post(`/v1/jobs/${job.jobId}/handoff`, MEERA, { code: sim.stored(job.jobId).handoffCode }),
     ].map((answer) => parsed(answer, 200, JobResponse).job.version);
     expect(versions).toEqual([2, 3, 4, 5, 6]);
   });
@@ -140,26 +140,26 @@ describe('the handoff code', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
     const triesLeft = [1, 2, 3, 4, 5].map(
-      () => refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(job.handoffCode) }), 422, 'BAD_CODE').current?.triesLeft,
+      () => refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(sim.stored(job.jobId).handoffCode) }), 422, 'BAD_CODE').current?.triesLeft,
     );
     expect(triesLeft).toEqual([4, 3, 2, 1, 0]);
 
-    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode }), 423, 'CODE_LOCKED');
+    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode }), 423, 'CODE_LOCKED');
     expect(sim.stored(job.jobId)).toMatchObject({ status: 'ASSIGNED', version: 2 });
   });
 
   it('closes the job with the right code after four wrong ones', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
-    for (let i = 0; i < 4; i++) sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(job.handoffCode) });
-    expect(parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode }), 200, JobResponse).job.status).toBe('DONE');
+    for (let i = 0; i < 4; i++) sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(sim.stored(job.jobId).handoffCode) });
+    expect(parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode }), 200, JobResponse).job.status).toBe('DONE');
   });
 
   it('closes a job that was picked up', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
     sim.post(`/v1/jobs/${job.jobId}/pickup`, RAVI);
-    expect(parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode }), 200, JobResponse).job.status).toBe('DONE');
+    expect(parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode }), 200, JobResponse).job.status).toBe('DONE');
   });
 });
 
@@ -176,9 +176,9 @@ describe('the two repeats that answer 200 and write nothing', () => {
   it('answers a handoff with the right code from the runner who closed the job with the same job', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
-    const first = parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode }), 200, JobResponse).job;
+    const first = parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode }), 200, JobResponse).job;
     sim.tick(3);
-    const again = parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode }), 200, JobResponse).job;
+    const again = parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode }), 200, JobResponse).job;
     expect(again).toEqual(first);
     expect(sim.stored(job.jobId)).toMatchObject({ version: 3, updatedAt: first.updatedAt });
   });
@@ -186,13 +186,37 @@ describe('the two repeats that answer 200 and write nothing', () => {
   it('refuses a handoff with a wrong code on a job that is done with 409 BAD_STATE', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
-    sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode });
-    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(job.handoffCode) }), 409, 'BAD_STATE');
+    sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode });
+    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(sim.stored(job.jobId).handoffCode) }), 409, 'BAD_STATE');
     expect(sim.state.wrongCodes.size).toBe(0);
   });
 });
 
 describe('release', () => {
+  it('clears a locked code and gives the next assignment a fresh code and all its tries', () => {
+    const job = sim.postJob(ASHA);
+    const path = `/v1/jobs/${job.jobId}`;
+    const firstOffer = sim.offer(job.jobId, RAVI);
+    sim.post(`${path}/offers/${RAVI.sub}/accept`, ASHA, { version: firstOffer.version });
+    const first = sim.stored(job.jobId).handoffCode;
+    expect(first).toMatch(/^\d{4}$/);
+    for (let i = 0; i < 5; i++) {
+      refused(sim.post(`${path}/handoff`, RAVI, { code: wrongCode(first) }), 422, 'BAD_CODE');
+    }
+    refused(sim.post(`${path}/handoff`, RAVI, { code: first }), 423, 'CODE_LOCKED');
+
+    parsed(sim.post(`${path}/release`, RAVI), 200, JobResponse);
+    expect.soft(sim.stored(job.jobId).handoffCode).toBeUndefined();
+    expect.soft(sim.state.wrongCodes.has(job.jobId)).toBe(false);
+    parsed(sim.post(`${path}/claim`, MEERA), 200, JobResponse);
+    const second = sim.stored(job.jobId).handoffCode;
+    expect.soft(second).not.toBe(first);
+
+    const oldCode = refused(sim.post(`${path}/handoff`, MEERA, { code: first }), 422, 'BAD_CODE');
+    expect(oldCode.current?.triesLeft).toBe(4);
+    expect(parsed(sim.post(`${path}/handoff`, MEERA, { code: second }), 200, JobResponse).job.status).toBe('DONE');
+  });
+
   it('clears the runner and the agreed price and withdraws the accepted offer', () => {
     const job = sim.postJob(ASHA);
     const offer = sim.offer(job.jobId, RAVI, 35);
@@ -242,13 +266,15 @@ describe('what a viewer sees', () => {
     const job = sim.postJob(ASHA);
     const see = (as: typeof ASHA) => parsed(sim.get(`/v1/jobs/${job.jobId}`, as), 200, JobDetailResponse).job;
 
-    expect(see(ASHA)).toMatchObject({ handoffCode: job.handoffCode, dropExact: 'Room 214' });
+    expect(see(ASHA)).toMatchObject({ dropExact: 'Room 214' });
+    expect(see(ASHA)).not.toHaveProperty('handoffCode');
     expect(see(RAVI)).not.toHaveProperty('handoffCode');
     expect(see(RAVI)).not.toHaveProperty('dropExact');
 
     const claimed = parsed(sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI), 200, JobResponse).job;
     expect(claimed.dropExact).toBe('Room 214');
     expect(claimed).not.toHaveProperty('handoffCode');
+    expect(see(ASHA)).toMatchObject({ handoffCode: expect.stringMatching(/^\d{4}$/), dropExact: 'Room 214' });
     expect(see(MEERA)).not.toHaveProperty('dropExact');
     expect(see(MEERA)).not.toHaveProperty('handoffCode');
   });

@@ -11,7 +11,7 @@ import {
   type Party,
 } from '@oddjobs/contracts';
 import { created, ok, param, parseBody, Refusal, type Ctx, type Result } from './http';
-import { jobCurrent, jobOr404, may, moveJob } from './jobs';
+import { assignJob, jobCurrent, jobOr404, may } from './jobs';
 import { offerKey } from './state';
 
 const offerCurrent = (offer: Offer) => ({ status: offer.status, version: offer.version });
@@ -97,12 +97,7 @@ export function accept(ctx: Ctx): Result {
   if (version !== offer.version) throw new Refusal('OFFER_CHANGED', { current: offerCurrent(offer) });
   if (!may(ctx, job, offer, 'accept')) throw new Refusal('NOT_YOUR_TURN', { current: offerCurrent(offer) });
 
-  const nextJob = moveJob(ctx, job, 'ASSIGNED', (open) => ({
-    ...open,
-    runnerId: offer.runnerId,
-    runnerName: offer.runnerName,
-    agreedPrice: offer.price,
-  }));
+  const nextJob = assignJob(ctx, job, { id: offer.runnerId, name: offer.runnerName }, offer.price);
   const nextOffer = writeOffer(ctx, offer, { status: 'ACCEPTED' });
   return ok({ job: viewJob(nextJob, ctx.caller.sub), offer: nextOffer });
 }

@@ -111,7 +111,7 @@ export function seedState(now: Date): State {
   // Finished: Meera brought Ravi his muffler.
   const muffler = post({ by: RAVI, ago: 170, due: -60, kind: 'FETCH', title: 'My muffler from lecture hall 3', details: 'Grey, on the last bench by the window.', pickup: 'Lecture hall 3', dropArea: 'BH-3', dropExact: 'Room 118', listedPrice: 20, at: [1, 0] });
   play(MEERA, 160, `/v1/jobs/${muffler.jobId}/claim`);
-  play(MEERA, 140, `/v1/jobs/${muffler.jobId}/handoff`, { code: muffler.handoffCode });
+  play(MEERA, 140, `/v1/jobs/${muffler.jobId}/handoff`, { code: state.jobs.get(muffler.jobId)?.handoffCode });
 
   // Past its deadline with no taker: still OPEN in the store, and in no feed.
   post({ by: ASHA, ago: 200, due: -20, kind: 'FETCH', title: 'Hot water for a flask from the mess', details: 'Before the geyser is switched off.', pickup: 'Mess 1', dropArea: 'GH-1', dropExact: 'Room 108', listedPrice: 10 });

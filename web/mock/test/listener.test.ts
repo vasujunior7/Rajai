@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { AcceptResponse, ErrorBody, FeedResponse, JobDetailResponse, JobResponse, OfferResponse } from '@oddjobs/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createMockServer, portFrom } from '../src/listener';
+import { wrongCode } from './helpers';
 
 type Person = { sub: string; name: string; email: string; board: string; token: string };
 type Reply = { status: number; body: unknown; text: string; headers: Headers };
@@ -61,8 +62,7 @@ describe('the loop', () => {
     const ravi = person('Ravi');
 
     const posted = JobResponse.parse((await call('POST', '/v1/jobs', asha, draft())).body).job;
-    const code = posted.handoffCode;
-    expect(code).toMatch(/^\d{4}$/);
+    expect(posted).not.toHaveProperty('handoffCode');
     const feed = FeedResponse.parse((await call('GET', '/v1/jobs', ravi)).body);
     expect(feed.jobs[0]?.jobId).toBe(posted.jobId);
 
@@ -79,6 +79,9 @@ describe('the loop', () => {
     expect(accepted.status).toBe(200);
     expect(AcceptResponse.parse(accepted.body).job).toMatchObject({ status: 'ASSIGNED', runnerId: ravi.sub, agreedPrice: 25, dropExact: 'Room 214' });
 
+    const assigned = await call('GET', `/v1/jobs/${posted.jobId}`, asha);
+    const code = JobDetailResponse.parse(assigned.body).job.handoffCode;
+    expect(code).toMatch(/^\d{4}$/);
     const picked = await call('POST', `/v1/jobs/${posted.jobId}/pickup`, ravi);
     expect(JobResponse.parse(picked.body).job.status).toBe('PICKED_UP');
     const handed = await call('POST', `/v1/jobs/${posted.jobId}/handoff`, ravi, { code });
@@ -236,7 +239,9 @@ describe('the log', () => {
     const posted = JobResponse.parse((await call('POST', '/v1/jobs', asha, draft())).body).job;
     await call('POST', `/v1/jobs/${posted.jobId}/offers`, ravi, { price: 30, note: 'A note about the cold' });
     await call('POST', `/v1/jobs/${posted.jobId}/claim`, ravi);
-    await call('POST', `/v1/jobs/${posted.jobId}/handoff`, ravi, { code: posted.handoffCode === '0000' ? '1111' : '0000' });
+    const assigned = await call('GET', `/v1/jobs/${posted.jobId}`, asha);
+    const code = JobDetailResponse.parse(assigned.body).job.handoffCode;
+    await call('POST', `/v1/jobs/${posted.jobId}/handoff`, ravi, { code: wrongCode(code) });
     await call('POST', '/v1/jobs', asha, { ...draft(), title: 'Bring ganja' });
     await call('POST', '/v1/assist/parse', asha, { text: 'bring milk from the parlour to BH-3 for 20' });
     await call('POST', '/__mock/clock', undefined, {});

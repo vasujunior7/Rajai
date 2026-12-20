@@ -64,7 +64,7 @@ describe('POST /v1/jobs', () => {
       dropExact: 'Room 214',
       createdAt: sim.now.toISOString(),
     });
-    expect(job.handoffCode).toMatch(/^\d{4}$/);
+    expect(job).not.toHaveProperty('handoffCode');
     expect(job.jobId).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
   });
 
@@ -377,28 +377,29 @@ describe('POST /v1/jobs/{jobId}/handoff', () => {
   it('answers 200 and DONE with the code of the poster', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
-    const done = parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode }), 200, JobResponse).job;
+    const code = sim.stored(job.jobId).handoffCode;
+    const done = parsed(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code }), 200, JobResponse).job;
     expect(done).toMatchObject({ status: 'DONE', version: 3 });
   });
 
   it('refuses a wrong code with 422 BAD_CODE', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
-    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(job.handoffCode) }), 422, 'BAD_CODE');
+    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(sim.stored(job.jobId).handoffCode) }), 422, 'BAD_CODE');
   });
 
   it('refuses a sixth try with 423 CODE_LOCKED', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
-    for (let i = 0; i < 5; i++) sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(job.handoffCode) });
-    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(job.handoffCode) }), 423, 'CODE_LOCKED');
+    for (let i = 0; i < 5; i++) sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(sim.stored(job.jobId).handoffCode) });
+    refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: wrongCode(sim.stored(job.jobId).handoffCode) }), 423, 'CODE_LOCKED');
   });
 
   it('refuses a handoff of a cancelled job with 409 BAD_STATE', () => {
     const job = sim.postJob(ASHA);
     sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
     sim.post(`/v1/jobs/${job.jobId}/cancel`, ASHA);
-    const error = refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: job.handoffCode }), 409, 'BAD_STATE');
+    const error = refused(sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode }), 409, 'BAD_STATE');
     expect(error.current).toEqual({ status: 'CANCELLED', version: 3 });
   });
 

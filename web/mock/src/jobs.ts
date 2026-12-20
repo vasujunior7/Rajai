@@ -41,11 +41,25 @@ export function may(ctx: Ctx, job: Job, offer: Offer | undefined, action: Action
 }
 
 /** The one place that changes the status of a job. A move that `canMove` refuses is a bug, not a refusal. */
-export function moveJob(ctx: Ctx, job: Job, to: JobStatus, change: (job: Job) => Job = (same) => same): Job {
+function moveJob(ctx: Ctx, job: Job, to: JobStatus, change: (job: Job) => Job = (same) => same): Job {
   if (!canMove(job.status, to)) throw new Error(`nextActions allowed a move from ${job.status} to ${to} that canMove refuses`);
   const next: Job = { ...change(job), status: to, version: job.version + 1, updatedAt: ctx.now.toISOString() };
   ctx.state.jobs.set(job.jobId, next);
   ctx.events.push({ event: 'job.moved', jobId: job.jobId, from: job.status, to });
+  return next;
+}
+
+export function assignJob(ctx: Ctx, job: Job, runner: { id: string; name: string }, agreedPrice: number): Job {
+  const sequence = ctx.state.assignmentCounter + 1;
+  const next = moveJob(ctx, job, 'ASSIGNED', (open) => ({
+    ...open,
+    runnerId: runner.id,
+    runnerName: runner.name,
+    agreedPrice,
+    handoffCode: handoffCodeFor(sequence),
+  }));
+  ctx.state.assignmentCounter = sequence;
+  ctx.state.wrongCodes.delete(job.jobId);
   return next;
 }
 
@@ -82,7 +96,6 @@ export function createJob(ctx: Ctx): Result {
     status: 'OPEN',
     posterId: ctx.caller.sub,
     posterName: ctx.caller.name,
-    handoffCode: handoffCodeFor(ctx.state.counter),
     version: 1,
     createdAt: at,
     updatedAt: at,
@@ -173,12 +186,7 @@ export function claim(ctx: Ctx): Result {
     throw new Refusal('JOB_NOT_OPEN', { current: jobCurrent(job) });
   }
 
-  const next = moveJob(ctx, job, 'ASSIGNED', (open) => ({
-    ...open,
-    runnerId: me,
-    runnerName: ctx.caller.name,
-    agreedPrice: open.listedPrice,
-  }));
+  const next = assignJob(ctx, job, { id: me, name: ctx.caller.name }, job.listedPrice);
   return ok({ job: viewJob(next, me) });
 }
 
@@ -218,7 +226,8 @@ export function release(ctx: Ctx): Result {
   const me = ctx.caller.sub;
   if (!may(ctx, job, undefined, 'release')) throw new Refusal('BAD_STATE', { current: jobCurrent(job) });
 
-  const next = moveJob(ctx, job, 'OPEN', ({ runnerId, runnerName, agreedPrice, ...open }) => open);
+  const next = moveJob(ctx, job, 'OPEN', ({ runnerId, runnerName, agreedPrice, handoffCode, ...open }) => open);
+  ctx.state.wrongCodes.delete(job.jobId);
   const offer = ctx.state.offers.get(offerKey(job.jobId, me));
   if (offer?.status === 'ACCEPTED') {
     ctx.state.offers.set(offerKey(job.jobId, me), {

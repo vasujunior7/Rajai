@@ -16,6 +16,7 @@ import { PlaceAsk } from '../place/PlaceAsk';
 import { usePlace } from '../place/usePlace';
 import { weatherPlaceKey } from '../weather/readings';
 import { WeatherStrip } from '../weather/WeatherStrip';
+import { useWords } from '../lib/words';
 import { TodayLine } from '../board/TodayLine';
 
 export function BoardRoute() {
@@ -30,15 +31,16 @@ export function Component({ Weather, Today }: { Weather?: ComponentType<{ place:
   const now = useNow(1000);
   const jobs = state.status === 'ready' ? state.data.jobs.filter((job) => !isExpired(job, now)) : [];
   const hasMore = state.status === 'ready' && state.data.nextCursor !== null;
+  const w = useWords();
 
   return (
     <Screen>
       <h1 className="rj-heading">
-        Open jobs
+        {w.openJobs}
         {jobs.length > 0 && (
           <span className="rj-heading__count">
             {jobs.length}
-            {hasMore && '+'} on the board
+            {hasMore && '+'} {w.onBoard}
           </span>
         )}
       </h1>

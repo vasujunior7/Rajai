@@ -172,13 +172,27 @@ test('a control reached by keyboard shows where the focus is', async ({ page }) 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
 
   const ring = await page.evaluate(() => {
     const style = getComputedStyle(document.activeElement!);
     return { tag: document.activeElement!.tagName, style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
   });
-  // The third stop is the board's "Use my place" button.
+  // After the brand, the language switch and the account, the fourth stop is the board's "Use my place" button.
   expect(ring).toEqual({ tag: 'BUTTON', style: 'solid', width: 3 });
   await expect(page.locator(':focus')).toHaveText(/my place/i);
   await shot(page, 'feed-focus');
+});
+
+test('a person switches the app to Hinglish, and it stays so after a reload', async ({ page }) => {
+  await signInAs(page, 'Asha');
+  await page.getByRole('button', { name: 'Switch the app to Hinglish' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Khule kaam/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Kaam daalo' })).toBeVisible();
+  await shot(page, 'board-hinglish');
+
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Mere kaam' })).toBeVisible();
+  await page.getByRole('button', { name: 'Switch the app to English' }).click();
+  await expect(page.getByRole('link', { name: 'My jobs' })).toBeVisible();
 });

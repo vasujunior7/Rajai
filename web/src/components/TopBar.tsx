@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { useSignOut, useViewer } from '../app/context';
+import { setLang, useLang, WORDS } from '../lib/words';
 import { ConfirmSheet } from './BottomSheet';
 import { BackIcon } from './Icons';
 import { Wordmark } from './Wordmark';
@@ -29,8 +30,20 @@ export function TopBar({ title, back }: Props) {
           <Wordmark />
         </Link>
       )}
+      <LangSwitch />
       <Account />
     </header>
+  );
+}
+
+/** English or Hinglish for the main buttons. The choice stays on this phone. */
+function LangSwitch() {
+  const lang = useLang();
+  const w = WORDS[lang];
+  return (
+    <button type="button" className="rj-lang" aria-label={w.switchLabel} onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
+      {w.switchTo}
+    </button>
   );
 }
 

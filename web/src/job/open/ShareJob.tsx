@@ -2,6 +2,7 @@ import type { Job } from '@oddjobs/contracts';
 
 import { Button } from '../../components/Button';
 import { rupees } from '../../lib/format';
+import { useWords } from '../../lib/words';
 import { openLog } from './log';
 
 /** The text that goes to a chat. It names only what the board already shows: never the exact door. */
@@ -21,6 +22,7 @@ export function ShareJob({ job }: { job: Job }) {
   const text = shareText(job);
   const url = jobLink(job.jobId, window.location.origin);
   const canShare = typeof navigator.share === 'function';
+  const w = useWords();
 
   const share = async () => {
     openLog({ event: 'job.shared', jobId: job.jobId, via: 'sheet' });
@@ -35,7 +37,7 @@ export function ShareJob({ job }: { job: Job }) {
     <div className="rj-open__actions rj-share">
       {canShare ? (
         <Button kind="secondary" block onClick={() => void share()}>
-          Share this job
+          {w.shareSheet}
         </Button>
       ) : (
         <a
@@ -45,7 +47,7 @@ export function ShareJob({ job }: { job: Job }) {
           rel="noopener noreferrer"
           onClick={() => openLog({ event: 'job.shared', jobId: job.jobId, via: 'whatsapp' })}
         >
-          Share on WhatsApp
+          {w.shareWhatsApp}
         </a>
       )}
     </div>

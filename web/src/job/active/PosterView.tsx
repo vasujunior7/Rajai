@@ -1,6 +1,8 @@
 import { nextActions } from '@oddjobs/contracts';
 import { useId, useState } from 'react';
 
+import { useWords } from '../../lib/words';
+
 import { useApi, useViewer } from '../../app/context';
 import { ConfirmSheet } from '../../components/BottomSheet';
 import { Button } from '../../components/Button';
@@ -19,6 +21,7 @@ export function PosterView(panel: JobPanelProps) {
   const { busy, run } = useMove(panel);
   const [asking, setAsking] = useState(false);
   const codeTitle = useId();
+  const w = useWords();
 
   const runner = firstName(job.runnerName);
   const price = priceOf(job);
@@ -36,7 +39,7 @@ export function PosterView(panel: JobPanelProps) {
       {job.handoffCode !== undefined && (
         <section className="rj-doorcode" aria-labelledby={codeTitle}>
           <h3 className="rj-doorcode__title" id={codeTitle}>
-            Your code for the door
+            {w.codeForDoor}
           </h3>
           <CodeDigits code={job.handoffCode} />
           <p className="rj-active__hint">Give this code at the door, only when you have your things.</p>

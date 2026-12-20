@@ -1173,3 +1173,17 @@ textarea.rj-field__input {
 .rj-record--new {
   font-weight: 400;
 }
+
+/* The language switch in the top bar: a small pill before the account badge. */
+.rj-lang {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px dashed currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}

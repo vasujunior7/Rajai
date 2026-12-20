@@ -13,6 +13,7 @@ import { ShareJob } from './open/ShareJob';
 import { isConflict, useMoves } from './open/useMoves';
 import { acceptLabel, askedHint, claimBody, claimTitle, counterLabel, lastCounterLine, listedHint, offerLabel } from './open/words';
 import type { JobPanelProps } from './panel';
+import { useWords } from '../lib/words';
 import './open/open.css';
 
 type Sheet = { kind: 'claim' } | { kind: 'cancel' } | { kind: 'offer' } | { kind: 'counter'; runnerId: string };
@@ -38,6 +39,7 @@ export function OpenJob({ job, offers, records, refresh, say }: JobPanelProps) {
   const api = useApi();
   const viewer = useViewer();
   const { working, begin, refuse, run } = useMoves({ job, refresh, say });
+  const w = useWords();
   const [sheet, setSheet] = useState<Sheet>();
   const [sheetError, setSheetError] = useState<string>();
   const [written, setWritten] = useState<Offer[]>([]);
@@ -176,11 +178,11 @@ export function OpenJob({ job, offers, records, refresh, say }: JobPanelProps) {
         <div className="rj-open__actions">
           {mine && <p className="rj-open__aside">{haggling ? 'Or take it at the listed price.' : 'You can still take it at the listed price.'}</p>}
           <Button kind={haggling ? 'secondary' : 'primary'} block busy={working === 'claim'} disabled={!idle} onClick={() => open({ kind: 'claim' })}>
-            Claim this job
+            {w.claim}
           </Button>
           {can.includes('offer') && (
             <Button kind="secondary" block disabled={!idle} onClick={() => open({ kind: 'offer' })}>
-              Offer a price
+              {w.offer}
             </Button>
           )}
         </div>

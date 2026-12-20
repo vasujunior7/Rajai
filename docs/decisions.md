@@ -1,0 +1,22 @@
+# Decisions
+
+What we chose, why, and what it costs. Newest last. The architecture table of section 4 of `docs/PLAN.md` holds the decisions made before the build started; this file repeats the ones that shaped the entry and adds those made during the weekend.
+
+| # | Decision | Why | What it costs |
+|---|---|---|---|
+| 1 | API Gateway HTTP API with a Cognito JWT authorizer | The token is checked before our code runs, and HTTP API costs less than REST API | The authorizer answers a missing token with its own body, not our error shape |
+| 2 | Only an ID token is accepted. Any other `token_use` is 401 `UNAUTHENTICATED` | The API reads `email` and `name`, which only the ID token carries. The deploy script sends an access token and fails the deploy if the API accepts it | None |
+| 3 | One DynamoDB table, on demand, three generic indexes | Every rule fits one conditional write or one transaction. No connection pool, no VPC, nothing running while idle | Queries must be designed up front. The feed filters by distance inside one page only |
+| 4 | Every rule is a condition on the write | Two people acting in the same second cannot both win. The database decides, not our code. Twenty claimants give one winner and nineteen 409 `JOB_NOT_OPEN` in the race tests on a real DynamoDB engine | A refused write costs a second read to say why it was refused |
+| 5 | Two Lambda functions, each with an internal router | Traffic is a few requests a minute. One function per lane means nobody edits the template after the first day | A cold start serves every route of a function |
+| 6 | The handoff code is checked inside the write, and five wrong codes lock it | A guessed code cannot close a job, and 10,000 codes cannot be tried | A job locked after pickup needs a person to sort it out. The poster is not yet told when the lock happens |
+| 7 | Poll every 4 seconds, no WebSocket | The loser of a race learns it from the answer to their own tap, so the demo needs no push | A feed can be up to 4 seconds old |
+| 8 | Refuse only drugs, weapons and proxy attendance | An earlier list also refused tobacco and alcohol, and it refused too many ordinary errands. On 354 test texts, 6 of 270 ordinary posts are refused and 3 of 84 restricted posts pass | Tobacco, alcohol and vape errands are allowed |
+| 9 | Sign-up open to every email on the judges' stage. A college address with a verified email gets its college board; anyone else gets the `open` board | A judge has no college email, and a college-only app would be empty for them | Nobody proves an address on the `open` board. Such a user cannot reset a password, and a script can create accounts. College boards need a listed domain and a verified address, so this never reaches them |
+| 10 | Sample winter jobs on the `open` board, posted again before they expire | A judge who signs up sees a board with jobs to claim | Someone must rerun the script before a demo, because the jobs expire after six hours |
+| 11 | A person's place is optional, rounded to two decimals (about 1.1 km), never logged. The feed hides jobs over 4 km away and lists the nearest first | Nearby jobs matter on a cold night, and a rough place is enough | The API trusts whatever place the browser sends. Nearest-first holds inside one page of the feed, not across pages |
+| 12 | Rules, not a model, turn a sentence into a job draft | Bedrock calls were refused in the AWS project on 19 December ("Operation not allowed") | The parser understands fewer phrasings than a model would |
+| 13 | We send no email or SMS of our own | SES starts in a sandbox, and SMS is not on the free plan | Cognito's own sender allows 50 emails a day for the whole project |
+| 14 | The web app is deployed to Amplify Hosting as a zip from a machine | Amplify then needs no GitHub connection, and the deploy proves the release it publishes | Amplify builds nothing from the repo |
+| 15 | Two versions of the core API were built in parallel (P2's `lane-b/b1` to `b5`, and P1's #16). The team merges #16 | #16 also has the boards, the place and the distance that the web app needs. Both versions pass the ten smoke steps in-process; #16 also passes them on a live stage | P2's branches stay unmerged. Its open gap: `/mine` carries no offer data, so the poster's "My jobs" shows "On the board" for a job with an offer waiting |
+| 16 | Cut: Bedrock, live push, thumbs and counts (B6), and the student pilot (D5) | Time | The entry claims no pilot numbers |

@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lane-guard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Lane guard
+        shell: bash
+        run: node scripts/check-lane.mjs --branch "$GITHUB_HEAD_REF" --base "origin/$GITHUB_BASE_REF"
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: npm ci and npm test in every package directory
+        shell: bash
+        run: |
+          set -u
+
+          # Every tracked package.json names one package directory.
+          dirs=()
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              package.json) dirs+=(".") ;;
+              */package.json) dirs+=("${f%/package.json}") ;;
+            esac
+          done < <(git ls-files -z)
+
+          # scripts/package.json always exists, so an empty list means the
+          # listing itself broke.
+          if [ "${#dirs[@]}" -eq 0 ]; then
+            echo "TEST SUMMARY fail: git ls-files listed no package.json"
+            exit 1
+          fi
+
+          # Sorted, so packages/ is installed before services/ and web/.
+          mapfile -d '' -t sorted < <(printf '%s\0' "${dirs[@]}" | LC_ALL=C sort -z)
+
+          summary=()
+          failed=0
+          for d in "${sorted[@]}"; do
+            lock="$d/package-lock.json"
+            if [ "$d" = "." ]; then lock="package-lock.json"; fi
+
+            if ! git --literal-pathspecs ls-files --error-unmatch -- "$lock" >/dev/null 2>&1; then
+              status="fail (no package-lock.json)"
+            else
+              echo "::group::$d"
+              if ! (cd "$d" && npm ci --no-audit --no-fund); then
+                status="fail (npm ci)"
+              elif ! (cd "$d" && npm test); then
+                status="fail (npm test)"
+              else
+                status="ok"
+              fi
+              echo "::endgroup::"
+            fi
+
+            if [ "$status" != "ok" ]; then failed=1; fi
+            summary+=("TEST SUMMARY $d: $status")
+          done
+
+          printf '%s\n' "${summary[@]}"
+          exit "$failed"

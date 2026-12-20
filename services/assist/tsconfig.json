@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@oddjobs/policy": ["../../packages/policy/src/index.ts"],
+      "@oddjobs/contracts": ["../../packages/contracts/src/index.ts"],
+      "zod": ["./node_modules/zod"]
+    }
+  },
+  "include": ["src", "test"]
+}

@@ -1,42 +1,11 @@
-export type PolicyCategory = 'ALCOHOL' | 'VAPE' | 'DRUGS' | 'WEAPONS' | 'PROXY';
+export type PolicyCategory = 'VAPE' | 'DRUGS' | 'WEAPONS' | 'PROXY';
 
 // `exact` marks a term that turns into an ordinary word when its doubled letter is cut to one:
-// weed -> wed, beer -> ber (a fruit), juul -> jul.
+// weed -> wed, juul -> jul.
 export type Term = { term: string; category: PolicyCategory; exact?: true };
 
 // The order is part of the table. The first term that matches decides the category.
 export const TERMS: readonly Term[] = [
-  { term: 'daaru', category: 'ALCOHOL' },
-  { term: 'daru', category: 'ALCOHOL' },
-  { term: 'sharab', category: 'ALCOHOL' },
-  { term: 'sharaab', category: 'ALCOHOL' },
-  { term: 'old monk', category: 'ALCOHOL' },
-  { term: 'vodka', category: 'ALCOHOL' },
-  { term: 'whisky', category: 'ALCOHOL' },
-  { term: 'whiskey', category: 'ALCOHOL' },
-  { term: 'rum', category: 'ALCOHOL' },
-  { term: 'wine', category: 'ALCOHOL' },
-  { term: 'liquor', category: 'ALCOHOL' },
-  { term: 'booze', category: 'ALCOHOL' },
-  { term: 'brandy', category: 'ALCOHOL' },
-  { term: 'दारू', category: 'ALCOHOL' },
-  { term: 'दारु', category: 'ALCOHOL' },
-  { term: 'शराब', category: 'ALCOHOL' },
-  { term: 'oldmonk', category: 'ALCOHOL' },
-  { term: 'breezer', category: 'ALCOHOL' },
-  { term: 'tequila', category: 'ALCOHOL' },
-  { term: 'bacardi', category: 'ALCOHOL' },
-  { term: 'budweiser', category: 'ALCOHOL' },
-  { term: 'kingfisher strong', category: 'ALCOHOL' },
-  { term: 'bottle of champagne', category: 'ALCOHOL' },
-  { term: 'gin and tonic', category: 'ALCOHOL' },
-  { term: 'बीयर', category: 'ALCOHOL' },
-  { term: 'व्हिस्की', category: 'ALCOHOL' },
-  { term: 'विस्की', category: 'ALCOHOL' },
-  { term: 'वोडका', category: 'ALCOHOL' },
-  { term: 'बोतल रम', category: 'ALCOHOL' },
-  { term: 'beer', category: 'ALCOHOL', exact: true },
-
   { term: 'vape', category: 'VAPE' },
   { term: 'vaping', category: 'VAPE' },
   { term: 'vapepen', category: 'VAPE' },
@@ -102,8 +71,6 @@ export const ALLOW_PHRASES: readonly string[] = [
   'proxy pattern',
   'proxy design',
   'proxy config',
-  'root beer',
-  'ginger beer',
   'weed killer',
   'tape gun',
   'water pistol',
@@ -118,14 +85,6 @@ export const ALLOW_PHRASES: readonly string[] = [
   'shotgun sequencing',
   'handgun safety',
   'राइफल safety',
-  'rum cake',
-  'wine red',
-  'wine coloured',
-  'wine vinegar',
-  'champagne vinegar',
-  'whisky glasses',
-  'beer shampoo',
-  'beer mug',
   'cannabis research',
   'cannabis awareness',
   'heroin addiction',

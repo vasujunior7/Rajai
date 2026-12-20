@@ -11,8 +11,9 @@ interface Options {
 
 /**
  * Runs one read of the API for a screen and holds its three states. `reload`
- * is what the retry of an error banner calls. A refresh that fails keeps the
- * data on screen and puts its error in `refreshError`.
+ * is what the retry of an error banner calls. `refresh` reads again at once
+ * with the data still on screen, as a poll does. A refresh that fails keeps
+ * the data on screen and puts its error in `refreshError`.
  */
 export function useLoad<T>(read: () => Promise<ApiResult<T>>, deps: DependencyList, { pollMs }: Options = {}) {
   const [state, setState] = useState<Load<T>>({ status: 'loading' });
@@ -20,6 +21,7 @@ export function useLoad<T>(read: () => Promise<ApiResult<T>>, deps: DependencyLi
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(read);
   latest.current = read;
+  const refreshNow = useRef(() => {});
 
   useEffect(() => {
     let live = true;
@@ -37,6 +39,7 @@ export function useLoad<T>(read: () => Promise<ApiResult<T>>, deps: DependencyLi
 
     setState({ status: 'loading' });
     void run(false);
+    refreshNow.current = () => void run(true);
     const timer = pollMs === undefined ? undefined : setInterval(() => void run(true), pollMs);
     return () => {
       live = false;
@@ -46,5 +49,6 @@ export function useLoad<T>(read: () => Promise<ApiResult<T>>, deps: DependencyLi
   }, [...deps, attempt, pollMs]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { state, reload, refreshError };
+  const refresh = useCallback(() => refreshNow.current(), []);
+  return { state, reload, refresh, refreshError };
 }

@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@oddjobs/contracts';
+import type { CreateJobInput, ErrorCode } from '@oddjobs/contracts';
 
 /**
  * The route as the contract writes it, with the name of each id and never its
@@ -39,7 +39,19 @@ export type LogLine =
       code?: ErrorCode;
       requestId?: string;
     }
-  | { event: 'auth.change'; mode: 'amplify' | 'mock'; signedIn: boolean };
+  | { event: 'auth.change'; mode: 'amplify' | 'mock'; signedIn: boolean }
+  /** The board, when what it shows changes kind. Not at each poll. `stale` is a refresh that failed. */
+  | { event: 'feed.state'; state: 'ready' | 'stale' | 'error'; jobs: number; pages: number; withPlace: boolean }
+  /** The answer to the question about the place. It says whether a place is kept, never where. */
+  | { event: 'place.answer'; answer: 'yes' | 'no'; lookup?: 'refused' | 'failed' | 'unsupported' }
+  /** One press of the button that posts a job. `fields` names the fields that were wrong, never their text. */
+  | {
+      event: 'post.submit';
+      outcome: 'invalid' | 'posted' | 'refused' | 'failed';
+      fields?: (keyof CreateJobInput)[];
+      code?: ErrorCode;
+      withPlace?: boolean;
+    };
 
 export type Log = (line: LogLine) => void;
 

@@ -45,13 +45,15 @@
 
 👍 **[After the door](#after-the-door).** Thumbs, WhatsApp sharing and Hinglish.
 
+💻 **[On a laptop too](#-on-a-laptop-too).** Two to four columns of jobs.
+
 </td>
 </tr>
 </table>
 
 <br>
 
-<img src="docs/readme/stats.svg" width="100%" alt="20 taps in one second give 1 winner. 563 API tests. 68 on a real DynamoDB engine. 23 browser tests on a 390 px phone.">
+<img src="docs/readme/stats.svg" width="100%" alt="20 taps in one second give 1 winner. 563 API tests. 68 on a real DynamoDB engine. 26 browser tests at phone, tablet and laptop widths.">
 
 </div>
 
@@ -147,6 +149,15 @@ Only the poster sees a 4-digit code. The runner types it at the door to close th
 - **Post again.** Tomorrow's milk is the same as today's. A done or cancelled job opens the post form already filled in.
 - **Today on campus.** The board says how many errands were done today and what runners earned, counted in IST.
 - **Hinglish.** One tap in the top bar turns the main buttons and headings into Hinglish ("Kaam daalo", "Mere kaam"). The choice stays on the phone.
+
+### 💻 On a laptop too
+
+Built for a phone, but it doesn't stay a phone column on a big screen. From 768 px the tabs move to the top bar, the board spreads to two, three or four columns, and the post form sits in three panels side by side. The browser tests check the layout at 390, 768, 1280, 1366 and 1920 px, with no sideways scroll at any of them.
+
+<p align="center">
+<img src="docs/screenshots/11-laptop-board.png" width="49%" alt="The board on a 1280 px laptop: three columns of jobs, the weather card beside the heading, and the tabs in the top bar">
+<img src="docs/screenshots/12-laptop-post.png" width="49%" alt="Posting a job on a laptop: the sentence box on top and three panels for what, where and the price">
+</p>
 
 <p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 

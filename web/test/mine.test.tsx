@@ -75,6 +75,23 @@ describe('my jobs', () => {
     expect(cancelled).toHaveTextContent('Cancelled');
   });
 
+  it('says how many offers wait for the poster on an open job, and puts that job with the ones that need the person', async () => {
+    show({ ...everything, waiting: { [id('B')]: 2 } });
+    await screen.findByRole('tab', { name: /^Posted/, selected: true });
+
+    const row = screen.getByRole('link', { name: /Noodles from the back gate/ });
+    expect(row).toHaveTextContent('2 offers to answer');
+    expect(row).toHaveTextContent('Needs you');
+    expect(row).not.toHaveTextContent('On the board');
+    // It joins the group that needs the person, which keeps the order of the API.
+    expect(titles().slice(0, 3)).toEqual(['Noodles from the back gate', 'Charger for the night', 'Blanket from the laundry']);
+  });
+
+  it('says one offer in the singular', async () => {
+    show({ ...everything, waiting: { [id('B')]: 1 } });
+    expect(await screen.findByRole('link', { name: /Noodles from the back gate/ })).toHaveTextContent('1 offer to answer');
+  });
+
   it('lists the jobs the person runs behind the second tab, with the pickup and the code to type first', async () => {
     show(everything);
 

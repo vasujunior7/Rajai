@@ -152,7 +152,15 @@ export function mine(ctx: Ctx): Result {
   const me = ctx.caller.sub;
   const jobs = [...ctx.state.jobs.values()];
   const offers = [...ctx.state.offers.values()].filter((offer) => offer.runnerId === me);
+  // As the API: per open posted job, the offers that wait for the poster. Sent only when one does.
+  const waiting: Record<string, number> = {};
+  for (const offer of ctx.state.offers.values()) {
+    const job = ctx.state.jobs.get(offer.jobId);
+    if (job?.posterId !== me || job.status !== 'OPEN' || isExpired(job, ctx.now)) continue;
+    if (offer.status === 'PENDING' && offer.lastProposedBy === 'RUNNER') waiting[job.jobId] = (waiting[job.jobId] ?? 0) + 1;
+  }
   return ok({
+    ...(Object.keys(waiting).length > 0 ? { waiting } : {}),
     posted: jobs.filter((job) => job.posterId === me).sort(newestFirst).map((job) => viewJob(job, me)),
     running: jobs
       .filter((job) => job.runnerId === me)

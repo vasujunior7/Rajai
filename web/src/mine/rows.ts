@@ -19,11 +19,15 @@ const base = (job: Job) => ({ jobId: job.jobId, title: job.title, price: priceOf
 const done = (job: Job): Row => ({ ...base(job), status: 'Done', tone: 'done' });
 const over = (job: Job, status: string): Row => ({ ...base(job), status, tone: 'over' });
 
-function postedRow(job: Job, now: Date): Row {
+const offersToAnswer = (n: number) => (n === 1 ? '1 offer to answer' : `${n} offers to answer`);
+
+function postedRow(job: Job, now: Date, waiting: number): Row {
   const runner = firstName(job.runnerName);
   switch (job.status) {
     case 'OPEN':
-      return isExpired(job, now) ? over(job, 'Ran out of time') : { ...base(job), status: 'On the board', hint: timeLeft(job.deadline, now).text, tone: 'live' };
+      if (isExpired(job, now)) return over(job, 'Ran out of time');
+      if (waiting > 0) return { ...base(job), status: offersToAnswer(waiting), hint: timeLeft(job.deadline, now).text, needsYou: true, tone: 'live' };
+      return { ...base(job), status: 'On the board', hint: timeLeft(job.deadline, now).text, tone: 'live' };
     case 'ASSIGNED':
       return { ...base(job), status: `${runner} is coming`, hint: 'Have your code ready for the door', needsYou: true, tone: 'live' };
     case 'PICKED_UP':
@@ -71,7 +75,7 @@ const needsFirst = (rows: Row[]) => [...rows].sort((a, b) => rank(a) - rank(b));
 
 export function rowsOf(mine: MineResponse, now: Date) {
   return {
-    posted: needsFirst(mine.posted.map((job) => postedRow(job, now))),
+    posted: needsFirst(mine.posted.map((job) => postedRow(job, now, mine.waiting?.[job.jobId] ?? 0))),
     running: needsFirst(mine.running.map(runningRow)),
     offered: needsFirst(mine.offered.map((pair) => offeredRow(pair, now))),
   };

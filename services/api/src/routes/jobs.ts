@@ -4,10 +4,11 @@ import type { RouteDeps } from '../deps';
 import { logPolicyBlocked, logTransition } from '../domain/events';
 import { readInput } from '../domain/input';
 import { BLOCKED_MESSAGE, blockedCategory, callerPlace, feedJobs, newJob, offersFor, viewOf } from '../domain/jobs';
+import { istDay } from '../domain/day';
 import { ApiError, json } from '../http';
 import { BadCursor } from '../store/store';
 
-export type JobRoutes = Pick<Routes, 'postJob' | 'feed' | 'mine' | 'getJob'>;
+export type JobRoutes = Pick<Routes, 'postJob' | 'feed' | 'mine' | 'getJob' | 'today'>;
 
 export function jobRoutes(deps: RouteDeps): JobRoutes {
   return {
@@ -71,6 +72,12 @@ export function jobRoutes(deps: RouteDeps): JobRoutes {
         offered: mine.offered.filter(({ job }) => onMyBoard(job)).map(({ job, offer }) => ({ job: viewOf(job, me), offer })),
         ...(Object.keys(waiting).length > 0 ? { waiting } : {}),
       });
+    },
+
+    today: async (ctx) => {
+      const day = istDay(deps.now());
+      const { done, paid } = await deps.store.today(ctx.caller.campus, day);
+      return json(200, { day, done, paid });
     },
 
     getJob: async (ctx) => {

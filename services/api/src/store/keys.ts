@@ -5,6 +5,8 @@ export const JOB_SK = 'META';
 
 export const jobKey = (jobId: string) => ({ PK: `JOB#${jobId}`, SK: JOB_SK });
 export const offerKey = (jobId: string, runnerId: string) => ({ PK: `JOB#${jobId}`, SK: `OFFER#${runnerId}` });
+/** The count of a board on one day. It is in no index. */
+export const dayKey = (campus: string, day: string) => ({ PK: `BOARD#${campus}`, SK: `DAY#${day}` });
 /** The thumbs a person was given. It is in no index. */
 export const recordKey = (userId: string) => ({ PK: `USER#${userId}`, SK: 'RECORD' });
 

@@ -15,7 +15,8 @@ export type RouteKey =
   | 'handoff'
   | 'release'
   | 'cancel'
-  | 'rate';
+  | 'rate'
+  | 'today';
 
 export interface RouteMatch {
   key: RouteKey;
@@ -32,6 +33,7 @@ const ROUTES: ReadonlyArray<{ method: string; pattern: RegExp; key: RouteKey; pa
   { method: 'GET', pattern: /^\/v1\/jobs$/, key: 'feed', params: [] },
   // Before getJob, so "mine" is never read as a job id.
   { method: 'GET', pattern: /^\/v1\/jobs\/mine$/, key: 'mine', params: [] },
+  { method: 'GET', pattern: /^\/v1\/board\/today$/, key: 'today', params: [] },
   { method: 'GET', pattern: new RegExp(`${JOB}$`), key: 'getJob', params: ['jobId'] },
   { method: 'POST', pattern: new RegExp(`${JOB}/claim$`), key: 'claim', params: ['jobId'] },
   { method: 'POST', pattern: new RegExp(`${JOB}/offers$`), key: 'makeOffer', params: ['jobId'] },

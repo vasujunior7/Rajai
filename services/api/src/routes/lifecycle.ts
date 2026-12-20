@@ -3,6 +3,7 @@ import type { RequestContext, RouteHandler, Routes } from '../app';
 import type { RouteDeps } from '../deps';
 import { logTransition, logTransitionRefused } from '../domain/events';
 import { decideLifecycle, type LifecycleAction, type LifecycleOutcome } from '../domain/lifecycle';
+import { istDay } from '../domain/day';
 import { refusal } from '../domain/refusal';
 import { ApiError, json, type HttpResponse } from '../http';
 import type { Store } from '../store/store';
@@ -24,6 +25,18 @@ function write(store: Store, outcome: Written, readVersion: number): Promise<'ok
     return store.writeJobAndOffer(outcome.next, readVersion, outcome.offer.next, outcome.offer.expectVersion);
   }
   return store.writeJob(outcome.next, readVersion);
+}
+
+/**
+ * Adds a closed job to today's count of its board. The handoff is already written, so a count
+ * that fails is logged and the person still gets their answer.
+ */
+async function countDone(deps: RouteDeps, ctx: RequestContext, job: Job): Promise<void> {
+  try {
+    await deps.store.countDone(job.campus, istDay(deps.now()), job.agreedPrice ?? 0);
+  } catch (err) {
+    ctx.log('board.count_failed', { jobId: job.jobId, errorName: err instanceof Error ? err.name : 'unknown' });
+  }
 }
 
 async function run(deps: RouteDeps, action: LifecycleAction, ctx: RequestContext): Promise<HttpResponse> {
@@ -67,6 +80,7 @@ async function run(deps: RouteDeps, action: LifecycleAction, ctx: RequestContext
     if (outcome.kind === 'wrong_code') throw refused(refusal('BAD_CODE', outcome.next.job, outcome.triesLeft));
 
     logTransition(ctx.log, { jobId, action, from: job.status, to: outcome.next.job.status, actorId });
+    if (outcome.next.job.status === 'DONE') await countDone(deps, ctx, outcome.next.job);
     return answer(outcome.next.job, actorId);
   }
   throw new Error('lifecycle: the write conflicted on every read');

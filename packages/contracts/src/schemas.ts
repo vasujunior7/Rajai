@@ -153,6 +153,15 @@ export const JobResponse = z.object({ job: Job });
 export type JobResponse = z.infer<typeof JobResponse>;
 
 export const FeedResponse = z.object({ jobs: z.array(Job), nextCursor: z.string().nullable() });
+
+/** GET /v1/board/today: the errands done on the caller's board today (IST), and what runners were paid for them. */
+export const TodayResponse = z.object({
+  /** The day in IST, as YYYY-MM-DD. */
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  done: z.number().int().min(0),
+  paid: z.number().int().min(0),
+});
+export type TodayResponse = z.infer<typeof TodayResponse>;
 export type FeedResponse = z.infer<typeof FeedResponse>;
 
 export const MineResponse = z.object({

@@ -78,4 +78,8 @@ export interface Store {
   rate(next: StoredJob, expectVersion: number, subjectId: string, thumb: Thumb): Promise<'ok' | 'conflict'>;
   /** The records of these people. A person with no thumb yet is not in the answer. */
   records(userIds: string[]): Promise<Record<string, PersonRecord>>;
+  /** One more errand done on a board on a day, paid `price`. A count, not a rule: no condition. */
+  countDone(campus: string, day: string, price: number): Promise<void>;
+  /** What `countDone` added up for a board on a day. */
+  today(campus: string, day: string): Promise<{ done: number; paid: number }>;
 }

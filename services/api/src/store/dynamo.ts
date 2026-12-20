@@ -12,6 +12,7 @@ import {
   PutCommand,
   QueryCommand,
   TransactWriteCommand,
+  UpdateCommand,
   type BatchGetCommandOutput,
   type QueryCommandInput,
   type TransactWriteCommandInput,
@@ -19,7 +20,7 @@ import {
 import { JobId, PersonRecord, type Job, type Offer, type Thumb } from '@oddjobs/contracts';
 import { requestLog } from '../log';
 import { jobItem, offerFromItem, offerItem, storedFromItem, type Item } from './items';
-import { feedSortKey, feedStartKey, JOB_SK, jobKey, offerKey, openBoardKey, recordKey, userKey, writeCursor } from './keys';
+import { feedSortKey, feedStartKey, JOB_SK, jobKey, offerKey, openBoardKey, recordKey, userKey, writeCursor, dayKey } from './keys';
 import { FEED_PAGE_SIZE, type Mine, type Store, type StoredJob } from './store';
 
 export type StoreLog = (event: string, fields: Record<string, unknown>) => void;
@@ -223,6 +224,22 @@ export class DynamoStore implements Store {
       }
     }
     return found;
+  }
+
+  async countDone(campus: string, day: string, price: number): Promise<void> {
+    await this.client.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: dayKey(campus, day),
+        UpdateExpression: 'ADD done :one, paid :price',
+        ExpressionAttributeValues: { ':one': 1, ':price': price },
+      }),
+    );
+  }
+
+  async today(campus: string, day: string): Promise<{ done: number; paid: number }> {
+    const item = await this.get(dayKey(campus, day));
+    return { done: Number(item?.done ?? 0), paid: Number(item?.paid ?? 0) };
   }
 
   private requireOpenJob(jobId: string) {

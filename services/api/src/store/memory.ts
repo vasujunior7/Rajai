@@ -25,6 +25,7 @@ export class MemoryStore implements Store {
   private readonly jobs = new Map<string, StoredJob>();
   private readonly offers = new Map<string, Offer>();
   private readonly people = new Map<string, PersonRecord>();
+  private readonly days = new Map<string, { done: number; paid: number }>();
 
   async createJob(stored: StoredJob): Promise<void> {
     if (this.jobs.has(stored.job.jobId)) throw new Error('memory store: the job id exists');
@@ -127,5 +128,15 @@ export class MemoryStore implements Store {
       if (record) found[id] = { ...record };
     }
     return found;
+  }
+
+  async countDone(campus: string, day: string, price: number): Promise<void> {
+    const key = `${campus}#${day}`;
+    const before = this.days.get(key) ?? { done: 0, paid: 0 };
+    this.days.set(key, { done: before.done + 1, paid: before.paid + price });
+  }
+
+  async today(campus: string, day: string): Promise<{ done: number; paid: number }> {
+    return { ...(this.days.get(`${campus}#${day}`) ?? { done: 0, paid: 0 }) };
   }
 }

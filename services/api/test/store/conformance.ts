@@ -403,6 +403,27 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
       });
     });
 
+    describe('the count of a day', () => {
+      it('adds up the errands and the pay of one board on one day, and keeps other days and boards apart', async () => {
+        const store = await makeStore();
+        const board = itestBoard();
+        expect(await store.today(board, '2026-12-20')).toEqual({ done: 0, paid: 0 });
+        await store.countDone(board, '2026-12-20', 30);
+        await store.countDone(board, '2026-12-20', 0);
+        await store.countDone(board, '2026-12-21', 15);
+        await store.countDone(itestBoard(), '2026-12-20', 99);
+        expect(await store.today(board, '2026-12-20')).toEqual({ done: 2, paid: 30 });
+        expect(await store.today(board, '2026-12-21')).toEqual({ done: 1, paid: 15 });
+      });
+
+      it('loses no count when many land at once', async () => {
+        const store = await makeStore();
+        const board = itestBoard();
+        await Promise.all(Array.from({ length: 10 }, () => store.countDone(board, '2026-12-20', 5)));
+        expect(await store.today(board, '2026-12-20')).toEqual({ done: 10, paid: 50 });
+      });
+    });
+
     describe('mine', () => {
       it('finds a job by its poster, by its runner and by an offer, and nothing of anyone else', async () => {
         const store = await makeStore();

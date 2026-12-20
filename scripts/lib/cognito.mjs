@@ -29,13 +29,23 @@ export async function ensureUser(poolId, email, name) {
   ]);
 }
 
+// Deletes the user. A user that is not there is fine, because the caller
+// wants only that no such user is left.
+export async function removeUser(poolId, email) {
+  try {
+    await aws(['cognito-idp', 'admin-delete-user', '--user-pool-id', poolId, '--username', email]);
+  } catch (error) {
+    if (error.name !== 'UserNotFoundException') throw error;
+  }
+}
+
 // A new random password for a smoke user. Nothing stores it. The prefix gives
 // the lower-case letter and the digit that the pool asks for.
 export function randomPassword() {
   return `pw1${randomBytes(24).toString('hex')}`;
 }
 
-// Sets a new random password and signs the user in through the admin API.
+// Sets a new random password and signs the user in with it.
 export async function signIn(poolId, clientId, email) {
   const password = randomPassword();
   await aws([
@@ -45,6 +55,13 @@ export async function signIn(poolId, clientId, email) {
     '--password', password,
     '--permanent',
   ]);
+  return signInWithPassword(poolId, clientId, email, password);
+}
+
+// Signs the user in through the admin API with the password that the user
+// has. It changes nothing about the user, so it also proves that a user who
+// just signed up can sign in.
+export async function signInWithPassword(poolId, clientId, email, password) {
   const answer = await aws([
     'cognito-idp', 'admin-initiate-auth',
     '--user-pool-id', poolId,

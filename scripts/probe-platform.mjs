@@ -7,21 +7,35 @@
 // --ready names the features that must be real. Without it, a 501 from a
 // skeleton passes checks 17 to 20.
 //
+// Checks 11 and 12 follow the stage's SignUpMode parameter. On a closed stage
+// the trigger must refuse an address outside the college, and on an open
+// stage it must take that address as a guest. The probe deletes every user
+// that it made, also when a check fails.
+//
 // It prints only fields that it names. A token, a password and the address of
 // a real user never reach the output.
 
 import { randomBytes } from 'node:crypto';
 
 import { aws, resolveProfile } from './lib/aws.mjs';
-import { ensureUser, randomPassword, signIn } from './lib/cognito.mjs';
+import { ensureUser, randomPassword, removeUser, signIn, signInWithPassword } from './lib/cognito.mjs';
 import { parseReady, parseStage, SMOKE_DOMAIN } from './lib/guards.mjs';
+import { assistRoleProblems, guestSignUpProblems, WEATHER_ONLY } from './lib/probe-rules.mjs';
 import { stack, stackResources } from './lib/stack.mjs';
 import { mask, percentile } from './lib/util.mjs';
 
 const LOCAL_ORIGIN = 'http://localhost:5173';
 const EVIL_ORIGIN = 'https://evil.example';
-const TRIGGER_MESSAGE = 'Use your college email address to sign up';
+// The two texts of the trigger, by the name that a check line prints.
+const REFUSALS = {
+  collegeOnly: 'Use your college email address to sign up',
+  cannotSignUp: 'This email address cannot sign up here',
+};
 const PROBE_USER = `probe@${SMOKE_DOMAIN}`;
+// No college owns this domain, so nobody lists it. Checks 11 and 12 send
+// nothing on a stage that does list it, because a public sign-up at a listed
+// domain sends a real email.
+const OUTSIDE_DOMAIN = 'example.org';
 const HTTP_TIMEOUT_MS = 15_000;
 const PERF_CALLS = 20;
 const PERF_LIMIT_MS = 1500;
@@ -35,17 +49,14 @@ const EXPECTED_ROUTES = {
   'POST /v1/assist/{proxy+}': { fn: 'AssistFunction', jwt: true },
 };
 
-const WEATHER_ONLY = ['dynamodb:GetItem', 'dynamodb:PutItem'];
 // DynamoDB authorises a transaction through the item actions and
-// ConditionCheckItem, so that one is in the list.
+// ConditionCheckItem, so that one is in the list. TransactWriteItems itself is
+// not: the simulator answers that name as it answers an invented one
+// (measured on 20 December), so a row for it would prove nothing.
 const NEVER = [
   'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:BatchGetItem',
   'dynamodb:BatchWriteItem', 'dynamodb:ConditionCheckItem',
 ];
-// The simulator takes this name only in a call of its own, and it answers an
-// invented name in the same way (measured on 20 December). So this row is the
-// plan's, and it proves nothing beyond the item actions above.
-const TRANSACT = ['dynamodb:TransactWriteItems'];
 
 const print = (line) => process.stdout.write(`${line}\n`);
 
@@ -91,18 +102,33 @@ function short(text) {
 }
 
 async function main() {
-  const { stage, prod, webRequired, ready } = parseArgs(process.argv.slice(2));
+  const options = parseArgs(process.argv.slice(2));
 
-  const deployed = await stack(stage);
+  const deployed = await stack(options.stage);
   if (deployed === undefined) {
-    print(`FAIL 00 the stack of stage ${stage} exists  it does not`);
+    print(`FAIL 00 the stack of stage ${options.stage} exists  it does not`);
     print('SUMMARY 0 of 1 checks passed');
     return 1;
   }
+  try {
+    return await runChecks(options, deployed);
+  } finally {
+    // Only the probe uses this address, so the run that needed the user
+    // removes it, also when a step outside a check threw.
+    await removeUser(deployed.outputs.UserPoolId, PROBE_USER);
+  }
+}
+
+async function runChecks({ stage, prod, webRequired, ready }, deployed) {
   const { ApiUrl: apiUrl, UserPoolId: poolId, UserPoolClientId: clientId, TableName: tableName, WebUrl: webUrl } = deployed.outputs;
   const resources = await stackResources(stage);
   const apiId = resources.HttpApi?.physicalId;
   const r = randomBytes(4).toString('hex');
+  // Every value but `open` is closed, as in the trigger.
+  const signUpMode = deployed.params.SignUpMode === 'open' ? 'open' : 'closed';
+  const outsideIsListed = String(deployed.params.AllowedEmailDomains ?? '')
+    .split(',')
+    .some((domain) => domain.trim().toLowerCase() === OUTSIDE_DOMAIN);
 
   const call = async (path, init = {}) => {
     const started = performance.now();
@@ -247,18 +273,42 @@ async function main() {
 
   // -------------------------------------------------------------- the trigger
 
-  const userExists = async (email) => {
+  // undefined when the pool has no such user.
+  const readUser = async (email) => {
     try {
-      await aws(['cognito-idp', 'admin-get-user', '--user-pool-id', poolId, '--username', email]);
-      return true;
+      return await aws(['cognito-idp', 'admin-get-user', '--user-pool-id', poolId, '--username', email]);
     } catch (error) {
-      if (error.name === 'UserNotFoundException') return false;
+      if (error.name === 'UserNotFoundException') return undefined;
       throw error;
     }
   };
-  // A sign-up that must be refused. When the trigger lets it through, the user
-  // is removed again, so that a failed run leaves nothing behind.
-  const refusedSignUp = async (email, attempt) => {
+  // Every check that asks the pool for a user runs through this, so that the
+  // user is gone after the check passed, failed or threw.
+  const thenRemove = async (email, work) => {
+    try {
+      return await work();
+    } finally {
+      await removeUser(poolId, email);
+    }
+  };
+  const adminCreate = (email) =>
+    aws([
+      'cognito-idp', 'admin-create-user',
+      '--user-pool-id', poolId,
+      '--username', email,
+      '--message-action', 'SUPPRESS',
+      '--user-attributes', JSON.stringify([{ Name: 'email', Value: email }, { Name: 'name', Value: 'Probe' }]),
+    ]);
+  const publicSignUp = (email, password) =>
+    aws([
+      'cognito-idp', 'sign-up',
+      '--client-id', clientId,
+      '--username', email,
+      '--password', password,
+      '--user-attributes', JSON.stringify([{ Name: 'name', Value: 'Probe' }]),
+    ]);
+  // A sign-up that the trigger must refuse with the text that `refusal` names.
+  const refusedSignUp = async (email, attempt, refusal) => {
     let name = 'none';
     let message = '';
     try {
@@ -267,42 +317,55 @@ async function main() {
       name = error.name;
       message = error.message;
     }
-    const exists = await userExists(email);
-    if (exists) await aws(['cognito-idp', 'admin-delete-user', '--user-pool-id', poolId, '--username', email]);
+    const exists = (await readUser(email)) !== undefined;
+    const said = Object.keys(REFUSALS).find((key) => message.includes(REFUSALS[key])) ?? 'none';
     return {
-      pass: name === 'UserLambdaValidationException' && message.includes(TRIGGER_MESSAGE) && !exists,
-      detail: `error=${short(name)} triggerMessage=${message.includes(TRIGGER_MESSAGE)} userExists=${exists}`,
+      pass: name === 'UserLambdaValidationException' && said === refusal && !exists,
+      detail: `mode=${signUpMode} error=${short(name)} refusal=${said} userExists=${exists}`,
     };
   };
-  const publicSignUp = (email) => () =>
-    aws([
-      'cognito-idp', 'sign-up',
-      '--client-id', clientId,
-      '--username', email,
-      '--password', randomPassword(),
-      '--user-attributes', JSON.stringify([{ Name: 'name', Value: 'Probe' }]),
-    ]);
+  // On an open stage the admin API creates a user at a domain outside the
+  // college, and the trigger changes nothing about it.
+  const createdByAdmin = async (email) => {
+    await adminCreate(email);
+    const user = await readUser(email);
+    return { pass: user !== undefined, detail: `mode=open error=none userExists=${user !== undefined} status=${short(user?.UserStatus)}` };
+  };
+  // On an open stage a guest is confirmed at once, gets no code, and signs in
+  // with the password of the sign-up. The address stays unverified, because
+  // nobody proved who owns it.
+  const guestSignUp = async (email) => {
+    const password = randomPassword();
+    const answer = await publicSignUp(email, password);
+    const user = await readUser(email);
+    const verified = (user?.UserAttributes ?? []).find((attribute) => attribute.Name === 'email_verified')?.Value;
+    const facts =
+      `mode=open userConfirmed=${answer?.UserConfirmed === true} codeDelivery=${answer?.CodeDeliveryDetails === undefined ? 'none' : 'sent'} ` +
+      `status=${short(user?.UserStatus)} emailVerified=${short(verified ?? 'unset')}`;
+    const problems = guestSignUpProblems({ answer, user });
+    if (problems.length > 0) return { pass: false, detail: `${facts} problems=${short(problems.join('; '))}` };
+    await signInWithPassword(poolId, clientId, email, password);
+    return { pass: true, detail: `${facts} idToken=returned` };
+  };
+  const outsideName = signUpMode === 'open' ? 'probe-guest' : 'probe-reject';
+  const outside = `${outsideName}-${r}@${OUTSIDE_DOMAIN}`;
+  const listedOutside = { pass: false, detail: `mode=${signUpMode} ${OUTSIDE_DOMAIN} is a listed domain of this stage, so the probe sent nothing` };
 
-  await check(11, 'admin-create-user for probe-reject-<r>@example.org', async () => {
-    const email = `probe-reject-${r}@example.org`;
-    return refusedSignUp(email, () =>
-      aws([
-        'cognito-idp', 'admin-create-user',
-        '--user-pool-id', poolId,
-        '--username', email,
-        '--message-action', 'SUPPRESS',
-        '--user-attributes', JSON.stringify([{ Name: 'email', Value: email }, { Name: 'name', Value: 'Probe' }]),
-      ]));
+  await check(11, `admin-create-user for ${outsideName}-<r>@${OUTSIDE_DOMAIN}`, async () => {
+    if (outsideIsListed) return listedOutside;
+    return thenRemove(outside, () =>
+      signUpMode === 'open' ? createdByAdmin(outside) : refusedSignUp(outside, () => adminCreate(outside), 'collegeOnly'));
   });
 
-  await check(12, 'public sign-up for probe-reject-<r>@example.org', async () => {
-    const email = `probe-reject-${r}@example.org`;
-    return refusedSignUp(email, publicSignUp(email));
+  await check(12, `public sign-up for ${outsideName}-<r>@${OUTSIDE_DOMAIN}`, async () => {
+    if (outsideIsListed) return listedOutside;
+    return thenRemove(outside, () =>
+      signUpMode === 'open' ? guestSignUp(outside) : refusedSignUp(outside, () => publicSignUp(outside, randomPassword()), 'collegeOnly'));
   });
 
   await check(13, `public sign-up for probe-public-<r>@${SMOKE_DOMAIN}`, async () => {
     const email = `probe-public-${r}@${SMOKE_DOMAIN}`;
-    return refusedSignUp(email, publicSignUp(email));
+    return thenRemove(email, () => refusedSignUp(email, () => publicSignUp(email, randomPassword()), 'cannotSignUp'));
   });
 
   // ------------------------------------------------------------- with a token
@@ -430,20 +493,25 @@ async function main() {
     // Region that the function runs in, and a deny that the organization
     // decided fails the check, because it says nothing about the role.
     const { region } = await resolveProfile();
-    const simulate = async (leadingKey, actions, resourceArn) => {
+    // `keys` holds the partition keys that the simulated request names. An
+    // empty list leaves dynamodb:LeadingKeys out of the context.
+    const simulate = async (keys, actions, resourceArn) => {
+      const leading = keys.length === 0 ? [] : [{ ContextKeyName: 'dynamodb:LeadingKeys', ContextKeyValues: keys, ContextKeyType: 'stringList' }];
       const answer = await aws([
         'iam', 'simulate-principal-policy',
         '--policy-source-arn', roleArn,
         '--action-names', ...actions,
         '--resource-arns', resourceArn,
         '--context-entries', JSON.stringify([
-          { ContextKeyName: 'dynamodb:LeadingKeys', ContextKeyValues: [leadingKey], ContextKeyType: 'stringList' },
+          ...leading,
           { ContextKeyName: 'aws:RequestedRegion', ContextKeyValues: [region], ContextKeyType: 'string' },
         ]),
       ]);
       const byAction = new Map((answer?.EvaluationResults ?? []).map((e) => [e.EvalActionName, e]));
+      const group = keys.join('+') || 'noKey';
       return actions.map((action) => ({
-        name: `${leadingKey} ${action}`,
+        group,
+        name: `${group} ${action}`,
         decision: byAction.get(action)?.EvalDecision,
         byOrganization: byAction.get(action)?.OrganizationsDecisionDetail?.AllowedByOrganizations === false,
       }));
@@ -452,13 +520,15 @@ async function main() {
     let allowed;
     let denied;
     try {
-      allowed = await simulate('WEATHER#x', WEATHER_ONLY, tableArn);
+      allowed = await simulate(['WEATHER#x'], WEATHER_ONLY, tableArn);
       denied = [
-        ...(await simulate('WEATHER#x', NEVER, tableArn)),
-        ...(await simulate('WEATHER#x', TRANSACT, tableArn)),
-        ...(await simulate('WEATHER#x', ['dynamodb:Query'], `${tableArn}/index/*`)).map((e) => ({ ...e, name: `${e.name} on index/*` })),
-        ...(await simulate('JOB#x', [...WEATHER_ONLY, ...NEVER], tableArn)),
-        ...(await simulate('JOB#x', TRANSACT, tableArn)),
+        ...(await simulate(['WEATHER#x'], NEVER, tableArn)),
+        ...(await simulate(['WEATHER#x'], ['dynamodb:Query'], `${tableArn}/index/*`)).map((e) => ({ ...e, name: `${e.name} on index/*` })),
+        ...(await simulate(['JOB#x'], [...WEATHER_ONLY, ...NEVER], tableArn)),
+        // A request with no key, and one with a weather key beside another
+        // key, must not pass as a weather request.
+        ...(await simulate([], WEATHER_ONLY, tableArn)),
+        ...(await simulate(['WEATHER#x', 'JOB#x'], WEATHER_ONLY, tableArn)),
       ];
     } catch (error) {
       if (!/^AccessDenied/.test(error.name)) throw error;
@@ -470,13 +540,29 @@ async function main() {
       ...denied.filter((e) => e.decision !== 'implicitDeny' && e.decision !== 'explicitDeny').map((e) => `${e.name}=${e.decision}`),
       ...denied.filter((e) => e.byOrganization).map((e) => `${e.name} was denied by the organization and not by the role`),
     ];
-    const count = (key) => denied.filter((e) => e.name.startsWith(key)).length;
+    const count = (group) => denied.filter((e) => e.group === group).length;
     return {
       pass: wrong.length === 0,
       detail: wrong.length === 0
-        ? `form=simulator context=LeadingKeys,RequestedRegion WEATHER#x allowed=${allowed.length} denied=${count('WEATHER#x')} JOB#x denied=${count('JOB#x')}`
+        ? `form=simulator context=LeadingKeys,RequestedRegion WEATHER#x allowed=${allowed.length} denied=${count('WEATHER#x')} ` +
+          `JOB#x denied=${count('JOB#x')} noKey denied=${count('noKey')} WEATHER#x+JOB#x denied=${count('WEATHER#x+JOB#x')}`
         : short(wrong.join('; ')),
     };
+  });
+
+  // ------------------------------------------------- the pool and the table
+
+  await check(22, "the pool's case rule for a sign-in address", async () => {
+    const pool = (await aws(['cognito-idp', 'describe-user-pool', '--user-pool-id', poolId]))?.UserPool;
+    const caseSensitive = pool?.UsernameConfiguration?.CaseSensitive;
+    return { pass: caseSensitive === false, detail: `caseSensitive=${short(caseSensitive ?? 'unset')}` };
+  });
+
+  await check(23, "the table's time to live", async () => {
+    const ttl = (await aws(['dynamodb', 'describe-time-to-live', '--table-name', tableName]))?.TimeToLiveDescription;
+    // DynamoDB answers ENABLING for a while after the stack turned it on.
+    const on = ['ENABLED', 'ENABLING'].includes(ttl?.TimeToLiveStatus);
+    return { pass: on && ttl?.AttributeName === 'ttl', detail: `status=${short(ttl?.TimeToLiveStatus)} attribute=${short(ttl?.AttributeName ?? 'none')}` };
   });
 
   // -------------------------------------------------------------------- perf
@@ -523,33 +609,7 @@ async function staticRoleCheck(roleArn, tableArn) {
     documents.push(answer?.PolicyVersion?.Document);
   }
 
-  const asList = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
-  const problems = [];
-  const dynamo = [];
-  for (const document of documents) {
-    if (document === null || typeof document !== 'object') {
-      problems.push('a policy could not be read');
-      continue;
-    }
-    for (const statement of asList(document.Statement)) {
-      const actions = asList(statement.Action).map((action) => String(action).toLowerCase());
-      if (statement.NotAction !== undefined) problems.push('a statement uses NotAction');
-      if (actions.includes('*') || actions.includes('dynamodb:*')) problems.push('a statement allows every action');
-      if (actions.some((action) => action.startsWith('dynamodb:'))) dynamo.push(statement);
-    }
-  }
-  if (dynamo.length !== 1) {
-    problems.push(`${dynamo.length} statements name a DynamoDB action, and exactly one may`);
-  } else {
-    const [statement] = dynamo;
-    const actions = asList(statement.Action).map(String).sort();
-    const keys = asList(statement.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys']);
-    if (statement.Effect !== 'Allow') problems.push('the DynamoDB statement is not an Allow');
-    if (JSON.stringify(actions) !== JSON.stringify([...WEATHER_ONLY].sort())) problems.push('the DynamoDB statement allows more than GetItem and PutItem');
-    if (JSON.stringify(asList(statement.Resource)) !== JSON.stringify([tableArn])) problems.push('the DynamoDB statement is not on the table alone');
-    if (JSON.stringify(keys) !== JSON.stringify(['WEATHER#*'])) problems.push('the DynamoDB statement is not limited to WEATHER#* keys');
-    if (Object.keys(statement.Condition ?? {}).length !== 1) problems.push('the DynamoDB statement has another condition');
-  }
+  const problems = assistRoleProblems(documents, tableArn);
   return {
     pass: problems.length === 0,
     label: 'static',

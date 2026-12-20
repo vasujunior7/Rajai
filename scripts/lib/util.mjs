@@ -61,3 +61,10 @@ export async function withCleanup(work, cleanup, report) {
   await cleanup();
   return result;
 }
+
+// A four-digit code that is not `code`: the next one, and 0000 after 9999. The
+// smoke script sends it as the wrong handoff code.
+export function wrongCode(code) {
+  if (typeof code !== 'string' || !/^\d{4}$/.test(code)) throw new Error('wrongCode: a code has four digits');
+  return String((Number(code) + 1) % 10000).padStart(4, '0');
+}

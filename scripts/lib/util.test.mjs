@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { decodeJwtPayload, mask, percentile, withCleanup } from './util.mjs';
+import { decodeJwtPayload, mask, percentile, withCleanup, wrongCode } from './util.mjs';
 
 const oneToTwenty = Array.from({ length: 20 }, (_, i) => i + 1);
 const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -118,4 +118,23 @@ test('withCleanup throws the error of the cleanup when the work passed', async (
   const reported = [];
   await assert.rejects(withCleanup(async () => 0, async () => { throw named('Cleanup'); }, (error) => reported.push(error.name)), { name: 'Cleanup' });
   assert.deepEqual(reported, []);
+});
+
+test('wrongCode gives the next code, and 0000 after 9999', () => {
+  assert.equal(wrongCode('0000'), '0001');
+  assert.equal(wrongCode('0041'), '0042');
+  assert.equal(wrongCode('9999'), '0000');
+});
+
+test('wrongCode never gives the code that it was given', () => {
+  for (const code of ['0000', '0009', '0999', '4821', '9998', '9999']) {
+    assert.notEqual(wrongCode(code), code);
+    assert.match(wrongCode(code), /^\d{4}$/);
+  }
+});
+
+test('wrongCode refuses a text that is not four digits', () => {
+  for (const code of ['482', '48211', '48a1', '', ' 482', 4821, undefined]) {
+    assert.throws(() => wrongCode(code), /four digits/, String(code));
+  }
 });

@@ -13,6 +13,9 @@ import { renderScreen } from './render';
 const open = { ...job, deadline: new Date(Date.now() + 42 * 60_000).toISOString() };
 const board = () => vi.fn<typeof globalThis.fetch>(async () => json(200, { jobs: [open], nextCursor: null }));
 const queries = (fetch: ReturnType<typeof board>) => fetch.mock.calls.map(([input]) => new URL(String(input)).search);
+/** The board reads only. The board route also reads the weather, which has its own tests. */
+const jobReads = (fetch: ReturnType<typeof board>) =>
+  fetch.mock.calls.map(([input]) => new URL(String(input))).filter((url) => url.pathname === '/v1/jobs').map((url) => url.search);
 
 type Lookup = (found: (position: { coords: { latitude: number; longitude: number } }) => void, failed: (error: { code: number }) => void) => void;
 
@@ -107,7 +110,8 @@ describe('the one question about the place', () => {
     fetch.mockClear();
     act(() => notify(meera));
     expect(await screen.findByRole('heading', question)).toBeInTheDocument();
-    await waitFor(() => expect(queries(fetch)).toEqual(['']));
+    await waitFor(() => expect(jobReads(fetch)).toEqual(['']));
+    expect(queries(fetch).every((query) => query === '')).toBe(true);
 
     act(() => notify(ravi));
     expect(await screen.findByText('Nearest jobs first, from your rough spot.')).toBeInTheDocument();
@@ -119,7 +123,8 @@ describe('the one question about the place', () => {
     fetch.mockClear();
     await userEvent.click(screen.getByRole('button', { name: 'Sign back in' }));
     expect(await screen.findByRole('heading', question)).toBeInTheDocument();
-    await waitFor(() => expect(queries(fetch)).toEqual(['']));
+    await waitFor(() => expect(jobReads(fetch)).toEqual(['']));
+    expect(queries(fetch).every((query) => query === '')).toBe(true);
 
     let found!: Parameters<Lookup>[0];
     browserFinds((onFound) => { found = onFound; });

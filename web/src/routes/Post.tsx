@@ -1,13 +1,17 @@
 import { Screen } from '../components/Screen';
-import { PostForm } from '../post/PostForm';
+import { DUE, PostForm } from '../post/PostForm';
 import { usePostForm } from '../post/usePostForm';
+import { SentenceBox } from '../sentence/SentenceBox';
+import { useSentenceMarks } from '../sentence/useSentenceMarks';
 
 /** `/post`: say what you need, where it is and what you will pay, and the job is on the board. */
 export function Component() {
   const form = usePostForm();
+  const { marked, mark } = useSentenceMarks();
   return (
     <Screen title="Post a job">
-      <PostForm form={form} />
+      <SentenceBox deadlines={DUE} onFill={(patch) => { form.fill(patch); mark(patch); }} />
+      <PostForm form={form} marked={marked} />
     </Screen>
   );
 }

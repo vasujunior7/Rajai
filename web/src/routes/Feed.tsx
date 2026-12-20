@@ -1,4 +1,5 @@
-import { isExpired } from '@oddjobs/contracts';
+import { isExpired, type Point } from '@oddjobs/contracts';
+import type { ComponentType } from 'react';
 
 import { errorSentence } from '../api/client';
 import { useViewer } from '../app/context';
@@ -13,9 +14,15 @@ import { useBoard } from '../feed/useBoard';
 import { useNow } from '../feed/useNow';
 import { PlaceAsk } from '../place/PlaceAsk';
 import { usePlace } from '../place/usePlace';
+import { weatherPlaceKey } from '../weather/readings';
+import { WeatherStrip } from '../weather/WeatherStrip';
+
+export function BoardRoute() {
+  return <Component Weather={WeatherStrip} />;
+}
 
 /** `/`: the open jobs of the person's board, nearest first when they shared a place. */
-export function Component() {
+export function Component({ Weather }: { Weather?: ComponentType<{ place: Point | undefined }> } = {}) {
   const where = usePlace(useViewer().sub);
   const { state, stale, reload, more, loadingMore } = useBoard(where.place);
   // A job leaves the board at its deadline, also between two reads.
@@ -35,6 +42,7 @@ export function Component() {
         )}
       </h1>
       <PlaceAsk where={where} />
+      {Weather !== undefined && <Weather key={weatherPlaceKey(where.place)} place={where.place} />}
       {state.status === 'loading' && <Loading label="Loading jobs" />}
       {state.status === 'error' && <Banner onRetry={reload}>{errorSentence(state.error)}</Banner>}
       {stale && (

@@ -12,14 +12,15 @@ import { useNow } from '../feed/useNow';
 import { KIND_LABEL } from '../lib/format';
 import { log } from '../lib/log';
 import { usePlace } from '../place/usePlace';
-import { checkPost, isField, type Field, type FieldErrors } from './check';
+import { ColdOffer } from '../weather/ColdOffer';
+import { checkPost, isField, type Field, type FieldErrors, type PostValues } from './check';
 import { Choices } from './Choices';
 import './post.css';
 import type { PostFormState } from './usePostForm';
 
 const KINDS = (['FETCH', 'BORROW', 'OTHER'] as const).map((value) => ({ value, label: KIND_LABEL[value] }));
 
-const DUE = [
+export const DUE = [
   { value: 30, label: '30 min' },
   { value: 60, label: '1 hour' },
   { value: 120, label: '2 hours' },
@@ -44,7 +45,7 @@ function fieldErrors(error: ApiError): FieldErrors | undefined {
 }
 
 /** The form that posts a job. It sends nothing while a field is wrong, and opens the new job once it is posted. */
-export function PostForm({ form }: { form: PostFormState }) {
+export function PostForm({ form, marked }: { form: PostFormState; marked: Partial<PostValues> }) {
   const { values, fill, refused, refuse } = form;
   const api = useApi();
   const navigate = useNavigate();
@@ -97,18 +98,20 @@ export function PostForm({ form }: { form: PostFormState }) {
     setWrongAt((count) => count + 1);
   }
 
+  const wasFilled = (field: keyof PostValues) => (marked[field] === values[field] ? true : undefined);
   const placeError = errors.lat ?? errors.lon;
   const example = EXAMPLE[values.kind];
   const closes = clock.format(new Date(now.getTime() + values.dueInMinutes * 60_000));
 
   return (
     <form className="rj-post" ref={formElement} onSubmit={submit} noValidate>
-      <div className="rj-patch rj-post__patch">
+      <div className="rj-patch rj-post__patch" data-sentence-kind={wasFilled('kind')}>
         <Choices legend="What kind of job?" options={KINDS} value={values.kind} onChange={(kind) => fill({ kind })} error={errors.kind} />
         <TextField
           label="What do you need?"
           placeholder={example.title}
           value={values.title}
+          data-sentence-filled={wasFilled('title')}
           onChange={(event) => fill({ title: event.target.value })}
           error={errors.title}
           autoComplete="off"
@@ -129,6 +132,7 @@ export function PostForm({ form }: { form: PostFormState }) {
           label="Where from?"
           placeholder={example.pickup}
           value={values.pickup}
+          data-sentence-filled={wasFilled('pickup')}
           onChange={(event) => fill({ pickup: event.target.value })}
           error={errors.pickup}
           autoComplete="off"
@@ -139,6 +143,7 @@ export function PostForm({ form }: { form: PostFormState }) {
           hint="Your hostel or block. Everyone on the board sees this."
           placeholder="BH-3"
           value={values.dropArea}
+          data-sentence-filled={wasFilled('dropArea')}
           onChange={(event) => fill({ dropArea: event.target.value })}
           error={errors.dropArea}
           autoComplete="off"
@@ -156,7 +161,7 @@ export function PostForm({ form }: { form: PostFormState }) {
         />
       </div>
 
-      <div className="rj-patch rj-post__patch">
+      <div className="rj-patch rj-post__patch" data-sentence-deadline={wasFilled('dueInMinutes')}>
         <TextField
           label="What will you pay?"
           hint="Whole rupees, up to 500. Type 0 to ask a favour."
@@ -164,11 +169,13 @@ export function PostForm({ form }: { form: PostFormState }) {
           inputMode="numeric"
           placeholder="40"
           value={values.price}
+          data-sentence-filled={wasFilled('price')}
           onChange={(event) => fill({ price: event.target.value })}
           error={errors.listedPrice}
           autoComplete="off"
           enterKeyHint="done"
         />
+        <ColdOffer place={place} price={values.price} onPrice={(price) => fill({ price })} />
         <Choices
           legend="By when?"
           hint={`The job closes at ${closes}.`}

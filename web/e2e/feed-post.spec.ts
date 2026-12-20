@@ -92,7 +92,7 @@ test('the board asks once about the place, and shows distances only after a yes'
 
   const question = page.getByRole('region', { name: 'See the jobs nearest to you first' });
   await expect(question).toContainText('about a kilometre wide, and never your exact place');
-  await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
+  await expect(page.getByRole('main').locator('a[href^="/jobs/"]').first()).toBeVisible();
   await expectTouchTargets(page);
   await shot(page, 'place-question');
 
@@ -104,7 +104,7 @@ test('the board asks once about the place, and shows distances only after a yes'
   await page.getByRole('button', { name: 'Change' }).click();
   await page.getByRole('button', { name: 'Use my place' }).click();
   await expect(page.getByText('Nearest jobs first, from your rough spot.')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link').first()).toContainText('km away');
+  await expect(page.getByRole('main').locator('a[href^="/jobs/"]').first()).toContainText('km away');
   await expectTouchTargets(page);
   await shot(page, 'board-with-place');
 

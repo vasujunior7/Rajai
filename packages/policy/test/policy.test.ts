@@ -253,6 +253,8 @@ const BLOCK_ROWS: readonly (readonly [number, string, PolicyCategory, string])[]
   [29, 'mark, my attendance', 'PROXY', 'A term still matches across a list mark, rule 6'],
   [30, 'water/gun and chips', 'WEAPONS', 'A slash is a list mark'],
   [31, 'weed killer and a pistol', 'WEAPONS', 'The allow phrase takes its `weed` out, so the later term decides'],
+  [32, 'tape • gun with ammo • a torch', 'WEAPONS', 'A bullet is a list mark'],
+  [33, 'water、pistol with bullets', 'WEAPONS', 'An ideographic comma is a list mark'],
 ];
 
 // Appendix A, second table: [#, text, what the row pins]
@@ -379,8 +381,8 @@ describe('terms.ts holds the plan table', () => {
 });
 
 describe('appendix A, first table: refused with the category shown', () => {
-  it('holds all 31 rows, numbered in order', () => {
-    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 31 }, (_, i) => i + 1));
+  it('holds all 33 rows, numbered in order', () => {
+    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 33 }, (_, i) => i + 1));
   });
 
   for (const [n, text, category, pins] of BLOCK_ROWS) {
@@ -519,12 +521,12 @@ describe('rule 5: allow phrases', () => {
 });
 
 describe('rules 1 and 5: list marks and segments', () => {
-  // Rule 1 names twelve list marks. The line break is any of seven characters.
-  const LIST_MARKS: readonly string[] = [',', ';', ':', '.', '?', '!', '&', '+', '/', '|', '।'];
+  // Rule 1 names fifteen list marks. The line break is any of seven characters.
+  const LIST_MARKS: readonly string[] = [',', ';', ':', '.', '?', '!', '&', '+', '/', '|', '।', '•', '‣', '、'];
   const LINE_BREAKS: readonly string[] = ['\n', '\r', '\r\n', '\u000B', '\u000C', '\u0085', '\u2028', '\u2029'];
 
-  it('holds the eleven marks and the line breaks to try', () => {
-    expect(LIST_MARKS).toHaveLength(11);
+  it('holds the fourteen marks and the line breaks to try', () => {
+    expect(LIST_MARKS).toHaveLength(14);
     expect(LINE_BREAKS).toHaveLength(8);
   });
 

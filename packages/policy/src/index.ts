@@ -20,8 +20,9 @@ const THREE_OR_MORE_OF_ONE_LETTER = /(\p{L})\1{2,}/gu;
 const TWO_OR_MORE_OF_ONE_LETTER = /(\p{L})\1+/gu;
 // A keycap digit is the digit, then U+FE0F, then U+20E3. Both are marks, so they would stay inside the token.
 const KEYCAP_CHARACTERS = /[\uFE0F\u20E3]/gu;
-// The list marks of rule 1: , ; : . ? ! & + / | the danda, and the line breaks U+000A to U+000D, U+0085, U+2028, U+2029.
-const LIST_MARK = /[,;:.?!&+\/|\u0964\u000A-\u000D\u0085\u2028\u2029]/u;
+// The list marks of rule 1: , ; : . ? ! & + / | the danda, the bullets U+2022 and U+2023, the ideographic comma U+3001,
+// and the line breaks U+000A to U+000D, U+0085, U+2028, U+2029.
+const LIST_MARK = /[,;:.?!&+\/|\u0964\u2022\u2023\u3001\u000A-\u000D\u0085\u2028\u2029]/u;
 
 // Rule 1. One list of tokens for each segment of the text.
 function tokenize(text: string): string[][] {

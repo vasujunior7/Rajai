@@ -40,6 +40,9 @@ export type LogLine =
       requestId?: string;
     }
   | { event: 'load.stale_result'; readSequence: number; appliedSequence: number }
+  | { event: 'weather.read'; outcome: 'cold' | 'mild' | 'failed'; code?: ErrorCode; requestId?: string }
+  | { event: 'weather.tip'; outcome: 'added' }
+  | { event: 'sentence.parse'; outcome: 'filled' | 'blocked' | 'failed'; fields?: number; chooseDeadline?: boolean; code?: ErrorCode; requestId?: string }
   | { event: 'auth.change'; mode: 'amplify' | 'mock'; signedIn: boolean }
   /** The board, when what it shows changes kind. Not at each poll. `stale` is a refresh that failed. */
   | { event: 'feed.state'; state: 'ready' | 'stale' | 'error'; jobs: number; pages: number; withPlace: boolean }

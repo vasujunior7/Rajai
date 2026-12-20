@@ -1,9 +1,12 @@
 import { ulid } from 'ulid';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BadCursor, FEED_PAGE_SIZE, type Store, type StoredJob } from '../../src/store/store';
 import { aJob, anOffer } from '../fixtures';
 
 const minute = (n: number) => new Date(Date.UTC(2026, 11, 20, 6, n)).toISOString();
+
+/** The feed and `mine` read indexes, which a real table fills a moment after the write. */
+const settled = (check: () => Promise<void>) => vi.waitFor(check, { timeout: 4_000, interval: 50 });
 
 /**
  * What `Store` promises, for any store. Every test makes its own job ids, boards and users, so the
@@ -277,8 +280,8 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         const taken = aJob({ jobId: ulid(), campus: board, createdAt: minute(4), status: 'ASSIGNED', runnerId: 'runner-a' });
         const elsewhere = aJob({ jobId: ulid(), campus: other, createdAt: minute(5) });
         for (const stored of [expired, taken, newest, elsewhere, older]) await store.createJob(stored);
-        expect(await store.feedPage(board)).toEqual({ jobs: [newest, expired, older] });
-        expect(await store.feedPage(other)).toEqual({ jobs: [elsewhere] });
+        await settled(async () => expect(await store.feedPage(board)).toEqual({ jobs: [newest, expired, older] }));
+        await settled(async () => expect(await store.feedPage(other)).toEqual({ jobs: [elsewhere] }));
         expect(await store.feedPage(`board-${ulid()}`)).toEqual({ jobs: [] });
       });
 
@@ -287,12 +290,13 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         const board = `board-${ulid()}`;
         const stored = aJob({ jobId: ulid(), campus: board });
         await store.createJob(stored);
+        await settled(async () => expect((await store.feedPage(board)).jobs).toEqual([stored]));
         const assigned = aJob({ ...stored.job, status: 'ASSIGNED', runnerId: 'runner-a', version: 2 });
         expect(await store.writeJob(assigned, 1)).toBe('ok');
-        expect((await store.feedPage(board)).jobs).toEqual([]);
+        await settled(async () => expect((await store.feedPage(board)).jobs).toEqual([]));
         const released = aJob({ ...stored.job, version: 3 });
         expect(await store.writeJob(released, 2)).toBe('ok');
-        expect((await store.feedPage(board)).jobs).toEqual([released]);
+        await settled(async () => expect((await store.feedPage(board)).jobs).toEqual([released]));
       });
 
       it('pages with a cursor: a full page, then the rest, each job once and newest first', async () => {
@@ -307,13 +311,15 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         const key = ({ job }: StoredJob) => `${job.createdAt}#${job.jobId}`;
         const newestFirst = [...all].sort((a, b) => (key(a) < key(b) ? 1 : -1)).map((s) => s.job.jobId);
 
-        const first = await store.feedPage(board);
-        expect(first.jobs).toHaveLength(FEED_PAGE_SIZE);
-        expect(typeof first.nextCursor).toBe('string');
-        const second = await store.feedPage(board, first.nextCursor);
-        expect(second.jobs).toHaveLength(3);
-        expect(second.nextCursor).toBeUndefined();
-        expect([...first.jobs, ...second.jobs].map((s) => s.job.jobId)).toEqual(newestFirst);
+        await settled(async () => {
+          const first = await store.feedPage(board);
+          expect(first.jobs).toHaveLength(FEED_PAGE_SIZE);
+          expect(typeof first.nextCursor).toBe('string');
+          const second = await store.feedPage(board, first.nextCursor);
+          expect(second.jobs).toHaveLength(3);
+          expect(second.nextCursor).toBeUndefined();
+          expect([...first.jobs, ...second.jobs].map((s) => s.job.jobId)).toEqual(newestFirst);
+        });
       });
 
       it('rejects a cursor that it did not issue with BadCursor', async () => {
@@ -336,11 +342,13 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         await store.createOffer(offer);
         await store.createOffer(anOffer({ jobId: offeredOn.job.jobId, runnerId: them }));
 
-        expect(await store.mine(me)).toEqual({
-          posted: [posted.job],
-          running: [running.job],
-          offered: [{ job: offeredOn.job, offer }],
-        });
+        await settled(async () =>
+          expect(await store.mine(me)).toEqual({
+            posted: [posted.job],
+            running: [running.job],
+            offered: [{ job: offeredOn.job, offer }],
+          }),
+        );
         expect(await store.mine(`user-${ulid()}`)).toEqual({ posted: [], running: [], offered: [] });
       });
 
@@ -359,13 +367,15 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         await store.createOffer(offerOld);
         await store.createOffer(offerNew);
 
-        const mine = await store.mine(me);
-        expect(mine.posted).toEqual([postedNew.job, postedOld.job]);
-        expect(mine.running).toEqual([ranNew.job, ranOld.job]);
-        expect(mine.offered).toEqual([
-          { job: jobB.job, offer: offerNew },
-          { job: jobA.job, offer: offerOld },
-        ]);
+        await settled(async () => {
+          const mine = await store.mine(me);
+          expect(mine.posted).toEqual([postedNew.job, postedOld.job]);
+          expect(mine.running).toEqual([ranNew.job, ranOld.job]);
+          expect(mine.offered).toEqual([
+            { job: jobB.job, offer: offerNew },
+            { job: jobA.job, offer: offerOld },
+          ]);
+        });
       });
 
       it('follows the runner of a job: in running once assigned, out of it once released', async () => {
@@ -376,10 +386,10 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         expect((await store.mine(me)).running).toEqual([]);
         const assigned = aJob({ ...stored.job, status: 'ASSIGNED', runnerId: me, version: 2, updatedAt: minute(5) });
         await store.writeJob(assigned, 1);
-        expect((await store.mine(me)).running).toEqual([assigned.job]);
+        await settled(async () => expect((await store.mine(me)).running).toEqual([assigned.job]));
         const { runnerId: _gone, ...open } = assigned.job;
         await store.writeJob(aJob({ ...open, status: 'OPEN', version: 3 }), 2);
-        expect((await store.mine(me)).running).toEqual([]);
+        await settled(async () => expect((await store.mine(me)).running).toEqual([]));
       });
 
       it('shows the latest state of an offer and of its job', async () => {
@@ -392,9 +402,11 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         const nextJob = aJob({ ...stored.job, status: 'ASSIGNED', runnerId: me, version: 2 });
         const nextOffer = anOffer({ ...offer, status: 'ACCEPTED', version: 2 });
         await store.writeJobAndOffer(nextJob, 1, nextOffer, 1);
-        const mine = await store.mine(me);
-        expect(mine.offered).toEqual([{ job: nextJob.job, offer: nextOffer }]);
-        expect(mine.running).toEqual([nextJob.job]);
+        await settled(async () => {
+          const mine = await store.mine(me);
+          expect(mine.offered).toEqual([{ job: nextJob.job, offer: nextOffer }]);
+          expect(mine.running).toEqual([nextJob.job]);
+        });
       });
     });
   });

@@ -47,9 +47,11 @@ export interface Store {
   /**
    * One page of the open jobs of a board, newest `createdAt` first and at most `FEED_PAGE_SIZE`.
    * Expired jobs are still in it. `nextCursor` is absent on the last page. A cursor that this
-   * store did not issue rejects with `BadCursor`.
+   * store did not issue rejects with `BadCursor`. Read from an index, so it can trail a write by
+   * a moment.
    */
   feedPage(campus: string, cursor?: string): Promise<{ jobs: StoredJob[]; nextCursor?: string }>;
+  /** Read from indexes, so it can trail a write by a moment. */
   mine(userId: string): Promise<Mine>;
   /** Replaces the job when the stored version is `expectVersion`. A job that is not there is a conflict. */
   writeJob(next: StoredJob, expectVersion: number): Promise<'ok' | 'conflict'>;

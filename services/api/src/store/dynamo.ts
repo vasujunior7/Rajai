@@ -109,10 +109,11 @@ export class DynamoStore implements Store {
         ...(cursor === undefined ? {} : { ExclusiveStartKey: feedStartKey(campus, cursor) }),
       }),
     );
-    const jobs = (page.Items ?? []).slice(0, FEED_PAGE_SIZE).map(storedFromItem);
+    const items = page.Items ?? [];
+    const jobs = items.slice(0, FEED_PAGE_SIZE).map(storedFromItem);
     const last = jobs.at(-1);
-    if (page.LastEvaluatedKey === undefined || !last) return { jobs };
-    return { jobs, nextCursor: writeCursor(feedSortKey(last.job)) };
+    const after = items.length > FEED_PAGE_SIZE && last ? feedSortKey(last.job) : page.LastEvaluatedKey?.GSI1SK;
+    return typeof after === 'string' ? { jobs, nextCursor: writeCursor(after) } : { jobs };
   }
 
   async mine(userId: string): Promise<Mine> {

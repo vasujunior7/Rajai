@@ -12,7 +12,7 @@ import {
 } from '@oddjobs/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { encodeToken } from '../src/auth';
-import { ASHA, MEERA, RAVI } from '../src/personas';
+import { ASHA, MEERA, RAVI, SAM } from '../src/personas';
 import { minutesAfter, parsed, refused, Sim, wrongCode } from './helpers';
 
 let sim: Sim;
@@ -157,6 +157,29 @@ describe('GET /v1/jobs/{jobId}', () => {
 
   it('answers 404 NOT_FOUND for a job that does not exist', () => {
     refused(sim.get('/v1/jobs/01JFNOSUCHJOB0000000000000', ASHA), 404, 'NOT_FOUND');
+  });
+});
+
+describe('jobs on another board', () => {
+  it('returns NOT_FOUND for the job detail', () => {
+    const job = sim.postJob(ASHA);
+    refused(sim.get(`/v1/jobs/${job.jobId}`, SAM), 404, 'NOT_FOUND');
+  });
+
+  it.each(['claim', 'offers', 'pickup', 'handoff', 'release', 'cancel'])(
+    'returns NOT_FOUND for %s and leaves the job alone',
+    (move) => {
+      const job = sim.postJob(ASHA);
+      refused(sim.post(`/v1/jobs/${job.jobId}/${move}`, SAM, { price: 25, note: '', code: '1234' }), 404, 'NOT_FOUND');
+      expect(sim.stored(job.jobId)).toEqual(job);
+      expect(sim.state.offers.size).toBe(0);
+    },
+  );
+
+  it('returns NOT_FOUND for an offer thread on the other board', () => {
+    const job = sim.postJob(ASHA);
+    const offer = sim.offer(job.jobId, RAVI);
+    refused(sim.counter(job.jobId, RAVI, SAM, 25, offer.version), 404, 'NOT_FOUND');
   });
 });
 

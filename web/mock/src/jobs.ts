@@ -28,6 +28,10 @@ export const jobCurrent = (job: Job) => ({ status: job.status, version: job.vers
 export function jobOr404(ctx: Ctx): Job {
   const job = ctx.state.jobs.get(param(ctx, 'jobId'));
   if (job === undefined) throw new Refusal('NOT_FOUND');
+  if (job.campus !== ctx.caller.board) {
+    ctx.events.push({ event: 'job.board_mismatch', jobId: job.jobId });
+    throw new Refusal('NOT_FOUND');
+  }
   return job;
 }
 

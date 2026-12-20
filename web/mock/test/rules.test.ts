@@ -275,7 +275,7 @@ describe('what a viewer sees', () => {
     expect(offers(ASHA)).toEqual([RAVI.sub, MEERA.sub]);
     expect(offers(RAVI)).toEqual([RAVI.sub]);
     expect(offers(MEERA)).toEqual([MEERA.sub]);
-    expect(offers(SAM)).toEqual([]);
+    refused(sim.get(`/v1/jobs/${job.jobId}`, SAM), 404, 'NOT_FOUND');
   });
 });
 

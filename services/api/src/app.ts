@@ -1,4 +1,4 @@
-import { readCaller, type Caller } from './auth';
+import { readCaller, type Boards, type Caller } from './auth';
 import type { ApiEvent } from './event';
 import { ApiError, errorResponse, json, type HttpResponse } from './http';
 import { createLog, type Log, type Write } from './log';
@@ -6,6 +6,7 @@ import { matchRoute, type RouteKey } from './router';
 
 export interface Deps {
   stage: string;
+  boards: Boards;
   write: Write;
 }
 
@@ -25,6 +26,12 @@ export type Routes = Partial<Record<Exclude<RouteKey, 'health'>, RouteHandler>>;
 const notImplemented: RouteHandler = async () => {
   throw new ApiError('INTERNAL', { status: 501, message: 'api: not implemented' });
 };
+
+/** Where an error was thrown. The message is left out, because it can quote a request body. */
+function thrownAt(err: Error): string {
+  const frame = err.stack?.split('\n').find((line) => /^\s+at /.test(line));
+  return frame ? frame.trim() : 'unknown';
+}
 
 function readBody(event: ApiEvent): unknown {
   if (event.body === undefined || event.body === '') return undefined;
@@ -51,7 +58,7 @@ export function createHandler(deps: Deps, routes: Routes = {}) {
       if (match.key === 'health') {
         res = json(200, { ok: true, stage: deps.stage });
       } else {
-        const caller = readCaller(event);
+        const caller = readCaller(event, deps.boards, (name, fields) => log(name, { route, ...fields }));
         const handler = routes[match.key] ?? notImplemented;
         res = await handler({
           caller,
@@ -66,7 +73,7 @@ export function createHandler(deps: Deps, routes: Routes = {}) {
         res = errorResponse(err, requestId);
       } else {
         const e = err instanceof Error ? err : new Error(String(err));
-        log('http.error', { route, errorName: e.name, errorMessage: e.message });
+        log('http.error', { route, errorName: e.name, at: thrownAt(e) });
         res = errorResponse(new ApiError('INTERNAL'), requestId);
       }
     }

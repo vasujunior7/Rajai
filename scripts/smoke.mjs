@@ -13,7 +13,9 @@
 //
 // lib/smoke-steps.mjs holds the steps and lib/verdicts.mjs their pass rules.
 // This file reads the stack, signs the users in and sends the requests. A
-// token and a password stay in memory and never reach a line.
+// token and a password stay in memory and never reach a line. A line holds
+// fixed texts, counts, the kind of an error and a commit hash, and never the
+// text of an error or a value that the API or the AWS CLI chose.
 
 import { execFile } from 'node:child_process';
 import path from 'node:path';
@@ -21,12 +23,12 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveProfile } from './lib/aws.mjs';
 import { signIn } from './lib/cognito.mjs';
-import { parseStage } from './lib/guards.mjs';
+import { Stop } from './lib/proc.mjs';
 import { runSteps, STEPS } from './lib/smoke-steps.mjs';
 import { stack } from './lib/stack.mjs';
-import { mask, percentile } from './lib/util.mjs';
+import { commitHash, errorName, percentile } from './lib/util.mjs';
 import { tally } from './lib/verdicts.mjs';
-import { ensureUsers } from './seed.mjs';
+import { ensureUsers, problemOf, stageOf } from './seed.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HTTP_TIMEOUT_MS = 15_000;
@@ -39,27 +41,26 @@ const print = (line) => process.stdout.write(`${line}\n`);
 function localCommit() {
   return new Promise((resolve) => {
     execFile('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true }, (error, stdout) => {
-      resolve(error ? 'unknown' : stdout.trim());
+      resolve(commitHash(error ? undefined : stdout.trim()));
     });
   });
 }
 
 async function main() {
-  const argv = process.argv.slice(2);
-  if (argv.length !== 2 || argv[0] !== '--stage') throw new Error('usage: node scripts/smoke.mjs --stage <stage>');
-  const { stage } = parseStage(argv[1]);
+  const stage = stageOf(process.argv.slice(2), 'smoke.mjs');
 
   const { region } = await resolveProfile();
   const deployed = await stack(stage);
-  if (deployed === undefined) throw new Error(`the stack of stage ${stage} does not exist`);
+  if (deployed === undefined) throw new Stop(`the stack of stage ${stage} does not exist`);
   const { ApiUrl: apiUrl, UserPoolId: poolId, UserPoolClientId: clientId } = deployed.outputs;
-  if (!apiUrl || !poolId || !clientId) throw new Error('the stack lacks one of ApiUrl, UserPoolId and UserPoolClientId');
+  if (!apiUrl || !poolId || !clientId) throw new Stop('the stack lacks one of ApiUrl, UserPoolId and UserPoolClientId');
 
-  // A commit goes out as it is. mask() would cut a run of 12 digits out of it.
-  const build = deployed.params.BuildSha;
+  // A stack parameter is a text that someone typed, so it goes out only when
+  // it has the form of a commit hash.
+  const build = commitHash(deployed.params.BuildSha);
   const commit = await localCommit();
   print(`smoke stage=${stage} region=${region} build=${build} commit=${commit}`);
-  if (build !== commit) print('WARN the stack was not built from the local commit, so this run judges that build and not this checkout');
+  if (build === 'unknown' || build !== commit) print('WARN the stack was not built from the local commit, so this run judges that build and not this checkout');
 
   // Each of the eleven is { idToken, accessToken, sub }.
   let people;
@@ -71,8 +72,8 @@ async function main() {
     people = { poster, runners };
     print(`smoke users=${users.length} created=${created} signedIn=${users.length} ms=${Date.now() - signInStarted}`);
   } catch (error) {
-    signInProblem = `the sign-in gave no tokens (${mask(error?.name ?? 'Error')})`;
-    print(`WARN ${signInProblem} message=${mask(error?.message ?? '').slice(0, 200)}`);
+    signInProblem = `the sign-in gave no tokens (${errorName(error)})`;
+    print(`WARN ${signInProblem}`);
     if (error?.name === 'NotAuthorizedException') {
       print('WARN another smoke run reset a password during this sign-in. Run again, one run per stack at a time');
     }
@@ -104,7 +105,7 @@ async function main() {
     }
   };
 
-  const passed = await runSteps({ call, people, signInProblem, print });
+  const passed = await runSteps({ call, people, signInProblem, stage, print });
 
   if (people === undefined) {
     print(`PERF GET /v1/jobs n=0 of ${PERF_CALLS} box=fail, because ${signInProblem}`);
@@ -133,7 +134,7 @@ async function main() {
 main().then(
   (failures) => process.exit(failures),
   (error) => {
-    print(`FAIL 00 the smoke run could not start: ${mask(error?.name ?? 'Error')}: ${mask(error?.message ?? '').slice(0, 200)}`);
+    print(`FAIL 00 the smoke run could not start: ${problemOf(error)}`);
     print(`SUMMARY 0 of ${STEPS} passed`);
     process.exit(STEPS);
   },

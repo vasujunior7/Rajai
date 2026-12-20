@@ -10,7 +10,7 @@
 // Checks 11 and 12 follow the stage's SignUpMode parameter. On a closed stage
 // the trigger must refuse an address outside the college, and on an open
 // stage it must take that address as a guest. The probe deletes every user
-// that it made, also when a check fails.
+// that it made, also when a check fails, and no user that it did not make.
 //
 // It prints only fields that it names. A token, a password and the address of
 // a real user never reach the output.
@@ -18,11 +18,11 @@
 import { randomBytes } from 'node:crypto';
 
 import { aws, resolveProfile } from './lib/aws.mjs';
-import { ensureUser, randomPassword, removeUser, signIn, signInWithPassword } from './lib/cognito.mjs';
+import { ensureUser, ownUsers, randomPassword, removeUser, signIn, signInWithPassword } from './lib/cognito.mjs';
 import { parseReady, parseStage, SMOKE_DOMAIN } from './lib/guards.mjs';
-import { assistRoleProblems, guestSignUpProblems, WEATHER_ONLY } from './lib/probe-rules.mjs';
+import { assistRoleProblems, guestSignUpProblems, guestTokenProblems, WEATHER_ONLY } from './lib/probe-rules.mjs';
 import { stack, stackResources } from './lib/stack.mjs';
-import { mask, percentile } from './lib/util.mjs';
+import { decodeJwtPayload, mask, percentile, withCleanup } from './lib/util.mjs';
 
 const LOCAL_ORIGIN = 'http://localhost:5173';
 const EVIL_ORIGIN = 'https://evil.example';
@@ -110,13 +110,19 @@ async function main() {
     print('SUMMARY 0 of 1 checks passed');
     return 1;
   }
-  try {
-    return await runChecks(options, deployed);
-  } finally {
-    // Only the probe uses this address, so the run that needed the user
-    // removes it, also when a step outside a check threw.
-    await removeUser(deployed.outputs.UserPoolId, PROBE_USER);
-  }
+  // PROBE_USER is a fixed address that only the probe uses, and the smoke
+  // domain cannot sign up in public. So a user at that address is the probe's
+  // own, also when a run that was killed left it there, and this removal is
+  // what clears it. A stack with no pool has no such user.
+  const poolId = deployed.outputs.UserPoolId;
+  const removeProbeUser = async () => {
+    if (poolId !== undefined) await removeUser(poolId, PROBE_USER);
+  };
+  return withCleanup(
+    () => runChecks(options, deployed),
+    removeProbeUser,
+    (error) => print(`WARN the probe user was not removed  error=${mask(error?.name ?? 'Error')}`),
+  );
 }
 
 async function runChecks({ stage, prod, webRequired, ready }, deployed) {
@@ -282,31 +288,39 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
       throw error;
     }
   };
-  // Every check that asks the pool for a user runs through this, so that the
-  // user is gone after the check passed, failed or threw.
-  const thenRemove = async (email, work) => {
+  const own = ownUsers((email) => removeUser(poolId, email));
+  // Every check that asks the pool for a user runs through this, so that a
+  // user of this run is gone after the check passed, failed or threw. An
+  // address that already has a user fails the check, and that user stays.
+  const withOwnUser = async (email, work) => {
     try {
-      return await work();
-    } finally {
-      await removeUser(poolId, email);
+      return await own.thenRemove(email, work);
+    } catch (error) {
+      if (error.name !== 'UsernameExistsException') throw error;
+      return {
+        pass: false,
+        detail: `mode=${signUpMode} error=UsernameExistsException userExists=true, and this run did not make that user, so the probe left it in place`,
+      };
     }
   };
   const adminCreate = (email) =>
-    aws([
-      'cognito-idp', 'admin-create-user',
-      '--user-pool-id', poolId,
-      '--username', email,
-      '--message-action', 'SUPPRESS',
-      '--user-attributes', JSON.stringify([{ Name: 'email', Value: email }, { Name: 'name', Value: 'Probe' }]),
-    ]);
+    own.make(email, () =>
+      aws([
+        'cognito-idp', 'admin-create-user',
+        '--user-pool-id', poolId,
+        '--username', email,
+        '--message-action', 'SUPPRESS',
+        '--user-attributes', JSON.stringify([{ Name: 'email', Value: email }, { Name: 'name', Value: 'Probe' }]),
+      ]));
   const publicSignUp = (email, password) =>
-    aws([
-      'cognito-idp', 'sign-up',
-      '--client-id', clientId,
-      '--username', email,
-      '--password', password,
-      '--user-attributes', JSON.stringify([{ Name: 'name', Value: 'Probe' }]),
-    ]);
+    own.make(email, () =>
+      aws([
+        'cognito-idp', 'sign-up',
+        '--client-id', clientId,
+        '--username', email,
+        '--password', password,
+        '--user-attributes', JSON.stringify([{ Name: 'name', Value: 'Probe' }]),
+      ]));
   // A sign-up that the trigger must refuse with the text that `refusal` names.
   const refusedSignUp = async (email, attempt, refusal) => {
     let name = 'none';
@@ -314,6 +328,9 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
     try {
       await attempt();
     } catch (error) {
+      // The user at this address is someone else's, so nothing here tells
+      // what the trigger says.
+      if (error.name === 'UsernameExistsException') throw error;
       name = error.name;
       message = error.message;
     }
@@ -333,7 +350,9 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
   };
   // On an open stage a guest is confirmed at once, gets no code, and signs in
   // with the password of the sign-up. The address stays unverified, because
-  // nobody proved who owns it.
+  // nobody proved who owns it. The ID token must say the same, because the
+  // token is what the API reads. The line shows two facts about the token and
+  // never the token or another claim.
   const guestSignUp = async (email) => {
     const password = randomPassword();
     const answer = await publicSignUp(email, password);
@@ -344,28 +363,37 @@ async function runChecks({ stage, prod, webRequired, ready }, deployed) {
       `status=${short(user?.UserStatus)} emailVerified=${short(verified ?? 'unset')}`;
     const problems = guestSignUpProblems({ answer, user });
     if (problems.length > 0) return { pass: false, detail: `${facts} problems=${short(problems.join('; '))}` };
-    await signInWithPassword(poolId, clientId, email, password);
-    return { pass: true, detail: `${facts} idToken=returned` };
+    const { idToken } = await signInWithPassword(poolId, clientId, email, password);
+    const tokenProblems = guestTokenProblems({ userSub: answer?.UserSub, claims: decodeJwtPayload(idToken) });
+    if (tokenProblems.length > 0) {
+      return { pass: false, detail: `${facts} idToken=returned problems=${short(tokenProblems.join('; '))}` };
+    }
+    return { pass: true, detail: `${facts} idToken=returned tokenSub=same tokenSaysVerified=false` };
   };
   const outsideName = signUpMode === 'open' ? 'probe-guest' : 'probe-reject';
-  const outside = `${outsideName}-${r}@${OUTSIDE_DOMAIN}`;
+  // One address per check, so that neither check depends on what the other
+  // left in the pool.
+  const outsideAdmin = `${outsideName}-admin-${r}@${OUTSIDE_DOMAIN}`;
+  const outsidePublic = `${outsideName}-public-${r}@${OUTSIDE_DOMAIN}`;
   const listedOutside = { pass: false, detail: `mode=${signUpMode} ${OUTSIDE_DOMAIN} is a listed domain of this stage, so the probe sent nothing` };
 
-  await check(11, `admin-create-user for ${outsideName}-<r>@${OUTSIDE_DOMAIN}`, async () => {
+  await check(11, `admin-create-user for ${outsideName}-admin-<r>@${OUTSIDE_DOMAIN}`, async () => {
     if (outsideIsListed) return listedOutside;
-    return thenRemove(outside, () =>
-      signUpMode === 'open' ? createdByAdmin(outside) : refusedSignUp(outside, () => adminCreate(outside), 'collegeOnly'));
+    return withOwnUser(outsideAdmin, () =>
+      signUpMode === 'open' ? createdByAdmin(outsideAdmin) : refusedSignUp(outsideAdmin, () => adminCreate(outsideAdmin), 'collegeOnly'));
   });
 
-  await check(12, `public sign-up for ${outsideName}-<r>@${OUTSIDE_DOMAIN}`, async () => {
+  await check(12, `public sign-up for ${outsideName}-public-<r>@${OUTSIDE_DOMAIN}`, async () => {
     if (outsideIsListed) return listedOutside;
-    return thenRemove(outside, () =>
-      signUpMode === 'open' ? guestSignUp(outside) : refusedSignUp(outside, () => publicSignUp(outside, randomPassword()), 'collegeOnly'));
+    return withOwnUser(outsidePublic, () =>
+      signUpMode === 'open'
+        ? guestSignUp(outsidePublic)
+        : refusedSignUp(outsidePublic, () => publicSignUp(outsidePublic, randomPassword()), 'collegeOnly'));
   });
 
   await check(13, `public sign-up for probe-public-<r>@${SMOKE_DOMAIN}`, async () => {
     const email = `probe-public-${r}@${SMOKE_DOMAIN}`;
-    return thenRemove(email, () => refusedSignUp(email, () => publicSignUp(email, randomPassword()), 'cannotSignUp'));
+    return withOwnUser(email, () => refusedSignUp(email, () => publicSignUp(email, randomPassword()), 'cannotSignUp'));
   });
 
   // ------------------------------------------------------------- with a token

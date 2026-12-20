@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { assistRoleProblems, guestSignUpProblems } from './probe-rules.mjs';
+import { assistRoleProblems, guestSignUpProblems, guestTokenProblems } from './probe-rules.mjs';
 
 // --------------------------------------------------------- assistRoleProblems
 
@@ -126,4 +126,28 @@ test('guestSignUpProblems names each thing that is wrong', () => {
     }).length,
     4,
   );
+});
+
+// --------------------------------------------------------- guestTokenProblems
+
+test('guestTokenProblems passes a token for the user of the sign-up whose address is not verified', () => {
+  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { sub: 'sub-1', email_verified: false } }), []);
+  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { sub: 'sub-1' } }), []);
+});
+
+test('guestTokenProblems names a token for another user and a token that says verified', () => {
+  const other = 'the ID token is not for the user that the sign-up made';
+  const verified = 'the ID token says that the address is verified';
+  const cases = [
+    [{ userSub: 'sub-1', claims: { sub: 'sub-2', email_verified: false } }, [other]],
+    [{ userSub: 'sub-1', claims: { email_verified: false } }, [other]],
+    // Two missing values are not a match.
+    [{ userSub: undefined, claims: { email_verified: false } }, [other]],
+    [{ userSub: '', claims: { sub: '', email_verified: false } }, [other]],
+    [{ userSub: 'sub-1', claims: { sub: 'sub-1', email_verified: true } }, [verified]],
+    [{ userSub: 'sub-1', claims: { sub: 'sub-1', email_verified: 'true' } }, [verified]],
+    [{ userSub: 'sub-1', claims: { sub: 'sub-2', email_verified: true } }, [other, verified]],
+    [{ userSub: 'sub-1', claims: undefined }, [other]],
+  ];
+  for (const [input, expected] of cases) assert.deepEqual(guestTokenProblems(input), expected, JSON.stringify(input));
 });

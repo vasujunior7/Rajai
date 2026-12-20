@@ -71,3 +71,20 @@ export function guestSignUpProblems({ answer, user }) {
   if (verified === 'true') problems.push('the address is marked verified');
   return problems;
 }
+
+// What must hold for the ID token of a guest who just signed up. The API gives
+// a college board to a listed domain whose token says that the address is
+// verified, so the token is what must not say it. `userSub` is the UserSub
+// that sign-up returned, and `claims` is the payload of the ID token.
+export function guestTokenProblems({ userSub, claims }) {
+  const problems = [];
+  // Two missing values are not a match.
+  if (typeof userSub !== 'string' || userSub === '' || claims?.sub !== userSub) {
+    problems.push('the ID token is not for the user that the sign-up made');
+  }
+  // Cognito writes a boolean. The JWT authorizer hands a service the text.
+  if (claims?.email_verified === true || claims?.email_verified === 'true') {
+    problems.push('the ID token says that the address is verified');
+  }
+  return problems;
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { decodeJwtPayload, mask, percentile } from './util.mjs';
+import { decodeJwtPayload, mask, percentile, withCleanup } from './util.mjs';
 
 const oneToTwenty = Array.from({ length: 20 }, (_, i) => i + 1);
 const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -91,4 +91,31 @@ test('mask leaves ordinary text alone and reads a non-string as text', () => {
   assert.equal(mask('deploy step=guard changes=3 protected=0'), 'deploy step=guard changes=3 protected=0');
   assert.equal(mask(undefined), '');
   assert.equal(mask(42), '42');
+});
+
+const named = (name) => Object.assign(new Error('fixture'), { name });
+
+test('withCleanup returns what the work returned, after the cleanup ran', async () => {
+  const order = [];
+  const value = await withCleanup(async () => order.push('work'), async () => order.push('cleanup'), () => order.push('report'));
+  assert.equal(value, 1);
+  assert.deepEqual(order, ['work', 'cleanup']);
+});
+
+test('withCleanup throws the error of the work, also when the cleanup throws after it', async () => {
+  const reported = [];
+  const failing = () => withCleanup(async () => { throw named('First'); }, async () => { throw named('Cleanup'); }, (error) => reported.push(error.name));
+  await assert.rejects(failing(), { name: 'First' });
+  assert.deepEqual(reported, ['Cleanup']);
+
+  let cleaned = false;
+  await assert.rejects(withCleanup(async () => { throw named('First'); }, async () => { cleaned = true; }, () => reported.push('never')), { name: 'First' });
+  assert.equal(cleaned, true);
+  assert.deepEqual(reported, ['Cleanup']);
+});
+
+test('withCleanup throws the error of the cleanup when the work passed', async () => {
+  const reported = [];
+  await assert.rejects(withCleanup(async () => 0, async () => { throw named('Cleanup'); }, (error) => reported.push(error.name)), { name: 'Cleanup' });
+  assert.deepEqual(reported, []);
 });

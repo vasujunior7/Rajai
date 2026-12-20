@@ -41,3 +41,23 @@ export function mask(text) {
     .replace(EMAIL, '<email>')
     .replace(ACCOUNT, '<acct>');
 }
+
+// Runs `work` and then `cleanup`, also when `work` threw. The caller sees the
+// error of `work`. A cleanup that fails after it goes to `report` and is not
+// thrown, because a throw from a `finally` block would replace the error that
+// was on its way. A cleanup that fails after a `work` that passed is thrown.
+export async function withCleanup(work, cleanup, report) {
+  let result;
+  try {
+    result = await work();
+  } catch (error) {
+    try {
+      await cleanup();
+    } catch (cleanupError) {
+      report(cleanupError);
+    }
+    throw error;
+  }
+  await cleanup();
+  return result;
+}

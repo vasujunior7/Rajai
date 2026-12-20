@@ -78,3 +78,28 @@ export async function signInWithPassword(poolId, clientId, email, password) {
   }
   return { idToken, accessToken, sub: String(decodeJwtPayload(idToken).sub) };
 }
+
+// Remembers which users this run's own create or sign-up call made, so that a
+// cleanup deletes those and never a row that was in the pool before. Such a
+// row belongs to someone else. `remove` deletes one user by its address.
+export function ownUsers(remove) {
+  const made = new Set();
+  return {
+    // Runs the create or sign-up call for `email`. The user counts as made
+    // only once that call succeeded.
+    async make(email, call) {
+      const answer = await call();
+      made.add(email);
+      return answer;
+    },
+    // Runs `work` and then deletes `email` if this run made it, also when
+    // `work` threw.
+    async thenRemove(email, work) {
+      try {
+        return await work();
+      } finally {
+        if (made.delete(email)) await remove(email);
+      }
+    },
+  };
+}

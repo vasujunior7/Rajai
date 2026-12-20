@@ -174,6 +174,20 @@ export function storeConformance(name: string, makeStore: () => Store | Promise<
         expect(await store.getOffer(job.jobId, 'runner-a')).toEqual(offer);
       });
 
+      for (const status of ['ASSIGNED', 'PICKED_UP', 'DONE', 'CANCELLED'] as const) {
+        it(`answers job_not_open to an offer write once its job is ${status}, and changes nothing`, async () => {
+          const store = await makeStore();
+          const stored = newJob();
+          await store.createJob(stored);
+          const offer = anOffer({ jobId: stored.job.jobId });
+          await store.createOffer(offer);
+          await store.writeJob(aJob({ ...stored.job, status, version: 2 }), 1);
+          const next = anOffer({ ...offer, price: 28, round: 2, lastProposedBy: 'POSTER', version: 2 });
+          expect(await store.writeOffer(next, 1)).toBe('job_not_open');
+          expect(await store.getOffer(stored.job.jobId, 'runner-a')).toEqual(offer);
+        });
+      }
+
       it('answers conflict to a write of an offer that is not there and creates nothing', async () => {
         const store = await makeStore();
         const { job } = newJob();

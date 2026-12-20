@@ -1,15 +1,10 @@
-import {
-  ConditionalCheckFailedException,
-  TransactionCanceledException,
-  TransactionConflictException,
-} from '@aws-sdk/client-dynamodb';
-import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { TransactionCanceledException, TransactionConflictException } from '@aws-sdk/client-dynamodb';
 import { describe, expect, it } from 'vitest';
-import { DynamoStore } from '../../src/store/dynamo';
 import { jobItem, offerFromItem, offerItem, storedFromItem } from '../../src/store/items';
 import { feedStartKey, writeCursor } from '../../src/store/keys';
 import { BadCursor } from '../../src/store/store';
 import { aJob, anOffer, JOB_ID, T0 } from '../fixtures';
+import { busy, cancelled, conditionFailed, storeOn } from './dynamo.harness';
 
 const LATER = '2026-12-20T06:30:00.000Z';
 
@@ -103,36 +98,6 @@ describe('the cursor of the feed', () => {
   }
 });
 
-type Answer = Record<string, unknown> | Error;
-
-/** A store on a client that answers each `send` with the next of `answers` and keeps what was sent. */
-function storeOn(answers: Answer[]) {
-  const sent: Array<{ command: string; input: Record<string, unknown> }> = [];
-  const lines: Array<Record<string, unknown>> = [];
-  const client = {
-    send: async (command: { constructor: { name: string }; input: Record<string, unknown> }) => {
-      sent.push({ command: command.constructor.name, input: command.input });
-      const answer = answers.shift() ?? {};
-      if (answer instanceof Error) throw answer;
-      return answer;
-    },
-  };
-  const store = new DynamoStore('table-1', {
-    client: client as unknown as DynamoDBDocumentClient,
-    log: (event, fields) => lines.push({ event, ...fields }),
-  });
-  return { store, sent, lines };
-}
-
-const conditionFailed = () => new ConditionalCheckFailedException({ message: 'The conditional request failed', $metadata: {} });
-const busy = () => new TransactionConflictException({ message: 'Transaction is ongoing for the item', $metadata: {} });
-const cancelled = (...codes: string[]) =>
-  new TransactionCanceledException({
-    message: 'Transaction cancelled',
-    $metadata: {},
-    CancellationReasons: codes.map((Code) => ({ Code })),
-  });
-
 describe('the writes of the DynamoDB store', () => {
   it('creates a job with one Put on the condition that the key is new', async () => {
     const { store, sent } = storeOn([{}]);
@@ -162,15 +127,28 @@ describe('the writes of the DynamoDB store', () => {
     expect(await store.writeJob(next, 1)).toBe('conflict');
   });
 
-  it('replaces an offer on the condition of its version', async () => {
-    const { store, sent } = storeOn([{}, conditionFailed()]);
+  it('replaces an offer in one transaction only while its job is OPEN and its version matches', async () => {
+    const { store, sent } = storeOn([{}, cancelled('None', 'ConditionalCheckFailed'), cancelled('ConditionalCheckFailed', 'None')]);
     const next = anOffer({ price: 28, round: 2, version: 2 });
     expect(await store.writeOffer(next, 1)).toBe('ok');
     expect(sent[0]).toMatchObject({
-      command: 'PutCommand',
-      input: { Item: offerItem(next), ExpressionAttributeValues: { ':expect': 1 } },
+      command: 'TransactWriteCommand',
+      input: {
+        TransactItems: [
+          {
+            ConditionCheck: {
+              Key: { PK: `JOB#${JOB_ID}`, SK: 'META' },
+              ConditionExpression: '#status = :open',
+              ExpressionAttributeNames: { '#status': 'status' },
+              ExpressionAttributeValues: { ':open': 'OPEN' },
+            },
+          },
+          { Put: { Item: offerItem(next), ExpressionAttributeValues: { ':expect': 1 } } },
+        ],
+      },
     });
     expect(await store.writeOffer(next, 1)).toBe('conflict');
+    expect(await store.writeOffer(next, 1)).toBe('job_not_open');
   });
 
   it('creates an offer in one transaction: the job is OPEN, and the runner has no offer', async () => {

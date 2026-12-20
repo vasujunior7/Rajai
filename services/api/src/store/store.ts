@@ -59,8 +59,8 @@ export interface Store {
   writeJob(next: StoredJob, expectVersion: number): Promise<'ok' | 'conflict'>;
   /** A new offer, when the job is OPEN and this runner has none. A job that is not there is not open. */
   createOffer(offer: Offer): Promise<'ok' | 'exists' | 'job_not_open'>;
-  /** Replaces the offer when the stored version is `expectVersion`. An offer that is not there is a conflict. */
-  writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict'>;
+  /** Replaces the offer when its job is OPEN and the stored offer version is `expectVersion`. */
+  writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict' | 'job_not_open'>;
   /**
    * Both writes or neither: an accept, and a release that withdraws the accepted offer.
    * When both versions are old the answer is `job_conflict`.

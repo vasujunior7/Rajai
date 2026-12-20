@@ -143,23 +143,20 @@ export class DynamoStore implements Store {
 
   async createOffer(offer: Offer): Promise<'ok' | 'exists' | 'job_not_open'> {
     const stopped = await this.transact('createOffer', [
-      {
-        ConditionCheck: {
-          TableName: this.tableName,
-          Key: jobKey(offer.jobId),
-          ConditionExpression: '#status = :open',
-          ExpressionAttributeNames: { '#status': 'status' },
-          ExpressionAttributeValues: { ':open': 'OPEN' },
-        },
-      },
+      this.requireOpenJob(offer.jobId),
       { Put: { TableName: this.tableName, Item: offerItem(offer), ...KEY_IS_NEW } },
     ]);
     if (!stopped) return 'ok';
     return stopped[0] ? 'job_not_open' : 'exists';
   }
 
-  async writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict'> {
-    return (await this.put('writeOffer', offerItem(next), versionIs(expectVersion))) ? 'ok' : 'conflict';
+  async writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict' | 'job_not_open'> {
+    const stopped = await this.transact('writeOffer', [
+      this.requireOpenJob(next.jobId),
+      { Put: { TableName: this.tableName, Item: offerItem(next), ...versionIs(expectVersion) } },
+    ]);
+    if (!stopped) return 'ok';
+    return stopped[0] ? 'job_not_open' : 'conflict';
   }
 
   async writeJobAndOffer(
@@ -174,6 +171,18 @@ export class DynamoStore implements Store {
     ]);
     if (!stopped) return 'ok';
     return stopped[0] ? 'job_conflict' : 'offer_conflict';
+  }
+
+  private requireOpenJob(jobId: string) {
+    return {
+      ConditionCheck: {
+        TableName: this.tableName,
+        Key: jobKey(jobId),
+        ConditionExpression: '#status = :open',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: { ':open': 'OPEN' },
+      },
+    };
   }
 
   /** A strongly consistent read of one item. */

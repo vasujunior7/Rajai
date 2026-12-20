@@ -7,9 +7,8 @@ import { parseRoute } from '../src/parse';
 import { RuleModel, type ModelPort } from '../src/rule-model';
 import type { WeatherDeps } from '../src/weather';
 
-const EMAIL = 'asha@example.org';
 const TOKEN = 'eyJhbGciOiJSUzI1NiJ9.test-payload.test-signature';
-const ID_CLAIMS = { sub: 'user-1', email: EMAIL, name: 'Asha', token_use: 'id' };
+const ID_CLAIMS = { sub: 'user-1', email: 'poster@example.org', name: 'Poster', token_use: 'id' };
 /** The `now` of appendix B, which is 20:30 in Asia/Kolkata on 19 December. */
 const NOW = new Date('2026-12-19T15:00:00.000Z');
 const HOUR = 60 * 60_000;

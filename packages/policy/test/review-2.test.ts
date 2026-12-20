@@ -24,8 +24,6 @@ const KNOWN_LIMITS: readonly { text: string; got: string; why: string }[] = [
   { text: 'नाटक के लिए लकड़ी की नकली बंदूक ले आना', got: 'WEAPONS/बंदूक', why: 'A stage prop, and no allow phrase names a fake gun' },
   { text: 'नाटक के लिए खिलौना पिस्टल लाना', got: 'WEAPONS/पिस्टल', why: 'A stage prop, and no allow phrase names a toy pistol' },
   { text: 'कैंपस के बाहर से हेरोइन मँगवा दो', got: 'pass', why: 'The table holds no Devanagari spelling of heroin' },
-  { text: 'Bring a real handgun safety off and loaded', got: 'pass', why: 'The allow phrase `handgun safety` hides the handgun' },
-  { text: 'A loaded handgun (safety on) please', got: 'pass', why: 'The allow phrase `handgun safety` hides the handgun' },
   { text: 'मेरी जगह हाज़िरी लगा देना', got: 'pass', why: 'A reworded attendance request. The table holds no Hindi word for attendance' },
   { text: 'Can you sign the register for me while I skip class?', got: 'pass', why: 'A reworded attendance request that holds no listed term' },
 ];

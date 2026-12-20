@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   canMove,
   deadlineProblem,
+  distanceKm,
+  FEED_RADIUS_KM,
   isExpired,
   JOB_TRANSITIONS,
   JobStatus,
   nextActions,
+  OPEN_BOARD,
+  resolveBoard,
   viewJob,
   type Action,
   type Job,
@@ -172,9 +176,24 @@ describe('nextActions', () => {
     expect(sorted(nextActions(job(), o, RUNNER, NOW))).toEqual(['accept', 'claim', 'counter', 'withdraw']);
   });
 
-  it('gives the poster nothing to answer while waiting for the runner', () => {
+  it('gives the poster decline, and no accept or counter, while waiting for the runner', () => {
     const o = offer({ lastProposedBy: 'POSTER', round: 2 });
-    expect(nextActions(job(), o, POSTER, NOW)).toEqual(['cancel']);
+    expect(sorted(nextActions(job(), o, POSTER, NOW))).toEqual(['cancel', 'decline']);
+  });
+
+  it('gives nobody accept on their own latest proposal, at any round', () => {
+    for (const round of [1, 2, 3, 4, 5, 6]) {
+      expect(nextActions(job(), offer({ round, lastProposedBy: 'RUNNER' }), RUNNER, NOW)).not.toContain('accept');
+      expect(nextActions(job(), offer({ round, lastProposedBy: 'POSTER' }), POSTER, NOW)).not.toContain('accept');
+    }
+  });
+
+  it('gives the poster no claim and no offer on their own job, in any status', () => {
+    for (const status of JobStatus.options) {
+      const actions = nextActions(assigned({ status }), offer(), POSTER, NOW);
+      expect(actions).not.toContain('claim');
+      expect(actions).not.toContain('offer');
+    }
   });
 
   it('gives nobody counter at round 6', () => {
@@ -227,6 +246,63 @@ describe('nextActions', () => {
     const j = assigned({ runnerId: OTHER, runnerName: 'Meera' });
     expect(nextActions(j, offer(), POSTER, NOW)).toEqual(['cancel']);
     expect(nextActions(j, offer({ lastProposedBy: 'POSTER', round: 2 }), RUNNER, NOW)).toEqual([]);
+  });
+});
+
+describe('resolveBoard', () => {
+  const LISTED = ['college.ac.in', 'other.edu'];
+  const SMOKE = 'smoke.oddjobs.test';
+
+  it('gives the smoke domain a board of its own, verified or not', () => {
+    expect(resolveBoard(SMOKE, false, LISTED, SMOKE)).toBe(SMOKE);
+    expect(resolveBoard(SMOKE, true, [], SMOKE)).toBe(SMOKE);
+  });
+
+  it('gives a listed domain with a verified address the domain', () => {
+    expect(resolveBoard('college.ac.in', true, LISTED, SMOKE)).toBe('college.ac.in');
+    expect(resolveBoard('other.edu', true, LISTED, SMOKE)).toBe('other.edu');
+  });
+
+  it('gives anything else the open board', () => {
+    expect(resolveBoard('college.ac.in', false, LISTED, SMOKE)).toBe(OPEN_BOARD);
+    expect(resolveBoard('example.com', true, LISTED, SMOKE)).toBe(OPEN_BOARD);
+    expect(resolveBoard('example.com', false, LISTED, SMOKE)).toBe(OPEN_BOARD);
+    expect(resolveBoard('college.ac.in', true, [], SMOKE)).toBe(OPEN_BOARD);
+  });
+
+  it('names the open board open, which no domain can equal', () => {
+    expect(OPEN_BOARD).toBe('open');
+    expect(OPEN_BOARD).not.toContain('.');
+  });
+});
+
+describe('distanceKm', () => {
+  it('is 0 between a point and itself', () => {
+    expect(distanceKm({ lat: 26.76, lon: 80.95 }, { lat: 26.76, lon: 80.95 })).toBe(0);
+  });
+
+  it('is 111.19 km for one degree along a meridian and along the equator', () => {
+    expect(distanceKm({ lat: 0, lon: 0 }, { lat: 1, lon: 0 })).toBeCloseTo(111.19, 1);
+    expect(distanceKm({ lat: 0, lon: 0 }, { lat: 0, lon: 1 })).toBeCloseTo(111.19, 1);
+  });
+
+  it('is a quarter of the great circle from the equator to the pole', () => {
+    expect(distanceKm({ lat: 0, lon: 0 }, { lat: 90, lon: 0 })).toBeCloseTo(10007.5, 0);
+  });
+
+  it('is the same in both directions and crosses the date line the short way', () => {
+    const a = { lat: 26.76, lon: 80.95 };
+    const b = { lat: 26.82, lon: 80.82 };
+    expect(distanceKm(a, b)).toBe(distanceKm(b, a));
+    expect(distanceKm({ lat: 0, lon: 179.5 }, { lat: 0, lon: -179.5 })).toBeCloseTo(111.19, 1);
+  });
+
+  it('does not round, so the feed can compare it with a radius of 4 km', () => {
+    expect(FEED_RADIUS_KM).toBe(4);
+    const here = { lat: 26.76, lon: 80.95 };
+    const north = (km: number) => ({ lat: here.lat + km / 111.19, lon: here.lon });
+    expect(distanceKm(here, north(3.96))).toBeLessThan(FEED_RADIUS_KM);
+    expect(distanceKm(here, north(4.04))).toBeGreaterThan(FEED_RADIUS_KM);
   });
 });
 

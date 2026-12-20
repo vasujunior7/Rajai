@@ -19,6 +19,5 @@ export const ERRORS: Readonly<Record<ErrorCode, { status: number; message: strin
   CODE_LOCKED: { status: 423, message: 'Too many wrong codes. The code is locked.' },
   RATE_LIMITED: { status: 429, message: 'Too many requests. Try again in a moment.' },
   INTERNAL: { status: 500, message: 'Something went wrong on our side.' },
-  NOT_IMPLEMENTED: { status: 501, message: 'Not built yet.' },
   UPSTREAM_DOWN: { status: 503, message: 'A service we depend on is down.' },
 });

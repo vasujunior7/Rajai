@@ -18,12 +18,20 @@ export const Price = z.number().int().min(0).max(500);
 /** ISO 8601 in UTC, as Date.prototype.toISOString writes it. */
 export const IsoTime = z.iso.datetime();
 export const HandoffCode = z.string().regex(/^\d{4}$/);
+export const JobId = z.ulid();
+
+const Lat = z.number().min(-90).max(90);
+const Lon = z.number().min(-180).max(180);
+/** A place in decimal degrees. */
+export const Point = z.object({ lat: Lat, lon: Lon });
+export type Point = z.infer<typeof Point>;
 
 export const MAX_ROUND = 6;
 export const MAX_WRONG_CODES = 5;
 
 export const Job = z.object({
-  jobId: z.string().min(1),
+  jobId: JobId,
+  /** The poster's board: an email domain or `open`. */
   campus: z.string().min(1),
   kind: JobKind,
   title: z.string().min(3).max(80),
@@ -43,6 +51,8 @@ export const Job = z.object({
   version: z.number().int().min(1),
   createdAt: IsoTime,
   updatedAt: IsoTime,
+  /** One decimal. Only in a feed answer, on a job with a place, for a caller who sent a place. */
+  distanceKm: z.number().min(0).optional(),
 });
 export type Job = z.infer<typeof Job>;
 
@@ -55,7 +65,7 @@ export const Proposal = z.object({
 export type Proposal = z.infer<typeof Proposal>;
 
 export const Offer = z.object({
-  jobId: z.string().min(1),
+  jobId: JobId,
   runnerId: z.string().min(1),
   runnerName: z.string(),
   price: Price,
@@ -81,16 +91,24 @@ export type JobDraft = z.infer<typeof JobDraft>;
 
 // ---- Request bodies ----
 
-export const CreateJobInput = z.object({
-  kind: JobKind,
-  title: z.string().trim().min(3).max(80),
-  details: z.string().trim().max(280).default(''),
-  pickup: z.string().trim().min(2).max(60),
-  dropArea: z.string().trim().min(2).max(40),
-  dropExact: z.string().trim().max(60).optional(),
-  listedPrice: Price,
-  deadline: IsoTime,
-});
+export const CreateJobInput = z
+  .object({
+    kind: JobKind,
+    title: z.string().trim().min(3).max(80),
+    details: z.string().trim().max(280).default(''),
+    pickup: z.string().trim().min(2).max(60),
+    dropArea: z.string().trim().min(2).max(40),
+    dropExact: z.string().trim().max(60).optional(),
+    listedPrice: Price,
+    deadline: IsoTime,
+    lat: Lat.optional(),
+    lon: Lon.optional(),
+  })
+  .superRefine((input, ctx) => {
+    if ((input.lat === undefined) === (input.lon === undefined)) return;
+    const missing = input.lat === undefined ? 'lat' : 'lon';
+    ctx.addIssue({ code: 'custom', path: [missing], message: 'lat and lon come together' });
+  });
 export type CreateJobInput = z.infer<typeof CreateJobInput>;
 
 const Note = z.string().trim().max(140).default('');
@@ -139,7 +157,7 @@ export type AcceptResponse = z.infer<typeof AcceptResponse>;
 
 export const ParseResponse = z.object({
   draft: JobDraft,
-  blocked: z.object({ category: z.string() }).optional(),
+  blocked: z.object({ category: z.string(), matched: z.string() }).optional(),
 });
 export type ParseResponse = z.infer<typeof ParseResponse>;
 
@@ -171,7 +189,6 @@ export const ErrorCode = z.enum([
   'CODE_LOCKED',
   'RATE_LIMITED',
   'INTERNAL',
-  'NOT_IMPLEMENTED',
   'UPSTREAM_DOWN',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

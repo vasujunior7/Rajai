@@ -1,6 +1,6 @@
 // Section 5.2, 5.3 and 5.7 of docs/PLAN.md. The API uses nextActions to authorise a request
 // and the web app uses it to decide which buttons to show.
-import { MAX_ROUND, type Job, type JobStatus, type Offer } from './schemas';
+import { MAX_ROUND, type Job, type JobStatus, type Offer, type Point } from './schemas';
 
 export const JOB_TRANSITIONS: Readonly<Record<JobStatus, readonly JobStatus[]>> = Object.freeze({
   OPEN: Object.freeze(['ASSIGNED', 'CANCELLED'] as const),
@@ -54,8 +54,10 @@ export function nextActions(job: Job, offer: Offer | undefined, viewerId: string
   if (viewerId === job.posterId) {
     const actions: Action[] = [];
     if (job.status === 'OPEN' || job.status === 'ASSIGNED') actions.push('cancel');
-    if (pending && offer.lastProposedBy === 'RUNNER') {
-      actions.push('accept', 'decline');
+    if (!pending) return actions;
+    actions.push('decline');
+    if (offer.lastProposedBy === 'RUNNER') {
+      actions.push('accept');
       if (offer.round < MAX_ROUND) actions.push('counter');
     }
     return actions;
@@ -80,6 +82,36 @@ export function nextActions(job: Job, offer: Offer | undefined, viewerId: string
     }
   }
   return actions;
+}
+
+export const OPEN_BOARD = 'open';
+
+/**
+ * The board of a caller, by the table of section 5.1. `emailDomain` is the lower-cased text after
+ * the last `@`, and `listed` holds lower-cased domains.
+ */
+export function resolveBoard(
+  emailDomain: string,
+  emailVerified: boolean,
+  listed: readonly string[],
+  smokeDomain: string,
+): string {
+  if (emailDomain === smokeDomain) return emailDomain;
+  if (emailVerified && listed.includes(emailDomain)) return emailDomain;
+  return OPEN_BOARD;
+}
+
+export const FEED_RADIUS_KM = 4;
+
+const EARTH_RADIUS_KM = 6371;
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** The great-circle distance in kilometres, by the haversine formula. Not rounded. */
+export function distanceKm(a: Point, b: Point): number {
+  const dLat = radians(b.lat - a.lat);
+  const dLon = radians(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
 }
 
 const MIN_AHEAD_MS = 10 * 60_000;

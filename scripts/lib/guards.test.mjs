@@ -342,6 +342,48 @@ test('prodGuard takes either sign-up mode on prod, as long as the run names one'
   assert.deepEqual(prodGuard({ ...cleanProd, flags: { signup: 'closed' } }), []);
 });
 
+// scripts/deploy-web.mjs passes deploysStack: false. It cannot change the
+// sign-up mode, so it has none to name. Every other rule binds it too.
+const cleanWebProd = {
+  stage: 'prod', confirmProd: true, dirty: false, head: SHA, originMain: SHA, flags: {}, deploysStack: false,
+};
+
+test('prodGuard, as deploy-web.mjs calls it, gives no reason for a clean prod call that names no sign-up mode', () => {
+  assert.deepEqual(prodGuard(cleanWebProd), []);
+});
+
+test('prodGuard, as deploy-web.mjs calls it, keeps the confirm flag, the clean tree, the commit and the --dir rule', () => {
+  const cases = [
+    [{ confirmProd: false }, /--confirm-prod/],
+    [{ confirmProd: undefined }, /--confirm-prod/],
+    [{ dirty: true }, /dirty/],
+    [{ dirty: undefined }, /dirty/],
+    [{ head: 'a'.repeat(40) }, /origin\/main/],
+    [{ originMain: undefined }, /origin\/main/],
+    [{ flags: { dir: 'scripts/fixtures/placeholder' } }, /--dir/],
+    [{ flags: { dir: '' } }, /--dir/],
+  ];
+  for (const [change, pattern] of cases) {
+    const reasons = prodGuard({ ...cleanWebProd, ...change });
+    assert.equal(reasons.length, 1, JSON.stringify(change));
+    assert.match(reasons[0], pattern);
+  }
+});
+
+test('prodGuard, as deploy-web.mjs calls it, reports every broken rule at once and none on a dev stage', () => {
+  const broken = { confirmProd: false, dirty: true, head: 'a', originMain: 'b', flags: { dir: 'web/dist' }, deploysStack: false };
+  assert.equal(prodGuard({ ...broken, stage: 'prod' }).length, 4);
+  assert.deepEqual(prodGuard({ ...broken, stage: 'dev-x' }), []);
+});
+
+test('prodGuard, as deploy.mjs calls it, still refuses a prod run that names no sign-up mode', () => {
+  for (const deploysStack of [undefined, true]) {
+    const reasons = prodGuard({ ...cleanProd, flags: {}, deploysStack });
+    assert.equal(reasons.length, 1, String(deploysStack));
+    assert.match(reasons[0], /--signup/);
+  }
+});
+
 // ---------------------------------------------------------- protectedChanges
 
 const change = (rc) => ({ Type: 'Resource', ResourceChange: rc });

@@ -19,6 +19,7 @@ export type RoutePattern =
   | '/v1/jobs/{jobId}/handoff'
   | '/v1/jobs/{jobId}/release'
   | '/v1/jobs/{jobId}/cancel'
+  | '/v1/jobs/{jobId}/rate'
   | '/v1/assist/parse'
   | '/v1/assist/weather';
 

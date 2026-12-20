@@ -4,7 +4,7 @@ import { ERRORS } from '@oddjobs/contracts';
 import { parse, weather } from './assist';
 import { readCaller } from './auth';
 import { errorBody, Refusal, type Answer, type LogEvent, type MockRequest, type Route } from './http';
-import { cancel, claim, createJob, detail, feed, handoff, mine, pickup, release } from './jobs';
+import { cancel, claim, createJob, detail, feed, handoff, mine, pickup, rate, release } from './jobs';
 import { accept, counter, decline, makeOffer, withdraw } from './offers';
 import type { State } from './state';
 
@@ -28,6 +28,7 @@ const ROUTES: readonly RouteDef[] = [
   { method: 'POST', pattern: '/v1/jobs/{jobId}/handoff', run: handoff },
   { method: 'POST', pattern: '/v1/jobs/{jobId}/release', run: release },
   { method: 'POST', pattern: '/v1/jobs/{jobId}/cancel', run: cancel },
+  { method: 'POST', pattern: '/v1/jobs/{jobId}/rate', run: rate },
   { method: 'POST', pattern: '/v1/assist/parse', run: parse },
   { method: 'GET', pattern: '/v1/assist/weather', run: weather },
 ];

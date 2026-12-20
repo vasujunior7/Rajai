@@ -18,6 +18,7 @@ import {
   type OfferInput,
   type ParseInput,
   type Point,
+  type Thumb,
 } from '@oddjobs/contracts';
 import type { z } from 'zod';
 
@@ -164,6 +165,7 @@ export function createClient(options: ClientOptions) {
       post('/v1/jobs/{jobId}/handoff', `/v1/jobs/${id(jobId)}/handoff`, JobResponse, input),
     releaseJob: (jobId: string) => post('/v1/jobs/{jobId}/release', `/v1/jobs/${id(jobId)}/release`, JobResponse),
     cancelJob: (jobId: string) => post('/v1/jobs/{jobId}/cancel', `/v1/jobs/${id(jobId)}/cancel`, JobResponse),
+    rateJob: (jobId: string, thumb: Thumb) => post('/v1/jobs/{jobId}/rate', `/v1/jobs/${id(jobId)}/rate`, JobResponse, { thumb }),
     parseText: (input: ParseInput) => post('/v1/assist/parse', '/v1/assist/parse', ParseResponse, input),
     getWeather: (place?: Point) => get('/v1/assist/weather', '/v1/assist/weather', WeatherResponse, placeQuery(place)),
   };

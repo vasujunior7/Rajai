@@ -103,6 +103,7 @@ const rows: Row[] = [
   },
   { name: 'releaseJob', run: (c) => c.releaseJob(J), method: 'POST', url: `/v1/jobs/${J}/release`, status: 200, answer: { job } },
   { name: 'cancelJob', run: (c) => c.cancelJob(J), method: 'POST', url: `/v1/jobs/${J}/cancel`, status: 200, answer: { job } },
+  { name: 'rateJob', run: (c) => c.rateJob(J, 'UP'), method: 'POST', url: `/v1/jobs/${J}/rate`, sends: { thumb: 'UP' }, status: 200, answer: { job } },
   {
     name: 'parseText',
     run: (c) => c.parseText({ text: 'milk from the parlour to BH-3 for 40' }),

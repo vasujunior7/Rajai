@@ -403,7 +403,8 @@ describe('a job that is closed', () => {
     expect(main()).toHaveTextContent('₹35');
     expect(main()).toHaveTextContent('Collect it from Asha in cash or by UPI.');
     expect(within(main()).getByRole('link', { name: 'Back to the board' })).toHaveAttribute('href', '/');
-    expect(within(main()).queryByRole('button')).not.toBeInTheDocument();
+    // The only buttons left on a done job are the two thumbs for the other person.
+    expect(within(main()).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Thumbs up', 'Thumbs down']);
   });
 
   it('names the price on the done screen and tells the poster to pay it', async () => {

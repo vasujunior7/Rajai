@@ -21,6 +21,7 @@ export type ScreenLine =
       requestId?: string;
       triesLeft?: number;
     }
+  | { event: 'job.rated'; jobId: string; role: 'poster' | 'runner' }
   | { event: 'mine.shown'; tab: MineTab; posted: number; running: number; offered: number; needsYou: number };
 
 export function screenLog(line: ScreenLine): void {

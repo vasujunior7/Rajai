@@ -1,6 +1,9 @@
 import type { Job } from '@oddjobs/contracts';
 
+import type { PersonRecord } from '@oddjobs/contracts';
+
 import { Price } from '../../components/Price';
+import { Record } from '../../components/Record';
 import { KIND_LABEL, kmAway, timeLeft } from '../../lib/format';
 
 interface Props {
@@ -9,10 +12,12 @@ interface Props {
   /** The reader posted this job. */
   own: boolean;
   expired: boolean;
+  /** For a runner: what others said of the poster. */
+  posterRecord?: PersonRecord | 'none';
 }
 
 /** The job itself, the same for everyone who opens it. */
-export function JobFacts({ job, now, own, expired }: Props) {
+export function JobFacts({ job, now, own, expired, posterRecord }: Props) {
   const left = timeLeft(job.deadline, now);
   return (
     <article className="rj-patch rj-facts">
@@ -32,6 +37,7 @@ export function JobFacts({ job, now, own, expired }: Props) {
         <span className="rj-jobcard__who">
           <span className="rj-kind">{KIND_LABEL[job.kind]}</span>
           <span>by {own ? 'you' : job.posterName}</span>
+          {posterRecord !== undefined && <Record name={job.posterName} record={posterRecord === 'none' ? undefined : posterRecord} />}
           {job.distanceKm !== undefined && <span>{kmAway(job.distanceKm)}</span>}
         </span>
         <span className={expired || left.soon ? 'rj-timeleft rj-timeleft--soon' : 'rj-timeleft'}>{expired ? 'Ran out of time' : left.text}</span>

@@ -1,4 +1,4 @@
-import type { Job, Offer, Point } from '@oddjobs/contracts';
+import type { Job, Offer, PersonRecord, Point } from '@oddjobs/contracts';
 
 /** Everything the mock remembers. One object, so a reset is one assignment. */
 export type State = {
@@ -9,6 +9,8 @@ export type State = {
   wrongCodes: Map<string, number>;
   /** The stored place of a job, by jobId. No answer carries it. */
   places: Map<string, Point>;
+  /** The thumbs each person was given, by sub. */
+  records: Map<string, PersonRecord>;
   /** Rises by one for each new job, to keep job IDs ordered. */
   counter: number;
   /** Rises with each assignment, to generate fresh mock codes deterministically. */
@@ -22,6 +24,7 @@ export const emptyState = (): State => ({
   offers: new Map(),
   wrongCodes: new Map(),
   places: new Map(),
+  records: new Map(),
   counter: 0,
   assignmentCounter: 0,
 });

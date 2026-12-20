@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { CheckIcon } from '../../components/Icons';
 import { Price } from '../../components/Price';
 import { repostOf } from '../../post/check';
+import { RateJob } from './RateJob';
 import type { Role } from './screenLog';
 import { firstName, priceOf } from './words';
 
@@ -38,6 +39,7 @@ export function DoneView({ job, role }: { job: Job; role: Exclude<Role, 'other'>
       <p className="rj-done__job">{job.title}</p>
       <Price amount={price} size="large" />
       <p className="rj-done__pay">{price === 0 ? thanks : paid}</p>
+      <RateJob job={job} role={role} />
       {role === 'poster' && postAgain(job)}
       {toBoard}
     </div>

@@ -6,6 +6,7 @@ import {
   distanceKm,
   FEED_RADIUS_KM,
   HandoffInput,
+  RateInput,
   isExpired,
   MAX_WRONG_CODES,
   nextActions,
@@ -181,7 +182,12 @@ export function detail(ctx: Ctx): Result {
   const offers = [...ctx.state.offers.values()]
     .filter((offer) => offer.jobId === job.jobId && (me === job.posterId || offer.runnerId === me))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return ok({ job: viewJob(job, me), offers });
+  const named = [job.posterId, ...(job.runnerId === undefined ? [] : [job.runnerId]), ...offers.map((offer) => offer.runnerId)];
+  const records = Object.fromEntries(named.flatMap((id) => {
+    const record = ctx.state.records.get(id);
+    return record ? [[id, record]] : [];
+  }));
+  return ok({ job: viewJob(job, me), offers, ...(Object.keys(records).length > 0 ? { records } : {}) });
 }
 
 export function claim(ctx: Ctx): Result {
@@ -246,6 +252,25 @@ export function release(ctx: Ctx): Result {
     });
     ctx.events.push({ event: 'offer.moved', jobId: job.jobId, from: 'ACCEPTED', to: 'WITHDRAWN' });
   }
+  return ok({ job: viewJob(next, me) });
+}
+
+/** As the API: the poster and the runner of a DONE job give the other one thumb, once each. */
+export function rate(ctx: Ctx): Result {
+  const job = jobOr404(ctx);
+  const me = ctx.caller.sub;
+  const { thumb } = parseBody(ctx, RateInput);
+  const side = me === job.posterId ? 'posterThumb' : me === job.runnerId ? 'runnerThumb' : undefined;
+  if (side === undefined) throw new Refusal('FORBIDDEN');
+  if (job.status !== 'DONE' || job.runnerId === undefined) throw new Refusal('BAD_STATE', { current: jobCurrent(job) });
+  if (job[side] === thumb) return ok({ job: viewJob(job, me) });
+  if (job[side] !== undefined) throw new Refusal('BAD_STATE', { current: jobCurrent(job) });
+
+  const next: Job = { ...job, [side]: thumb, version: job.version + 1, updatedAt: ctx.now.toISOString() };
+  ctx.state.jobs.set(job.jobId, next);
+  const subject = side === 'posterThumb' ? job.runnerId : job.posterId;
+  const before = ctx.state.records.get(subject) ?? { up: 0, down: 0 };
+  ctx.state.records.set(subject, thumb === 'UP' ? { ...before, up: before.up + 1 } : { ...before, down: before.down + 1 });
   return ok({ job: viewJob(next, me) });
 }
 

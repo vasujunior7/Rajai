@@ -34,7 +34,7 @@ const turnRank = (offer: Offer) => {
 };
 
 /** An OPEN job: the job for everyone, then claim and haggle for a runner, or the offers for the poster. */
-export function OpenJob({ job, offers, refresh, say }: JobPanelProps) {
+export function OpenJob({ job, offers, records, refresh, say }: JobPanelProps) {
   const api = useApi();
   const viewer = useViewer();
   const { working, begin, refuse, run } = useMoves({ job, refresh, say });
@@ -142,7 +142,7 @@ export function OpenJob({ job, offers, refresh, say }: JobPanelProps) {
 
   return (
     <>
-      <JobFacts job={job} now={now} own={own} expired={expired} />
+      <JobFacts job={job} now={now} own={own} expired={expired} posterRecord={own ? undefined : (records?.[job.posterId] ?? 'none')} />
 
       {expired && (
         <div className="rj-open__note rj-open__note--ended">
@@ -162,7 +162,7 @@ export function OpenJob({ job, offers, refresh, say }: JobPanelProps) {
         [...shown]
           .sort((a, b) => turnRank(a) - turnRank(b) || b.updatedAt.localeCompare(a.updatedAt))
           .map((offer) => (
-            <Haggle key={offer.runnerId} title={`${offer.runnerName}'s offer`} offer={offer} side="POSTER" other={offer.runnerName} live={!expired}>
+            <Haggle key={offer.runnerId} title={`${offer.runnerName}'s offer`} offer={offer} side="POSTER" other={offer.runnerName} live={!expired} record={records?.[offer.runnerId] ?? 'none'}>
               {answers(offer)}
             </Haggle>
           ))}

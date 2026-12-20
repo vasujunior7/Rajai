@@ -1153,3 +1153,23 @@ textarea.rj-field__input {
   max-width: 26ch;
   color: var(--fg-muted);
 }
+
+/* What others said of a person: a small cotton chip beside their name. */
+.rj-record {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  background: var(--rui-50);
+  color: var(--neel-900);
+  font-family: var(--font-body, inherit);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.rj-record--new {
+  font-weight: 400;
+}

@@ -1,4 +1,4 @@
-import type { Job, Offer } from '@oddjobs/contracts';
+import type { Job, Offer, PersonRecord } from '@oddjobs/contracts';
 
 /** What the job page hands the panel of a job. `OpenJob` gets a job that is OPEN, `ActiveJob` every other one. */
 export interface JobPanelProps {
@@ -9,4 +9,6 @@ export interface JobPanelProps {
   refresh: () => void;
   /** Puts one sentence above the panel. It stays when the job moves to the other panel. No argument takes it away. */
   say: (sentence?: string) => void;
+  /** The thumbs of the people the job names, for those who have any. */
+  records?: Record<string, PersonRecord>;
 }

@@ -484,3 +484,37 @@ describe('GET /v1/assist/weather', () => {
     refused(sim.get('/v1/assist/weather', ASHA, { lat: '0', lon: '0' }), 503, 'UPSTREAM_DOWN');
   });
 });
+
+describe('POST /v1/jobs/{jobId}/rate', () => {
+  /** A job of Asha's that Ravi ran and handed over. */
+  const doneJob = () => {
+    const job = sim.postJob(ASHA);
+    sim.post(`/v1/jobs/${job.jobId}/claim`, RAVI);
+    sim.post(`/v1/jobs/${job.jobId}/handoff`, RAVI, { code: sim.stored(job.jobId).handoffCode });
+    return job;
+  };
+
+  it("records each side's thumb once, and shows the records on the job", () => {
+    const job = doneJob();
+    expect(parsed(sim.post(`/v1/jobs/${job.jobId}/rate`, ASHA, { thumb: 'UP' }), 200, JobResponse).job.posterThumb).toBe('UP');
+    expect(parsed(sim.post(`/v1/jobs/${job.jobId}/rate`, RAVI, { thumb: 'DOWN' }), 200, JobResponse).job.runnerThumb).toBe('DOWN');
+    const read = parsed(sim.get(`/v1/jobs/${job.jobId}`, ASHA), 200, JobDetailResponse);
+    expect(read.records).toEqual({ [ASHA.sub]: { up: 0, down: 1 }, [RAVI.sub]: { up: 1, down: 0 } });
+  });
+
+  it('answers a double tap with 200 and refuses a change of mind with 409 BAD_STATE', () => {
+    const job = doneJob();
+    sim.post(`/v1/jobs/${job.jobId}/rate`, ASHA, { thumb: 'UP' });
+    expect(sim.post(`/v1/jobs/${job.jobId}/rate`, ASHA, { thumb: 'UP' }).status).toBe(200);
+    refused(sim.post(`/v1/jobs/${job.jobId}/rate`, ASHA, { thumb: 'DOWN' }), 409, 'BAD_STATE');
+    expect(sim.state.records.get(RAVI.sub)).toEqual({ up: 1, down: 0 });
+  });
+
+  it('refuses a job that is not done, and anyone but its two people', () => {
+    const open = sim.postJob(ASHA);
+    refused(sim.post(`/v1/jobs/${open.jobId}/rate`, ASHA, { thumb: 'UP' }), 409, 'BAD_STATE');
+    const job = doneJob();
+    refused(sim.post(`/v1/jobs/${job.jobId}/rate`, MEERA, { thumb: 'UP' }), 403, 'FORBIDDEN');
+    refused(sim.post(`/v1/jobs/${job.jobId}/rate`, ASHA, { thumb: 'MEH' }), 400, 'VALIDATION_FAILED');
+  });
+});

@@ -31,9 +31,9 @@ export function Component() {
         <>
           {said !== undefined && <Banner>{said}</Banner>}
           {state.data.job.status === 'OPEN' ? (
-            <OpenJob job={state.data.job} offers={state.data.offers} refresh={refresh} say={say} />
+            <OpenJob job={state.data.job} offers={state.data.offers} records={state.data.records} refresh={refresh} say={say} />
           ) : (
-            <ActiveJob job={state.data.job} offers={state.data.offers} refresh={refresh} say={say} />
+            <ActiveJob job={state.data.job} offers={state.data.offers} records={state.data.records} refresh={refresh} say={say} />
           )}
         </>
       )}

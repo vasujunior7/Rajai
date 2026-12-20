@@ -1,54 +1,211 @@
-# Rajai: campus odd jobs for cold winter nights
+<div align="center">
 
-A student posts an errand ("milk from the parlour to BH-3 for ₹20"). Another student claims it at the listed price, or haggles to an agreed one. A 4-digit handoff code closes the job at the door. It runs live on AWS.
+# ✦ rajai ✦
 
-"Rajai" is the quilt nobody wants to leave in December. Code and AWS resources use the neutral name `oddjobs`.
+### Campus odd jobs for cold winter nights
 
-- Plan and contract: [docs/PLAN.md](docs/PLAN.md)
-- Decisions and what they cost: [docs/decisions.md](docs/decisions.md)
-- Team split: [docs/TEAM.md](docs/TEAM.md)
+*It's 11 pm and 6 °C outside. Nobody wants to leave their rajai (quilt) for a glass of milk.<br>Someone in the next block is going anyway, and would carry yours for ₹20.*
 
-## The problem, who it is for, and why this season
+<br>
 
-On a winter night in a hostel, nobody wants to walk to the parlour, the canteen or the print shop. Someone else is often going anyway and would take ₹20 to carry one more thing. Today that deal happens in crowded group chats, where two people say "I'll go" at once, the price gets argued in public, and nothing proves the item reached the right person.
+![AWS Lambda](https://img.shields.io/badge/AWS_Lambda-FF9900?style=for-the-badge&logo=awslambda&logoColor=white)
+![DynamoDB](https://img.shields.io/badge/DynamoDB-4053D6?style=for-the-badge&logo=amazondynamodb&logoColor=white)
+![API Gateway](https://img.shields.io/badge/API_Gateway-FF4F8B?style=for-the-badge&logo=amazonapigateway&logoColor=white)
+![Cognito](https://img.shields.io/badge/Cognito-DD344C?style=for-the-badge&logo=amazoncognito&logoColor=white)
+![Amplify](https://img.shields.io/badge/Amplify_Hosting-FF9900?style=for-the-badge&logo=awsamplify&logoColor=white)
 
-Rajai is for students on one campus. It gives an errand one owner, a price both sides agreed to, and a code that proves the handoff.
+![TypeScript](https://img.shields.io/badge/TypeScript_strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Node.js 22](https://img.shields.io/badge/Node.js_22-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![AWS SAM](https://img.shields.io/badge/AWS_SAM-232F3E?style=flat-square&logo=amazonwebservices&logoColor=white)
+![vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 
-## How it works
+<br>
 
-1. **Sign up** with any email address. A college address lands on its college's board. Any other address, such as a judge's, lands on the shared `open` board, which holds winter sample jobs.
-2. **Post a job:** what, pickup, drop-off area, price and deadline. One typed sentence can fill the form. You may add your place, rounded to about 1 km.
-3. **Browse the feed** of open jobs on your board. If you share your place, the nearest jobs come first, and a job more than 4 km away is left out.
-4. **Claim** at the listed price, or **offer** a price and haggle for up to 6 rounds.
-5. **Hand over.** The poster gives the runner a 4-digit code at the door. The right code closes the job. Five wrong codes lock it.
+**Post an errand → claim it or haggle → hand it over with a 4-digit code at the door.**
 
-When two people tap Claim in the same second, exactly one gets the job. The other is told "Someone else took this job." The database decides this, not the app.
+<br>
 
-A job that asks for drugs, weapons or proxy attendance ("mark my attendance in the 9 am class") is refused when it is posted.
+<img src="docs/screenshots/1-board.png" width="200" alt="The board of open jobs, with the campus temperature and a cold-weather bonus">&nbsp;
+<img src="docs/screenshots/3-haggle.png" width="200" alt="Haggling over a price, round 3 of 6">&nbsp;
+<img src="docs/screenshots/5-door-code.png" width="200" alt="The poster's 4-digit code for the door">&nbsp;
+<img src="docs/screenshots/8-done.png" width="200" alt="The job is done">
 
-The winter strip shows the temperature at the campus, from Open-Meteo, with a cold-weather tip.
+</div>
 
-## How it is built
+---
+
+## 🌙 The problem
+
+On a winter night in a hostel, nobody wants to walk to the night canteen, the parlour or the print shop. Someone else is usually going anyway and would happily carry one more thing for ₹20.
+
+Today that deal happens in crowded group chats:
+
+- 🙋 **Two people say "I'll go"** at once, and nobody knows who's actually on it.
+- 💬 **The price gets argued in public**, between people who barely know each other.
+- 🚪 **Nothing proves** the item reached the right person at the right door.
+
+**Rajai gives every errand one owner, a price both sides agreed to, and a code that proves the handoff.** It's for students on one campus, and it's built for the season when nobody wants to get out of bed.
+
+---
+
+## ✨ How it works
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 1. Post in one sentence
+Type *"milk from the parlour to BH-3 by 9 for 20"* and the form fills itself: what, from where, to where, price and deadline. Check it, then post.
+
+When it's cold, the app suggests adding ₹10 for your runner.
+
+</td>
+<td width="50%" align="center">
+<img src="docs/screenshots/2-sentence.png" width="230" alt="One sentence fills the post form">
+</td>
+</tr>
+<tr>
+<td width="50%" align="center">
+<img src="docs/screenshots/1-board.png" width="230" alt="The board">
+</td>
+<td width="50%" valign="top">
+
+### 2. The board, with the weather
+Open jobs from your own campus, newest first. Share your place and the nearest jobs come first, with anything over 4 km left out.
+
+The strip on top shows the real temperature at the campus, from Open-Meteo.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 3. Claim it, or haggle
+Take the job at the listed price, or make an offer. Poster and runner go back and forth for **up to 6 rounds**, and either side can accept.
+
+The exact door stays hidden from everyone except the runner who takes the job.
+
+</td>
+<td width="50%" align="center">
+<img src="docs/screenshots/3-haggle.png" width="230" alt="Haggling, round 3 of 6">
+</td>
+</tr>
+<tr>
+<td width="50%" align="center">
+<img src="docs/screenshots/5-door-code.png" width="230" alt="The 4-digit code for the door">&nbsp;
+<img src="docs/screenshots/6-wrong-code.png" width="230" alt="A wrong code, 4 tries left">
+</td>
+<td width="50%" valign="top">
+
+### 4. The code at the door
+Only the poster sees a 4-digit code. The runner types it at the door to close the job, and the job can't close without it.
+
+**Five wrong codes lock it**, so nobody can guess their way through 10,000 codes.
+
+</td>
+</tr>
+</table>
+
+---
+
+## ⚡ Two taps, one winner
+
+> When two people tap **Claim** in the same second, exactly one gets the job.<br>
+> The other sees *"Someone else took this job."*
+
+<table>
+<tr>
+<td width="35%" align="center">
+<img src="docs/screenshots/4-race-lost.png" width="230" alt="Someone else took this job">
+</td>
+<td valign="top">
+
+The app doesn't decide this, and neither does a lock in our code. **DynamoDB decides.** Every rule is a condition on the write itself:
+
+- the job is still open,
+- it's your turn to counter,
+- the offer hasn't changed since you read it,
+- the code is right.
+
+If the condition fails, the write never happens. So it can't break under load.
+
+**We test this on a real DynamoDB engine:**
+
+| Race | Result, every run |
+|---|---|
+| 20 people claim one job at once | **1** × 200 OK, **19** × 409 `JOB_NOT_OPEN` |
+| Accept vs. counter on the same offer | exactly one wins |
+| Accept vs. another runner's claim | exactly one wins |
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🛡️ Safe by design
+
+<table>
+<tr>
+<td valign="top">
+
+- 🚫 **Refused at post time:** drugs, weapons and proxy attendance (*"mark my attendance in the 9 am class"*). The poster sees why, right on the field.
+- 👁️ **Who sees what:** only the poster sees the handoff code. Only the poster and the runner see the exact door. Every answer is built for the person asking, and the smoke test fails if a field leaks.
+- 🎓 **College boards:** a verified college email lands on its college's board. Anyone else, such as a judge, lands on the shared `open` board, which holds winter sample jobs.
+- 🔐 **Closed by default:** every route except `/health` needs a Cognito ID token, checked by API Gateway before our code runs.
+- 🤐 **Private logs:** one JSON line per event. No tokens, emails, names, codes, job text, doors or coordinates, ever.
+
+</td>
+<td width="35%" align="center">
+<img src="docs/screenshots/7-refused.png" width="230" alt="A refused job">
+</td>
+</tr>
+</table>
+
+---
+
+## ☁️ Where AWS fits
 
 ```mermaid
 flowchart LR
-  Phone[React app on a phone] --> Amp[Amplify Hosting]
-  Phone -->|sign in| Cog[Cognito user pool]
-  Cog --> Pre[Lambda: pre-sign-up trigger]
-  Phone -->|ID token| Api[API Gateway HTTP API with JWT authorizer]
-  Api -->|/v1/*| Core[Lambda: api, owns every job and offer write]
-  Api -->|/v1/assist/*| Assist[Lambda: assist]
-  Core -->|conditional writes and transactions| DDB[(DynamoDB table)]
-  Assist -->|weather cache item only| DDB
-  Assist --> OM[Open-Meteo]
-  Core --> CW[CloudWatch logs]
+  Phone["📱 React app on a phone"] --> Amp["Amplify Hosting"]
+  Phone -->|sign in| Cog["Cognito user pool"]
+  Cog --> Pre["λ pre-sign-up trigger"]
+  Phone -->|ID token| Api["API Gateway HTTP API<br/>+ JWT authorizer"]
+  Api -->|/v1/*| Core["λ api<br/>owns every job and offer write"]
+  Api -->|/v1/assist/*| Assist["λ assist<br/>weather + sentence parser"]
+  Core -->|conditional writes<br/>+ transactions| DDB[("DynamoDB<br/>one table, 3 indexes")]
+  Assist -->|weather cache only| DDB
+  Assist --> OM["🌡️ Open-Meteo"]
+  Core --> CW["CloudWatch logs"]
   Assist --> CW
 ```
 
-- **One API function owns every write** to one DynamoDB table. Each rule (the job is still open, it is your turn to counter, the code is right) is a condition on the write itself, or on one transaction. Two people acting in the same second cannot both win.
-- **A second function, `assist`,** turns a sentence into a job draft with rules (no model) and serves the weather. It never writes job data.
-- **TypeScript everywhere,** strict mode, Node.js 22. The shared types and error codes are zod schemas in `packages/contracts`, used by the API, the assist service and the web app.
-- **Logs** are one JSON line per event, with a request id. They never hold tokens, emails, names, handoff codes, job text, exact drop-off places or coordinates.
+| Service | What it does here |
+|---|---|
+| **Amplify Hosting** | Serves the web app |
+| **Cognito** | Sign-up, sign-in and the ID token. A pre-sign-up Lambda decides who may join |
+| **API Gateway** (HTTP API) | Checks the Cognito token before any of our code runs |
+| **Lambda** | Three functions on Node.js 22: `api`, `assist` and the pre-sign-up trigger |
+| **DynamoDB** | One on-demand table with three indexes. Conditional writes and transactions keep every rule race-safe |
+| **CloudWatch** | Structured JSON logs and Logs Insights queries |
+| **AWS SAM** | The whole stack is one template, deployed with one command |
+
+💤 **Nothing in the stack runs while idle.** A campus app at 3 am costs nothing.
+
+---
+
+## 🏗️ How it's built
+
+- **One API function owns every write** to one DynamoDB table. Rules live in condition expressions, not in our code.
+- **A second function, `assist`,** turns a sentence into a job draft with rules, no model, and serves the weather. It never writes job data.
+- **One contract, everywhere.** The types, schemas and error codes are zod schemas in `packages/contracts`, shared by the API, the assist service and the web app. A field means the same thing on every side.
+- **TypeScript in strict mode** on Node.js 22. Every package has its own tests, and CI runs them on every pull request with a lane guard that stops one team member from editing another's files.
+- **The design is a quilt.** The UI borrows from Jaipuri block-printed razais: an indigo field, cotton patches held by a dashed running stitch, and a turmeric tag for prices. Every text colour pair is tested for WCAG AA contrast. See [`web/README.md`](web/README.md).
+
+<details>
+<summary><b>📁 Repo layout</b></summary>
 
 | Path | What it holds |
 |---|---|
@@ -60,50 +217,45 @@ flowchart LR
 | `web/` | The React app |
 | `infra/template.yaml` | The SAM stack |
 | `scripts/` | Deploy, smoke test, seed and sample jobs |
+| `docs/` | The plan, the decisions, the team split |
 
-## Where AWS fits
+</details>
 
-| Service | What it does here |
-|---|---|
-| Amplify Hosting | Serves the web app |
-| Cognito | Sign-up, sign-in and the ID token. The pre-sign-up Lambda decides who may join a stage |
-| API Gateway (HTTP API) | Checks the Cognito token before any of our code runs |
-| Lambda | Three functions: `api`, `assist` and the pre-sign-up trigger, Node.js 22 on arm64 |
-| DynamoDB | One on-demand table with three indexes. Conditional writes and transactions keep every rule race-safe |
-| CloudWatch | Logs and Logs Insights queries |
-| AWS SAM | The whole stack is one template, deployed with one command |
+---
 
-Nothing in the stack runs while idle.
+## 🧗 What was hard
 
-## What was hard
+- **Races.** Twenty taps in the same second must give one winner, and an accept that crosses a counter must not both succeed. The answer was to move every rule into the database write.
+- **Who sees what.** The code, the door and other runners' offers are shown or hidden per person, and the smoke test checks every one.
+- **Judges have no college email.** A college-only app would be empty for them. The `open` board and its sample jobs fix that without weakening college boards.
+- **Two of us built the core API in parallel.** We kept one and checked the other against it. See [`docs/decisions.md`](docs/decisions.md).
 
-- **Races.** Twenty people claiming one job at once must give exactly one winner, and an accept that crosses a counter must not both succeed. The test suite runs these races against a real DynamoDB engine: 20 claimants give one 200 and nineteen 409 `JOB_NOT_OPEN`.
-- **Who sees what.** Only the poster sees the handoff code. Only the poster and the runner see the exact drop-off place. Every answer is built per viewer, and the smoke test fails if a field leaks.
-- **Judges have no college email.** A closed, college-only app would be empty for them. The open board and sample jobs solve that without weakening college boards (see `docs/decisions.md`).
-- **Two people built the core API in parallel.** The team kept one version and compared the other against it (see `docs/decisions.md`).
+## ✂️ What we cut
 
-## What was cut
-
-- **Bedrock for the sentence box.** Model calls were refused in the AWS project, so a rule-based parser fills the form instead.
+- **Bedrock for the sentence box.** Model calls were refused in our AWS account, so a rule-based parser fills the form.
 - **Live push.** The app polls. The loser of a race learns it from the answer to their own tap.
-- **Thumbs and counts after a job** (task B6).
-- **The student pilot** (task D5) did not run before the deadline, so this entry claims no pilot numbers.
+- **Thumbs and counts** after a job.
+- **A student pilot** didn't run before the deadline, so we claim no pilot numbers.
 - **Email and SMS of our own.** Cognito sends the only email, the sign-up code.
 
-## AI tools used
+## 🤖 AI tools used
 
-The team wrote much of the code, tests and documents with Claude Code, Anthropic's coding agent, and used AI reviewers to check pull requests. Every change ran through the test suites and the lane guard in CI before it merged.
+We wrote much of the code, tests and documents with Claude Code, Anthropic's coding agent, and used AI reviewers to check pull requests. Every change ran through the test suites and the lane guard in CI before it merged.
 
-## Setup
+---
 
-Needs Node.js 22, and for a deploy, the AWS CLI and SAM CLI with credentials for your own AWS account.
+## 🚀 Run it yourself
+
+Needs **Node.js 22**. A deploy also needs the AWS CLI and SAM CLI, with credentials for your own AWS account.
 
 ```sh
+# See the app with no AWS at all: a mock server plus the app
+cd web/mock && npm ci && npm start        # mock API on :8787
+cd web && npm ci && npm run dev:mock      # app on http://localhost:5173
+
 # Tests, per package
 cd services/api && npm ci && npm test
 cd web && npm ci && npm test
-
-# The web app with no AWS: run it against the mock in web/mock/ (see web/README.md)
 
 # Deploy a dev stage, then run the ten-step smoke test against it
 node scripts/deploy.mjs --stage dev-<name> --ready api,weather,parse
@@ -113,11 +265,22 @@ node scripts/smoke.mjs --stage dev-<name>
 node scripts/samples.mjs --stage dev-<name>
 ```
 
-`infra/README.md` covers the stack in detail.
+More: [`web/README.md`](web/README.md) · [`infra/README.md`](infra/README.md) · [`docs/PLAN.md`](docs/PLAN.md) · [`docs/decisions.md`](docs/decisions.md)
 
-## Credits
+---
+
+## 🙏 Credits
 
 - **Decisions borrowed, no code copied:** [adarshcod30/hireflow](https://github.com/adarshcod30/hireflow). We took its lessons on token handling, typed model output and email deliverability.
 - **Weather data:** [Open-Meteo](https://open-meteo.com/).
 - **Libraries:** React, React Router, Vite, AWS Amplify JS and Amplify UI React, zod, the AWS SDK for JavaScript v3, ulid, esbuild, TypeScript, vitest, Testing Library, Playwright, jsdom, and the Baloo 2 and Hind fonts from Fontsource.
 - **AWS:** SAM CLI, Lambda, API Gateway, DynamoDB, Cognito, Amplify Hosting and CloudWatch.
+
+<div align="center">
+<br>
+
+**✦ Built in one weekend, 19 to 20 December 2026, for Winter Hacks ✦**
+
+*Stay in your rajai. Someone's already going.*
+
+</div>

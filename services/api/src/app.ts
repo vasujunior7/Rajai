@@ -50,7 +50,7 @@ export function createHandler(deps: Deps, routes: Routes = {}) {
       if (match.key === 'health') {
         res = json(200, { ok: true, stage: deps.stage });
       } else {
-        const caller = readCaller(event);
+        const caller = readCaller(event, log);
         const handler = routes[match.key] ?? notImplemented;
         res = await handler({
           caller,

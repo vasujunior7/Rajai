@@ -4,6 +4,8 @@ export interface TestUser {
   sub: string;
   email: string;
   name: string;
+  /** Cognito sets 'id' on an ID token and 'access' on an access token. Defaults to 'id'. */
+  tokenUse?: string;
 }
 
 export const POSTER: TestUser = { sub: 'poster-1', email: 'asha@college.ac.in', name: 'Asha' };
@@ -24,7 +26,13 @@ export function apiEvent(
     requestContext: {
       requestId: 'req-123',
       http: { method },
-      ...(user ? { authorizer: { jwt: { claims: { sub: user.sub, email: user.email, name: user.name } } } } : {}),
+      ...(user
+        ? {
+            authorizer: {
+              jwt: { claims: { sub: user.sub, email: user.email, name: user.name, token_use: user.tokenUse ?? 'id' } },
+            },
+          }
+        : {}),
     },
   };
 }

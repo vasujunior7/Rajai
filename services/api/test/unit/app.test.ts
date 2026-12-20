@@ -27,6 +27,14 @@ describe('api skeleton', () => {
     expect(ErrorBody.parse(parse(res.body)).error).toMatchObject({ code: 'UNAUTHENTICATED', requestId: 'req-123' });
   });
 
+  it('answers 401 to an access token on a v1 route, and logs auth.refused', async () => {
+    const { handler, lines } = setup();
+    const res = await handler(apiEvent('POST', '/v1/jobs/j1/claim', { user: { ...POSTER, tokenUse: 'access' } }));
+    expect(res.statusCode).toBe(401);
+    expect(ErrorBody.parse(parse(res.body)).error.code).toBe('UNAUTHENTICATED');
+    expect(lines.map((l) => l.event)).toEqual(['auth.refused', 'http.request']);
+  });
+
   const routes: Array<[string, string, unknown?]> = [
     ['POST', '/v1/jobs', {}],
     ['GET', '/v1/jobs'],

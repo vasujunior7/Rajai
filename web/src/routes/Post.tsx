@@ -1,11 +1,13 @@
-import { EmptyState } from '../components/EmptyState';
 import { Screen } from '../components/Screen';
+import { PostForm } from '../post/PostForm';
+import { usePostForm } from '../post/usePostForm';
 
-/** `/post`: the form that posts a job. Task C2 replaces the body. */
+/** `/post`: say what you need, where it is and what you will pay, and the job is on the board. */
 export function Component() {
+  const form = usePostForm();
   return (
     <Screen title="Post a job">
-      <EmptyState title="The form is on its way">You will say what you need, where it is, and what you will pay.</EmptyState>
+      <PostForm form={form} />
     </Screen>
   );
 }

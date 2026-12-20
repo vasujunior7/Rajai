@@ -1,0 +1,123 @@
+/* The form is three patches, one for each thing a job says: what, where, and the deal. */
+.rj-post {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rj-patch.rj-post__patch {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* A few choices side by side. The picked one is dyed indigo and stitched, as the field is. */
+.rj-choices {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rj-choices legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.rj-choices__row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.rj-choice {
+  position: relative;
+  display: block;
+}
+
+/* The real input lies over its face, so the touch lands on it and not on a picture of it. */
+.rj-choice__input,
+.rj-check__input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rj-choice__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control);
+  padding: 2px var(--space-1) 0;
+  background: var(--paper);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 var(--stitch-width) var(--neel-400);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+.rj-choice__input:checked + .rj-choice__face {
+  background: var(--neel-700);
+  box-shadow: var(--loft-pressed);
+  color: var(--on-field);
+  outline: var(--stitch-width) dashed var(--stitch-on-field);
+  outline-offset: -5px;
+}
+
+.rj-choice__input:active + .rj-choice__face {
+  transform: translateY(2px);
+}
+
+.rj-choice__input:focus-visible + .rj-choice__face,
+.rj-check__input:focus-visible + .rj-check__box {
+  outline: 3px solid var(--haldi-400);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--neel-950);
+}
+
+.rj-choices[aria-invalid='true'] .rj-choice__face {
+  box-shadow: inset 0 0 0 2px var(--majith-600);
+}
+
+/* The box that sends the rough spot with the job. The whole row takes the touch. */
+.rj-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control);
+}
+
+.rj-check__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  background: var(--paper);
+  border-radius: var(--radius-tag);
+  box-shadow: inset 0 0 0 var(--stitch-width) var(--neel-400);
+  color: transparent;
+}
+
+.rj-check__input:checked + .rj-check__box {
+  background: var(--neel-700);
+  box-shadow: none;
+  color: var(--on-field);
+}
+
+.rj-check__label {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

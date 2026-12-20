@@ -21,8 +21,9 @@ export interface RequestContext {
 export type RouteHandler = (ctx: RequestContext) => Promise<HttpResponse>;
 export type Routes = Partial<Record<Exclude<RouteKey, 'health'>, RouteHandler>>;
 
+// 501 has no code in section 5.5, so the skeleton answers it with INTERNAL.
 const notImplemented: RouteHandler = async () => {
-  throw new ApiError('NOT_IMPLEMENTED', { message: 'api: not implemented' });
+  throw new ApiError('INTERNAL', { status: 501, message: 'api: not implemented' });
 };
 
 function readBody(event: ApiEvent): unknown {

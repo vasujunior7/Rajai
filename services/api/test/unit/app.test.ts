@@ -50,7 +50,7 @@ describe('api skeleton', () => {
       const res = await handler(apiEvent(method, path, { body }));
       expect(res.statusCode).toBe(501);
       const { error } = ErrorBody.parse(parse(res.body));
-      expect(error.code).toBe('NOT_IMPLEMENTED');
+      expect(error.code).toBe('INTERNAL');
       expect(error.message).toMatch(/\bapi\b/);
       expect(error.requestId).toBe('req-123');
     });

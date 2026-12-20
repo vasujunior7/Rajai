@@ -7,6 +7,8 @@ export interface HttpResponse {
 }
 
 export interface ApiErrorDetail {
+  /** For an answer whose status has no code of its own in section 5.5, such as 501. */
+  status?: number;
   message?: string;
   fields?: Record<string, string>;
   current?: Record<string, unknown>;
@@ -39,5 +41,5 @@ export function errorResponse(err: ApiError, requestId: string): HttpResponse {
       ...(err.detail.current ? { current: err.detail.current } : {}),
     },
   };
-  return json(ERRORS[err.code].status, body);
+  return json(err.detail.status ?? ERRORS[err.code].status, body);
 }

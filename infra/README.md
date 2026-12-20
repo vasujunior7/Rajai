@@ -89,7 +89,7 @@ On a dev stage the script publishes the commit that is checked out, merged or no
 
 On `prod` the script keeps the rules of the stack deploy: `--confirm-prod`, a clean tree, `HEAD` equal to `origin/main`, and no `--dir`. It also deletes `web/node_modules` and `web/dist` before the build. It takes no `--signup`, because a web deploy cannot change the sign-up mode.
 
-The script checks only the page, its scripts and its stylesheets. It does not check an image or a file from `web/public/`. The marker file shows which zip the origin holds. Do not test a release with a query string such as `?v=2`. The plan records that Amplify leaves the query string out of its cache key (fact 29), and nobody measured that here.
+The script checks only the page, its scripts and its stylesheets. It does not check an image or a file from `web/public/`. The marker file shows which zip the origin holds. A release replaces the files of the one before: on 20 December, the marker file of a release answered 404 after the next release. Do not test a release with a query string such as `?v=2`. The plan records that Amplify leaves the query string out of its cache key (fact 29), and nobody measured that here.
 
 ## Publish by hand
 

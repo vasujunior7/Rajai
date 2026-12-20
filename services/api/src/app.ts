@@ -1,7 +1,7 @@
 import { readCaller, type Boards, type Caller } from './auth';
 import type { ApiEvent } from './event';
 import { ApiError, errorResponse, json, type HttpResponse } from './http';
-import { createLog, type Log, type Write } from './log';
+import { createLog, requestLog, type Log, type Write } from './log';
 import { matchRoute, type RouteKey } from './router';
 
 export interface Deps {
@@ -60,7 +60,7 @@ export function createHandler(deps: Deps, routes: Routes = {}) {
       } else {
         const caller = readCaller(event, deps.boards, (name, fields) => log(name, { route, ...fields }));
         const handler = routes[match.key] ?? notImplemented;
-        res = await handler({
+        res = await requestLog.run(log, handler, {
           caller,
           params: match.params,
           query: event.queryStringParameters ?? {},

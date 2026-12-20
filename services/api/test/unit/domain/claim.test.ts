@@ -19,6 +19,7 @@ describe('claimJob', () => {
     expect(claimJob(open, RUNNER, NOW, () => '4821')).toEqual({
       outcome: 'assign',
       next: {
+        assignmentVersion: 4,
         job: {
           ...open.job,
           status: 'ASSIGNED',

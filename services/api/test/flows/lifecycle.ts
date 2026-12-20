@@ -1,7 +1,8 @@
 // The end of a job as flows over an app. `npm test` runs them on the store in memory, and
 // `test/integration/lifecycle-flows.int.test.ts` runs the same functions on the DynamoDB table.
 import { ErrorBody, JobResponse, type Job } from '@oddjobs/contracts';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import type { Store } from '../../src/store/store';
 
 export type Who = 'poster' | 'runnerA' | 'runnerB';
 
@@ -12,6 +13,7 @@ export interface Answer {
 
 /** What a flow needs from the API under test. */
 export interface LifecycleApp {
+  store: Store;
   send(who: Who, method: string, path: string, body?: unknown): Promise<Answer>;
   /** A fresh job of the poster that runnerA holds, and the code that only the poster sees. */
   assigned(): Promise<{ jobId: string; code: string }>;
@@ -118,4 +120,29 @@ export async function aHandoffAndACancelHaveOneWinner(app: LifecycleApp, first: 
   const read = await app.read(jobId);
   expect(read.status).toBe(winner);
   expect(errorOf(loser)).toMatchObject({ code: 'BAD_STATE', current: { status: winner, version: read.version } });
+}
+
+export async function runnerActionStaysWithItsAssignment(
+  app: LifecycleApp,
+  action: 'pickup' | 'handoff' | 'release',
+): Promise<void> {
+  const { jobId, code } = await app.assigned();
+  const path = `/v1/jobs/${jobId}`;
+  const { store } = app;
+  const writeJob = store.writeJob.bind(store);
+  const write = vi.spyOn(store, 'writeJob').mockImplementationOnce(async (...args) => {
+    expect((await app.send('runnerA', 'POST', `${path}/release`)).status).toBe(200);
+    expect((await app.send('runnerA', 'POST', `${path}/claim`)).status).toBe(200);
+    return writeJob(...args);
+  });
+
+  try {
+    const result = await app.send('runnerA', 'POST', `${path}/${action}`, action === 'handoff' ? { code } : undefined);
+    expect(result.status).toBe(409);
+    expect(errorOf(result)).toMatchObject({ code: 'BAD_STATE', current: { status: 'ASSIGNED', version: 4 } });
+    expect(await app.read(jobId)).toMatchObject({ status: 'ASSIGNED', version: 4 });
+    expect((await store.getJob(jobId))?.wrongTries).toBe(0);
+  } finally {
+    write.mockRestore();
+  }
 }

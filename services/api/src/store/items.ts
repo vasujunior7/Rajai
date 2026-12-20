@@ -6,14 +6,17 @@ import type { StoredJob } from './store';
 
 export type Item = Record<string, unknown>;
 
-const WrongTries = z.object({ wrongTries: z.number().int().min(0) });
+const StoredFields = z.object({
+  wrongTries: z.number().int().min(0),
+  assignmentVersion: z.number().int().positive().optional(),
+});
 
 /**
  * The whole item of a job. A Put replaces the stored item with it, so an index key that is left
  * out here leaves its index: GSI1 holds the job only while it is OPEN, and GSI3 only while it has
  * a runner. `lat` and `lon` are plain numbers and are in no key.
  */
-export function jobItem({ job, place, wrongTries }: StoredJob): Item {
+export function jobItem({ job, place, wrongTries, assignmentVersion }: StoredJob): Item {
   return {
     ...job,
     ...jobKey(job.jobId),
@@ -23,6 +26,7 @@ export function jobItem({ job, place, wrongTries }: StoredJob): Item {
     ...(job.runnerId === undefined ? {} : { GSI3PK: userKey(job.runnerId), GSI3SK: `${job.updatedAt}#JOB#${job.jobId}` }),
     ...(place ? { lat: place.lat, lon: place.lon } : {}),
     wrongTries,
+    ...(assignmentVersion === undefined ? {} : { assignmentVersion }),
   };
 }
 
@@ -31,7 +35,7 @@ export function storedFromItem(item: Item): StoredJob {
   return {
     job: Job.parse(item),
     ...(hasPlace ? { place: Point.parse(item) } : {}),
-    wrongTries: WrongTries.parse(item).wrongTries,
+    ...StoredFields.parse(item),
   };
 }
 

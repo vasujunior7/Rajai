@@ -89,7 +89,8 @@ export class MemoryStore implements Store {
     return 'ok';
   }
 
-  async writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict'> {
+  async writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict' | 'job_not_open'> {
+    if (this.jobs.get(next.jobId)?.job.status !== 'OPEN') return 'job_not_open';
     const key = offerKey(next.jobId, next.runnerId);
     if (this.offers.get(key)?.version !== expectVersion) return 'conflict';
     this.offers.set(key, structuredClone(next));

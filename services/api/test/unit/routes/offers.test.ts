@@ -280,7 +280,12 @@ describe('POST /v1/jobs/{jobId}/offers/{runnerId}/accept', () => {
     });
     expect(offer).toEqual(anOffer({ price: 30, status: 'ACCEPTED', version: 2 }));
     for (const key of ['lat', 'lon', 'place', 'wrongTries', 'distanceKm']) expect(holdsKey(res.body, key)).toBe(false);
-    expect(await kit.store.getJob(JOB_ID)).toEqual({ place: { lat: 28.61, lon: 77.21 }, wrongTries: 0, job });
+    expect(await kit.store.getJob(JOB_ID)).toEqual({
+      assignmentVersion: 2,
+      place: { lat: 28.61, lon: 77.21 },
+      wrongTries: 0,
+      job,
+    });
     expect(await kit.store.getOffer(JOB_ID, 'runner-a')).toEqual(offer);
     expect(linesOf(kit, 'offer.move')).toEqual([{ event: 'offer.move', jobId: JOB_ID, runnerId: 'runner-a', move: 'accept', round: 1, ...BASE }]);
     expect(linesOf(kit, 'job.transition')).toEqual([

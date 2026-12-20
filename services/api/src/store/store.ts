@@ -8,6 +8,8 @@ export interface StoredJob {
   job: Job;
   place?: Point;
   wrongTries: number;
+  /** The job version at assignment, absent on older records and unassigned jobs. */
+  assignmentVersion?: number;
 }
 
 /** What `GET /v1/jobs/mine` reads. The jobs are whole: the route passes each through `viewJob`. */
@@ -51,14 +53,14 @@ export interface Store {
    * a moment.
    */
   feedPage(campus: string, cursor?: string): Promise<{ jobs: StoredJob[]; nextCursor?: string }>;
-  /** Read from indexes, so it can trail a write by a moment. */
+  /** Index discovery can trail a write. Job records and membership are checked against current state. */
   mine(userId: string): Promise<Mine>;
   /** Replaces the job when the stored version is `expectVersion`. A job that is not there is a conflict. */
   writeJob(next: StoredJob, expectVersion: number): Promise<'ok' | 'conflict'>;
   /** A new offer, when the job is OPEN and this runner has none. A job that is not there is not open. */
   createOffer(offer: Offer): Promise<'ok' | 'exists' | 'job_not_open'>;
-  /** Replaces the offer when the stored version is `expectVersion`. An offer that is not there is a conflict. */
-  writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict'>;
+  /** Replaces the offer when its job is OPEN and the stored offer version is `expectVersion`. */
+  writeOffer(next: Offer, expectVersion: number): Promise<'ok' | 'conflict' | 'job_not_open'>;
   /**
    * Both writes or neither: an accept, and a release that withdraws the accepted offer.
    * When both versions are old the answer is `job_conflict`.

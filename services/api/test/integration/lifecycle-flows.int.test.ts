@@ -13,6 +13,7 @@ import {
   aHandoffAndACancelHaveOneWinner,
   aReleasePutsTheJobBackInTheFeed,
   fiveWrongCodesLockTheJob,
+  runnerActionStaysWithItsAssignment,
   theRightCodeClosesAFreshJob,
   wrongCodesAtTheSameMomentAreAllCounted,
   type Answer,
@@ -31,9 +32,10 @@ const FEED_WAIT_MS = 4000;
 const FEED_GAP_MS = 250;
 
 function tableApp(): LifecycleApp {
+  const store = new DynamoStore(process.env.TABLE_NAME ?? '');
   const handler = createHandler(
     { stage: 'itest', boards: { listed: [board], smokeDomain: 'smoke.oddjobs.test' }, write: () => {} },
-    buildRoutes(liveDeps(new DynamoStore(process.env.TABLE_NAME ?? ''))),
+    buildRoutes(liveDeps(store)),
   );
 
   async function send(who: Who, method: string, path: string, body?: unknown, query?: Record<string, string>): Promise<Answer> {
@@ -60,6 +62,7 @@ function tableApp(): LifecycleApp {
   }
 
   return {
+    store,
     send,
     async assigned() {
       const posted = await send('poster', 'POST', '/v1/jobs', {
@@ -95,6 +98,9 @@ function tableApp(): LifecycleApp {
 }
 
 describe('the end of a job, on DynamoDB', () => {
+  it.each(['pickup', 'handoff', 'release'] as const)('a delayed %s cannot move a new assignment', (action) =>
+    runnerActionStaysWithItsAssignment(tableApp(), action));
+
   it('five wrong codes lock the job', () => fiveWrongCodesLockTheJob(tableApp()));
   it('five wrong codes at the same moment are all counted', () => wrongCodesAtTheSameMomentAreAllCounted(tableApp()));
   it('a release puts the job back in the feed', () => aReleasePutsTheJobBackInTheFeed(tableApp()));

@@ -1,7 +1,7 @@
-// The two races of the offer routes, each as a function of the app. `npm test` runs them on the
+// The races of the offer routes, each as a function of the app. `npm test` runs them on the
 // store in memory, and `test/integration/offers-races.int.test.ts` runs them on DynamoDB.
 import { ErrorBody } from '@oddjobs/contracts';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { Store } from '../../../src/store/store';
 import { aJob, anOffer } from '../../fixtures';
 import type { TestUser } from '../event';
@@ -108,4 +108,44 @@ export async function acceptRacesClaim(
   expect(after?.stored.job).toMatchObject({ runnerId: app.people.runnerB.sub, agreedPrice: LISTED });
   expect(after?.offers).toMatchObject([{ status: 'PENDING', version: 1 }]);
   return 'runnerB';
+}
+
+export async function offerMoveRequiresAnOpenJob(
+  app: RaceApp,
+  move: 'counter' | 'accept' | 'decline' | 'withdraw',
+): Promise<void> {
+  const { jobId, thread } = await seedHaggle(app);
+  const claim = async () => {
+    expect((await app.send('runnerB', 'POST', `/v1/jobs/${jobId}/claim`)).status).toBe(200);
+  };
+  const writeOffer = app.store.writeOffer.bind(app.store);
+  const writeJobAndOffer = app.store.writeJobAndOffer.bind(app.store);
+  const write =
+    move === 'accept'
+      ? vi.spyOn(app.store, 'writeJobAndOffer').mockImplementationOnce(async (...args) => {
+          await claim();
+          return writeJobAndOffer(...args);
+        })
+      : vi.spyOn(app.store, 'writeOffer').mockImplementationOnce(async (...args) => {
+          await claim();
+          return writeOffer(...args);
+        });
+
+  try {
+    const actor = move === 'withdraw' ? 'runnerA' : 'poster';
+    const body = move === 'counter' ? { price: LISTED, note: '', version: 1 } : move === 'accept' ? { version: 1 } : undefined;
+    const result = await app.send(actor, 'POST', `${thread}/${move}`, { body });
+
+    expect(result.status).toBe(409);
+    expect(ErrorBody.parse(result.body).error).toMatchObject(
+      move === 'accept'
+        ? { code: 'JOB_NOT_OPEN', current: { status: 'ASSIGNED', version: 2 } }
+        : { code: 'OFFER_CLOSED', current: { status: 'PENDING', version: 1 } },
+    );
+    const stored = await app.store.getJobWithOffers(jobId);
+    expect(stored?.stored.job).toMatchObject({ status: 'ASSIGNED', runnerId: app.people.runnerB.sub, version: 2 });
+    expect(stored?.offers).toMatchObject([{ status: 'PENDING', price: OFFERED, round: 1, version: 1 }]);
+  } finally {
+    write.mockRestore();
+  }
 }

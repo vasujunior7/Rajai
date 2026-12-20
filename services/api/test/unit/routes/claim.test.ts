@@ -67,6 +67,7 @@ describe('POST /v1/jobs/{jobId}/claim', () => {
     };
     expect(res).toEqual({ status: 200, body: { job: assigned } });
     expect(await kit.store.getJob(JOB_ID)).toEqual({
+      assignmentVersion: 2,
       job: { ...assigned, handoffCode: codeAt(1) },
       place: { lat: 28.61, lon: 77.21 },
       wrongTries: 0,

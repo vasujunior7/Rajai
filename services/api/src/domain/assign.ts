@@ -16,9 +16,11 @@ export function assignJob(
 ): StoredJob {
   const { job } = open;
   if (!canMove(job.status, 'ASSIGNED') || isExpired(job, now)) throw refusal('JOB_NOT_OPEN', job);
+  const version = job.version + 1;
   return {
     ...open,
     wrongTries: 0,
+    assignmentVersion: version,
     job: {
       ...job,
       status: 'ASSIGNED',
@@ -26,7 +28,7 @@ export function assignJob(
       runnerName: runner.name,
       agreedPrice,
       handoffCode: code,
-      version: job.version + 1,
+      version,
       updatedAt: now.toISOString(),
     },
   };

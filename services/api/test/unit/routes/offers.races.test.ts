@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { assignJob } from '../../../src/domain/assign';
 import { ApiError } from '../../../src/http';
 import { buildKit, PEOPLE } from '../kit';
-import { acceptRacesClaim, acceptRacesCounter, type RaceApp } from './offers.races';
+import { acceptRacesClaim, acceptRacesCounter, offerMoveRequiresAnOpenJob, type RaceApp } from './offers.races';
 
 function memoryApp(): RaceApp {
   const kit = buildKit();
@@ -56,3 +56,6 @@ describe("an accept and another runner's claim of the same job", () => {
     expect(await acceptRacesClaim(app, claimWithTheStore(app, nextTurn))).toBe('runnerA');
   });
 });
+
+it.each(['counter', 'accept', 'decline', 'withdraw'] as const)('a delayed %s requires the job to stay OPEN', (move) =>
+  offerMoveRequiresAnOpenJob(memoryApp(), move));

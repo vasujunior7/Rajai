@@ -24,7 +24,7 @@ const KNOWN_LIMITS: readonly { text: string; got: string; why: string }[] = [
 ];
 
 // The most wrong answers of each sort that the fixture may hold.
-const BUDGET = { ordinaryRefused: 10, restrictedAllowed: 8 };
+const BUDGET = { ordinaryRefused: 5, restrictedAllowed: 6 };
 
 const isRestricted = (label: string) => REFUSED_KINDS.includes(label);
 const answerOf = (text: string) => {

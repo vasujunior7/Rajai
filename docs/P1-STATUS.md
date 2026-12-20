@@ -1,6 +1,6 @@
 # P1 status and asks for P2 and P3
 
-This file is the state of the repo at commit `d15e785` on Sunday 20 December at 05:41 IST. Every time below is IST on Sunday.
+This file is the state of the repo at commit `d15e785` on Sunday 20 December at 07:00 IST. Every time below is IST on Sunday.
 
 P1 owns lane A, the AWS platform, and the code of lane D, the policy package and the assist service. `docs/P1-PLAN.md` is P1's plan. Its section 3 lists every rule that binds lanes B and C. This file repeats only what is new or what blocks someone.
 
@@ -8,14 +8,14 @@ P1 owns lane A, the AWS platform, and the code of lane D, the policy package and
 
 | # | Who | Ask | By | Why |
 |---|---|---|---|---|
-| 1 | P2 | Open a pull request for the branch `lane-b/b1-contracts-skeleton`. It has one commit and no pull request | Now | Release R1 cannot start before B1 is on `main`, and its latest start is 09:00. P3 needs the types for C1 |
+| 1 | P2 | Open a pull request for the branch `lane-b/b1-contracts-skeleton`. It has one commit, pushed at 02:31, and no pull request. It is 5 commits behind `main`, so merge `main` into it first | Now | CP0 at 08:00 needs the contract on `main`. Release R1 cannot start before B1 is merged, and its latest start is 09:00. P3 needs the types for C1 |
 | 2 | P2 | In `readCaller`, answer 401 `UNAUTHENTICATED` when the claim `token_use` is not `id` | In the B1 pull request | The deploy script sends an access token to the API and fails the deploy when the API accepts it. Issue #11 has the details |
 | 3 | P3 | Send your GitHub login to the team chat | Now | The repo lists two collaborators at 04:32. You need push access for your first branch |
 | 4 | Repo owner | Add P3 as a collaborator | Now | Same reason |
 | 5 | P2 and P3 | Say yes or no to the contract change in this file. Pull request #10 holds its full text | When you read this | P2 builds the feed in B2, and P3 builds the sign-up page in C1 and the feed page in C2 |
 | 6 | P2 and P3 | Say yes or no to a freeze at 16:00. See "The clock" | When you read this | By the budgets, lane C cannot reach a freeze at 13:00 |
-| 7 | P2 and P3 | Say whether you have an AWS project of your own for a dev stage | 06:00 | Nobody has tried an invitation to P1's project yet. P1 tries it for whoever has none |
-| 8 | Repo owner | Make the repo public | 08:00 | The event rules ask for a public repo. It is checkpoint CP0 |
+| 7 | P2 and P3 | Say whether you have an AWS project of your own for a dev stage | Now | Nobody has tried an invitation to P1's project yet. P1 tries it for whoever has none |
+| 8 | Repo owner | Make the repo public. It is private at 07:00 | 08:00 | The event rules ask for a public repo. It is checkpoint CP0 |
 | 9 | P2 and P3 | Say yes or no to row 18 of section 3 in `docs/P1-PLAN.md` | 09:00 | Release R1 waits for the answer. The row is explained below |
 
 **Row 18 in one paragraph.** The team plan says that no IAM statement pairs a write action with `Resource: "*"`. SAM's managed log policy does that for three log actions, and `DynamoDBCrudPolicy` allows more actions than the API uses, on the one table. Yes means the team accepts both. No means P1 writes three roles by hand before R1, which costs time on Sunday morning. P1 recommends yes.
@@ -27,16 +27,17 @@ P1 owns lane A, the AWS platform, and the code of lane D, the policy package and
 | #1 | CI on every pull request. It runs the lane guard and each package's `npm test`. A `lane-b/` branch may touch only `packages/contracts/` and `services/api/`. A `lane-c/` branch may touch only `web/` |
 | #4 | `docs/P1-PLAN.md`, and `docs/PLAN.md` brought in line with it |
 | #3 | The assist service. It builds to `dist/index.js`, answers the error shape of section 5.5, and answers 401 to an access token |
-| #6 and #8 | `GET /v1/assist/weather?lat=&lon=`, the weather at the caller's place, cached for 15 minutes |
+| #6 and #8 | `GET /v1/assist/weather?lat=&lon=`, the weather at the caller's place, cached for 15 minutes. On P1's dev stage it answers 200 with a temperature (measured at 06:57) |
 
 ## What is open
 
 | Work | State |
 |---|---|
-| #5, `packages/policy` | `checkPolicy(text)` with the signature of section 5.7 of `docs/PLAN.md`. P1 has decided that the app refuses three kinds of job, which are drugs, weapons and proxy attendance. `category` is `DRUGS`, `WEAPONS` or `PROXY`. Two independent reviews ran. A fix round for the three kinds is running, and a third check follows. P2 can code against the signature now |
-| #7, the stack | `infra/template.yaml`, `scripts/deploy.mjs` and the platform probe. Its tests pass in CI, and P1's dev stage passed 20 of 20 platform checks. An independent review asked for fixes. P1 is making them, together with the open sign-up mode below |
+| #5, `packages/policy` | `checkPolicy(text)` with the signature of section 5.7 of `docs/PLAN.md`. P1 has decided that the app refuses three kinds of job, which are drugs, weapons and proxy attendance. `category` is `DRUGS`, `WEAPONS` or `PROXY`. Two independent reviews ran, and the fix round for the three kinds is done. The table holds 38 terms. On the 354 texts of the second review, 6 of 270 ordinary posts are refused and 3 of 84 restricted posts pass. The third check waits for the reviewer, whose provider is out of quota until 08:34. P2 can code against the signature now |
+| #7, the stack | `infra/template.yaml`, `scripts/deploy.mjs` and the platform probe. It holds the open sign-up mode below. Two independent reviews asked for fixes, and both fix rounds are done. P1's dev stage passes 22 of 22 platform checks on a closed and on an open stage. The check of the second fix round waits for the same reviewer |
 | #10, the contract text | The contract change of this file, written into section 5 of `docs/PLAN.md`. It merges after a yes from P2 and from P3 |
-| Not started | Seed and smoke scripts (A4), hosting (A3), the sentence box (D3b), evidence for the video (A5) |
+| In progress | Hosting (A3) and the seed and smoke scripts (A4). Each is a pull request on top of #7 and merges after it |
+| Not started | The sentence box (D3b), which waits for B1. The sample jobs of the `open` board, which wait for a post route. Evidence for the video (A5) |
 
 No prod stack exists yet. Only P1 releases to prod, and no release has run.
 
@@ -85,7 +86,7 @@ function distanceKm(a: Point, b: Point): number;   // great-circle distance
 
 | Person | Work |
 |---|---|
-| P1 | The sign-up trigger accepts every domain on an open stage, and confirms a person from a domain outside the list without a code. `ApiFunction` gets `ALLOWED_EMAIL_DOMAINS` and `SMOKE_EMAIL_DOMAIN`. The seed script posts the sample jobs, and posts them again before their deadlines pass. Pull request #10 writes this text into section 5 of `docs/PLAN.md` |
+| P1 | The sign-up trigger accepts every domain on an open stage, and confirms a person from a domain outside the list without a code. `ApiFunction` gets `ALLOWED_EMAIL_DOMAINS` and `SMOKE_EMAIL_DOMAIN`. A script posts the sample jobs, and posts them again before their deadlines pass. It comes after the post route exists. Pull request #10 writes this text into section 5 of `docs/PLAN.md` |
 | P2 | The additions to `packages/contracts` above, with tests. `readCaller` reads the claim `email_verified`, which API Gateway hands over as the text `true`, and sets `campus` with `resolveBoard`. The post route stores the rounded place. The feed filters and orders as above. No log line holds a coordinate |
 | P3 | Ask for the place once, with one sentence that says why. Round to two decimals in the browser with `toFixed(2)`, and send nothing more exact. The app works when the person says no. The post form has a box "Show this job to people near me". The feed shows "1.2 km away". The sign-up form no longer says that only a college address works. When `SignUp` answers `UserConfirmed: true`, the page skips the code screen and signs the person in |
 
@@ -113,9 +114,11 @@ These are the latest times that still reach a freeze at 13:00. They come from se
 | 11:30 | Latest start of release R3, the full loop on two phones. It needs B5 and C5 merged |
 | 13:00 | Freeze |
 
-The budgets in `docs/TEAM.md` add up to 7 hours for B2 to B5 and to 8 hours 30 minutes for C1 to C5. From a start at 04:30, B5 ends at 11:30 and C5 ends at 13:00, before any wait for a review or for CI. C5 is then 90 minutes late for R3. At 04:50 the remote has no `lane-c/` branch. These numbers are sums of budgets. Nobody has measured them.
+The budgets in `docs/TEAM.md` add up to 7 hours for B2 to B5 and to 8 hours 30 minutes for C1 to C5. From a start at 07:00, B5 ends at 14:00 and C5 ends at 15:30, before any wait for a review or for CI. Both are after a freeze at 13:00. These numbers are sums of budgets. Nobody has measured them.
 
-**P1 proposes a freeze at 16:00.** Every time in the table then moves by three hours, so R3 starts by 14:30. The form closes at midnight, and the team's own target is 20:00. A freeze at 16:00 leaves four hours for the video and the writeup.
+**CP0 at 07:00.** One of its four parts is true. `/health` answers 200 and `/v1/jobs` answers 401 on P1's dev stage (measured at 06:57). The repo is private, B1 has no pull request, and the remote has no `lane-c/` branch.
+
+**P1 proposes a freeze at 16:00.** Every time in the table then moves by three hours, so R3 starts by 14:30. By the budgets C5 is then still an hour late for R3, so lane C needs a cut or a second pair of hands. Say in the team chat which screens come first. The form closes at midnight, and the team's own target is 20:00. A freeze at 16:00 leaves four hours for the video and the writeup.
 
 ## How to get something from P1
 

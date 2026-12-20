@@ -7,7 +7,7 @@
 - Every deploy goes through `scripts/deploy.mjs`. Nobody deploys from the console, with a plain `sam deploy` or with `aws cloudformation`. The script is what reads the change set and refuses to replace the table or the pool.
 - Nobody passes a temporary stack policy. Never use `--stack-policy-during-update-body` or `--stack-policy-during-update-url`. Either one switches off the last barrier for that update.
 - Prod changes only in a release. Section 4.2 of `docs/P1-PLAN.md` lists the releases and their steps. No pull request deploys to prod.
-- After the first release, never rename the logical ids `Table`, `UserPool`, `UserPoolClient` or `HttpApi`, and never change the table's `KeySchema`. A rename deletes the resource and creates an empty one. Leave the pool's `UsernameAttributes` and `Schema` alone too. Cognito cannot change them on a live pool.
+- After the first release, never rename the logical ids `Table`, `UserPool`, `UserPoolClient` or `HttpApi`, and never change the table's `KeySchema`. A rename deletes the resource and creates an empty one. Leave the pool's sign-in attributes (`UsernameAttributes`), its case rule (`UsernameConfiguration`) and every attribute that `Schema` already holds alone too. Cognito cannot change them on a live pool.
 
 ## Deploy a stage
 
@@ -23,12 +23,13 @@ Every later deploy needs only the stage. The stack keeps the other values:
 node scripts/deploy.mjs --stage dev-<name>
 ```
 
-The script builds the three services, validates the template, makes one change set, reads it, executes it, reads `BUILD_SHA` back from each function and runs the probe. It ends with the stack outputs and a line such as `SUMMARY 20 of 20 checks passed`. Its exit code is the number of probe checks that failed, or 1 when it stopped earlier.
+The script builds the three services, validates the template, makes one change set, reads it, executes it, reads `BUILD_SHA`, the email domains and the sign-up mode back from the functions and runs the probe. It ends with the stack outputs and a line such as `SUMMARY 22 of 22 checks passed`. Its exit code is the number of probe checks that failed, or 1 when it stopped earlier.
 
 | Flag | What it does |
 |---|---|
 | `--check` | Prints the header and stops. See below |
-| `--domains a,b` | Sets the email domains that may sign up. It refuses `smoke.oddjobs.test` |
+| `--domains a,b` | Sets the email domains of the college. Each one is lower-case and has a dot. It refuses `smoke.oddjobs.test` and a domain that the list names twice |
+| `--signup closed\|open` | Sets who may sign up. See "Open sign-up" below. A new stage is `closed`, and every prod run must name the mode |
 | `--lat N`, `--lon E` | Set the campus position for the weather route |
 | `--param Key=Value` | Sets `AssistModelId` or `ShowDashboard`. It takes no other key |
 | `--stub api`, `--stub assist` | Deploys a stub in place of the real service. Dev stages only |
@@ -63,6 +64,22 @@ node scripts/probe-platform.mjs --stage dev-<name> --web absent
 ```
 
 Use `--web required` once the stack has a `WebUrl` output. The deploy script chooses between the two by itself.
+
+Checks 11 and 12 follow the sign-up mode of the stage. The probe deletes every user that it made, the probe user included, also when a check fails.
+
+## Open sign-up
+
+A stage is `closed` or `open`. `--signup closed|open` sets the mode and the stack keeps it. The read-back prints `signUpMode=<value>` on every deploy, and the deploy fails when the trigger holds another value than the stack.
+
+On a closed stage only an address at a college domain signs up. On an open stage an address at any other domain signs up as a guest: the pool confirms the user at once and sends no code. An address at a college domain gets its code in both modes.
+
+Nobody proved that a guest owns the address. That has three costs:
+
+- The address of a guest is not verified, so a guest cannot reset a password.
+- The first person who signs up with an address at an unlisted domain holds it. The owner of that address cannot sign up afterwards.
+- A script can create accounts, because no mailbox stands between a sign-up and an account.
+
+`--signup closed` closes the stage again. The users who signed up while it was open keep their accounts and still sign in.
 
 ## Delete a dev stage
 
@@ -115,4 +132,5 @@ The prototype measured each of these. The lint and the deploy stay green when on
 - **Route methods.** A route with the method `ANY` sends the browser's preflight to the JWT authorizer, which answers 401. Each function has one `GET` route and one `POST` route, and API Gateway answers the preflight itself. A new method needs a new route, a new entry in `AllowMethods` and a new row in probe check 8.
 - **Access tokens.** The JWT authorizer accepts an access token as well as an ID token. An access token has no `email` and no `name`. Both services must answer 401 `UNAUTHENTICATED` to a token whose `token_use` is not `id`. Probe checks 15 and 16 fail the deploy of a build that accepts one.
 - **Log format.** Logs Insights finds the JSON lines with `filter event = '...'`. That was measured with the default Lambda log format, and nobody measured it with `LogFormat: JSON`. So keep the default format on every function. The dashboard queries depend on this filter.
+- **Leading keys.** `ForAllValues:StringLike` on `dynamodb:LeadingKeys` is also true for a request that names no key, so the assist role's statement also holds `Null: { dynamodb:LeadingKeys: 'false' }`. Without it the simulator allows `GetItem` and `PutItem` with no key (measured on 20 December). Probe check 21 simulates a request with no key and a request with two keys, and the role must deny both.
 - **Policy simulator.** `aws iam simulate-principal-policy` also applies the policies of the organization. In the owner's project it answers `explicitDeny` for every action, an invented one included, when the context names no Region. So a simulated deny proves nothing by itself. Probe check 21 sends `aws:RequestedRegion` with the Region of the stack, and it fails when the organization decided a deny. The first deploy with this script measured that.

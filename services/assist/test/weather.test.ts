@@ -374,7 +374,7 @@ describe('openMeteoPort', () => {
   });
 });
 
-describe('the weather route with the limits of the deployed handler', () => {
+describe('the weather route with the limits of realDeps, which the deployed handler uses', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   });
@@ -415,6 +415,17 @@ describe('the weather route with the limits of the deployed handler', () => {
     expect(upstreamErrorLines()[0]).toMatchObject({ reason: 'timeout', upstreamMs: 3500, ms: 3500 });
   });
 
+  it('answers 503 at 4.5 s when neither the table nor Open-Meteo answers, and logs 3.5 s as upstreamMs', async () => {
+    const answer = call({ fetch: fetchStub(() => never<Response>()).fetch, client: silentTable() });
+    // The read of the table gives up at 1 s, and Open-Meteo 3.5 s after that.
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(3500);
+
+    const { status } = await answer;
+    expect(status).toBe(503);
+    expect(upstreamErrorLines()[0]).toMatchObject({ reason: 'timeout', upstreamMs: 3500, ms: 4500 });
+  });
+
   it('answers at 5.4 s when the table never answers and Open-Meteo takes 3.4 s, inside the 10 s of the function', async () => {
     const answer = call({ fetch: fetchStub(recordedAfter(3400)).fetch, client: silentTable() });
     // The read of the table gives up at 1 s, Open-Meteo answers 3.4 s later, and the write gives up after 1 s more.
@@ -425,15 +436,6 @@ describe('the weather route with the limits of the deployed handler', () => {
     const { status } = await answer;
     expect(status).toBe(200);
     expect(fetchLines()[0]).toMatchObject({ cache: 'miss', cacheError: 'get', cacheErrorName: 'CacheTimeout', upstreamMs: 3400, ms: 5400 });
-  });
-
-  it('logs no upstreamMs on a hit, because Open-Meteo was not asked', async () => {
-    const stored = { tempC: 17, condition: 'Fog', fetchedAt: ago(MIN), utcOffsetSeconds: IST_OFFSET };
-
-    await callWeather({ weather: weatherPort(), cache: cachePort(stored), cacheTimeoutMs: 1000 });
-
-    expect(fetchLines()[0]).toMatchObject({ cache: 'hit' });
-    expect(fetchLines()[0]).not.toHaveProperty('upstreamMs');
   });
 });
 
@@ -533,6 +535,15 @@ describe('weather, beyond the table', () => {
       expect(text).not.toContain(TOKEN);
       expect(text).not.toContain('Asha');
     }
+  });
+
+  it('logs no upstreamMs on a hit, because Open-Meteo was not asked', async () => {
+    const stored = { tempC: 17, condition: 'Fog', fetchedAt: ago(MIN), utcOffsetSeconds: IST_OFFSET };
+
+    await callWeather({ weather: weatherPort(), cache: cachePort(stored), cacheTimeoutMs: 1000 });
+
+    expect(fetchLines()[0]).toMatchObject({ cache: 'hit' });
+    expect(fetchLines()[0]).not.toHaveProperty('upstreamMs');
   });
 
   it('logs why the upstream call failed, on a 503 and on a stale answer, without a weather.fetch line on the 503', async () => {

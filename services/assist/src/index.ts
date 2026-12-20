@@ -17,8 +17,8 @@ export function buildRoutes(deps: WeatherDeps, fallback?: Cell): Record<string, 
   };
 }
 
-// On the dev stage no call to Open-Meteo reached 2 s in 13 timed misses, and two of those misses
-// took 2.1 s in all. 3.5 s leaves room over that. `upstreamMs` in the log shows what a call used.
+// On the dev stage 13 misses ran under a 2 s limit and none logged a timeout. Two of them took
+// 2.1 s in all. 3.5 s leaves room over that. `upstreamMs` in the log shows what a call used.
 const OPEN_METEO_TIMEOUT_MS = 3500;
 const CACHE_TIMEOUT_MS = 1000;
 

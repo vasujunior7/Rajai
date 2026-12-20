@@ -1,8 +1,8 @@
 <div align="center">
 
-# ✦ rajai ✦
+<img src="docs/readme/hero.svg" width="100%" alt="rajai: campus odd jobs for cold winter nights. 6 °C outside, 11 pm, ₹20 to carry your milk.">
 
-### Campus odd jobs for cold winter nights
+<br>
 
 *It's 11 pm and 6 °C outside. Nobody wants to leave their rajai (quilt) for a glass of milk.<br>Someone in the next block is going anyway, and would carry yours for ₹20.*
 
@@ -20,20 +20,42 @@
 ![AWS SAM](https://img.shields.io/badge/AWS_SAM-232F3E?style=flat-square&logo=amazonwebservices&logoColor=white)
 ![vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 
+<br><br>
+
+<img src="docs/readme/flow.svg" width="100%" alt="How it works: post in one sentence, claim it or haggle, give the code at the door, done and a thumb each way.">
+
+<br><br>
+
+<table>
+<tr>
+<td width="46%" align="center">
+<img src="docs/readme/demo.gif" width="300" alt="The app on a phone, ten screens: the sentence box, the board, haggling, a lost race, the door code, a locked code, a refused job, done, thumbs and Hinglish.">
+</td>
+<td valign="middle">
+
+### 📱 One errand, start to finish
+
+🧵 **[Post in one sentence](#-how-it-works).** The form fills itself.
+
+⚡ **[Two taps, one winner](#-two-taps-one-winner).** DynamoDB decides, not our code.
+
+🔢 **[A code at the door](#-how-it-works).** Five wrong tries lock it.
+
+🛡️ **[Safe by design](#%EF%B8%8F-safe-by-design).** Drugs, weapons and proxy attendance are refused.
+
+👍 **[After the door](#after-the-door).** Thumbs, WhatsApp sharing and Hinglish.
+
+</td>
+</tr>
+</table>
+
 <br>
 
-**Post an errand → claim it or haggle → hand it over with a 4-digit code at the door.**
-
-<br>
-
-<img src="docs/screenshots/1-board.png" width="200" alt="The board of open jobs, with the campus temperature and a cold-weather bonus">&nbsp;
-<img src="docs/screenshots/3-haggle.png" width="200" alt="Haggling over a price, round 3 of 6">&nbsp;
-<img src="docs/screenshots/5-door-code.png" width="200" alt="The poster's 4-digit code for the door">&nbsp;
-<img src="docs/screenshots/8-done.png" width="200" alt="The job is done">
+<img src="docs/readme/stats.svg" width="100%" alt="20 taps in one second give 1 winner. 563 API tests. 68 on a real DynamoDB engine. 23 browser tests on a 390 px phone.">
 
 </div>
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## 🌙 The problem
 
@@ -47,7 +69,7 @@ Today that deal happens in crowded group chats:
 
 **Rajai gives every errand one owner, a price both sides agreed to, and a code that proves the handoff.** It's for students on one campus, and it's built for the season when nobody wants to get out of bed.
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## ✨ How it works
 
@@ -126,9 +148,11 @@ Only the poster sees a 4-digit code. The runner types it at the door to close th
 - **Today on campus.** The board says how many errands were done today and what runners earned, counted in IST.
 - **Hinglish.** One tap in the top bar turns the main buttons and headings into Hinglish ("Kaam daalo", "Mere kaam"). The choice stays on the phone.
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## ⚡ Two taps, one winner
+
+<img src="docs/readme/race.svg" width="100%" alt="Two people tap Claim in the same second. DynamoDB lets one write through: one phone gets 200, the other 409, someone else took it.">
 
 > When two people tap **Claim** in the same second, exactly one gets the job.<br>
 > The other sees *"Someone else took this job."*
@@ -161,7 +185,7 @@ If the condition fails, the write never happens. So it can't break under load.
 </tr>
 </table>
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## 🛡️ Safe by design
 
@@ -182,7 +206,7 @@ If the condition fails, the write never happens. So it can't break under load.
 </tr>
 </table>
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## ☁️ Where AWS fits
 
@@ -213,7 +237,7 @@ flowchart LR
 
 💤 **Nothing in the stack runs while idle.** A campus app at 3 am costs nothing.
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## 🏗️ How it's built
 
@@ -240,7 +264,7 @@ flowchart LR
 
 </details>
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## 🧗 What was hard
 
@@ -260,7 +284,7 @@ flowchart LR
 
 We wrote much of the code, tests and documents with Claude Code, Anthropic's coding agent, and used AI reviewers to check pull requests. Every change ran through the test suites and the lane guard in CI before it merged.
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## 🚀 Run it yourself
 
@@ -285,7 +309,7 @@ node scripts/samples.mjs --stage dev-<name>
 
 More: [`web/README.md`](web/README.md) · [`infra/README.md`](infra/README.md) · [`docs/PLAN.md`](docs/PLAN.md) · [`docs/decisions.md`](docs/decisions.md)
 
----
+<p align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></p>
 
 ## 🙏 Credits
 

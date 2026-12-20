@@ -12,6 +12,7 @@
     "skipLibCheck": true,
     "paths": {
       "@oddjobs/contracts": ["../../packages/contracts/src/index.ts"],
+      "@oddjobs/policy": ["../../packages/policy/src/index.ts"],
       "zod": ["./node_modules/zod"]
     }
   },

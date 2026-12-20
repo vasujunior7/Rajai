@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { aws } from './aws.mjs';
-import { decodeJwtPayload } from './util.mjs';
+import { decodeJwtPayload, withCleanup } from './util.mjs';
 
 // Creates the user only when it is missing, and returns true when it did.
 // SUPPRESS stops Cognito from sending an invitation, so no email leaves the
@@ -81,27 +81,57 @@ export async function signInWithPassword(poolId, clientId, email, password) {
   return { idToken, accessToken, sub: String(decodeJwtPayload(idToken).sub) };
 }
 
+// The id that the pool gave a new user. sign-up answers with UserSub, and
+// admin-create-user with User.Username. undefined when the answer has neither.
+function userIdOf(answer) {
+  const id = answer?.UserSub ?? answer?.User?.Username;
+  return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
 // Remembers which users this run's own create or sign-up call made, so that a
 // cleanup deletes those and never a row that was in the pool before. Such a
-// row belongs to someone else. `remove` deletes one user by its address.
-export function ownUsers(remove) {
-  const made = new Set();
+// row belongs to someone else. `remove` deletes one user by the id that the
+// pool gave it. An address can get another owner while a run is on its way,
+// and an id cannot. `report` takes the error of a removal that failed after
+// the work had failed too.
+export function ownUsers(remove, report) {
+  const made = new Map();
+  const removeOne = async (email) => {
+    if (!made.has(email)) return;
+    const id = made.get(email);
+    made.delete(email);
+    if (id === undefined) {
+      const error = new Error('the pool gave no id for a user that this run made, so the run left that user in place');
+      error.name = 'UserIdMissing';
+      throw error;
+    }
+    await remove(id);
+  };
   return {
     // Runs the create or sign-up call for `email`. The user counts as made
     // only once that call succeeded.
     async make(email, call) {
       const answer = await call();
-      made.add(email);
+      made.set(email, userIdOf(answer));
       return answer;
     },
     // Runs `work` and then deletes `email` if this run made it, also when
-    // `work` threw.
-    async thenRemove(email, work) {
-      try {
-        return await work();
-      } finally {
-        if (made.delete(email)) await remove(email);
+    // `work` threw. The caller sees the error of `work`.
+    thenRemove(email, work) {
+      return withCleanup(work, () => removeOne(email), report);
+    },
+    // Deletes every user of this run that is still in the pool. It tries each
+    // one, and throws the first error after the last.
+    async removeRest() {
+      let first;
+      for (const email of [...made.keys()]) {
+        try {
+          await removeOne(email);
+        } catch (error) {
+          first ??= error;
+        }
       }
+      if (first !== undefined) throw first;
     },
   };
 }

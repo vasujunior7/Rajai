@@ -67,7 +67,13 @@ Use `--web required` once the stack has a `WebUrl` output. The deploy script cho
 
 Checks 11 and 12 follow the sign-up mode of the stage, and each uses an address of its own. On an open stage, check 12 also reads the ID token of the guest. It fails unless the token belongs to the user of that sign-up and does not say that the address is verified.
 
-The probe deletes every user that it made, the probe user included, also when a check fails. It deletes no other user. When the address of a check already has a user, the check fails and that user stays.
+Every user of a probe run has an address that only that run uses, so two runs on one stage share no user. The run deletes each of its users by the id that the pool gave, the probe user included, also when a check fails. It deletes no other user. When the address of a check already has a user, the check fails and that user stays.
+
+Two cases leave a test user in the pool: a run that is killed, and a create call whose answer is lost on the way back. Such a user has an address that starts with `probe-`, at the smoke domain or at `example.org`, and a random password that nothing stored. List them with this command:
+
+```bash
+aws cognito-idp list-users --user-pool-id <pool id> --filter 'email ^= "probe-"'
+```
 
 ## Open sign-up
 

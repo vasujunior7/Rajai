@@ -130,24 +130,34 @@ test('guestSignUpProblems names each thing that is wrong', () => {
 
 // --------------------------------------------------------- guestTokenProblems
 
-test('guestTokenProblems passes a token for the user of the sign-up whose address is not verified', () => {
-  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { sub: 'sub-1', email_verified: false } }), []);
-  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { sub: 'sub-1' } }), []);
+test('guestTokenProblems passes an ID token for the user of the sign-up whose address is not verified', () => {
+  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { token_use: 'id', sub: 'sub-1', email_verified: false } }), []);
+  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { token_use: 'id', sub: 'sub-1' } }), []);
 });
 
 test('guestTokenProblems names a token for another user and a token that says verified', () => {
   const other = 'the ID token is not for the user that the sign-up made';
   const verified = 'the ID token says that the address is verified';
+  const notId = 'the token is not an ID token';
+  const id = { token_use: 'id' };
   const cases = [
-    [{ userSub: 'sub-1', claims: { sub: 'sub-2', email_verified: false } }, [other]],
-    [{ userSub: 'sub-1', claims: { email_verified: false } }, [other]],
+    [{ userSub: 'sub-1', claims: { ...id, sub: 'sub-2', email_verified: false } }, [other]],
+    [{ userSub: 'sub-1', claims: { ...id, email_verified: false } }, [other]],
     // Two missing values are not a match.
-    [{ userSub: undefined, claims: { email_verified: false } }, [other]],
-    [{ userSub: '', claims: { sub: '', email_verified: false } }, [other]],
-    [{ userSub: 'sub-1', claims: { sub: 'sub-1', email_verified: true } }, [verified]],
-    [{ userSub: 'sub-1', claims: { sub: 'sub-1', email_verified: 'true' } }, [verified]],
-    [{ userSub: 'sub-1', claims: { sub: 'sub-2', email_verified: true } }, [other, verified]],
-    [{ userSub: 'sub-1', claims: undefined }, [other]],
+    [{ userSub: undefined, claims: { ...id, email_verified: false } }, [other]],
+    [{ userSub: '', claims: { ...id, sub: '', email_verified: false } }, [other]],
+    [{ userSub: 'sub-1', claims: { ...id, sub: 'sub-1', email_verified: true } }, [verified]],
+    [{ userSub: 'sub-1', claims: { ...id, sub: 'sub-1', email_verified: 'true' } }, [verified]],
+    [{ userSub: 'sub-1', claims: { ...id, sub: 'sub-2', email_verified: true } }, [other, verified]],
+    [{ userSub: 'sub-1', claims: undefined }, [other, notId]],
   ];
   for (const [input, expected] of cases) assert.deepEqual(guestTokenProblems(input), expected, JSON.stringify(input));
+});
+
+test('guestTokenProblems names an access token in the place of the ID token, and a token with no type', () => {
+  const notId = 'the token is not an ID token';
+  // An access token holds the same subject and no email_verified claim.
+  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { token_use: 'access', sub: 'sub-1' } }), [notId]);
+  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { sub: 'sub-1', email_verified: false } }), [notId]);
+  assert.deepEqual(guestTokenProblems({ userSub: 'sub-1', claims: { token_use: 'ID', sub: 'sub-1' } }), [notId]);
 });

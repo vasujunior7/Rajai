@@ -7,12 +7,13 @@ import { randomBytes } from 'node:crypto';
 import { aws } from './aws.mjs';
 import { decodeJwtPayload, withCleanup } from './util.mjs';
 
-// Creates the user only when it is missing. SUPPRESS stops Cognito from
-// sending an invitation, so no email leaves the pool.
+// Creates the user only when it is missing, and returns true when it did.
+// SUPPRESS stops Cognito from sending an invitation, so no email leaves the
+// pool.
 export async function ensureUser(poolId, email, name) {
   try {
     await aws(['cognito-idp', 'admin-get-user', '--user-pool-id', poolId, '--username', email]);
-    return;
+    return false;
   } catch (error) {
     if (error.name !== 'UserNotFoundException') throw error;
   }
@@ -27,6 +28,7 @@ export async function ensureUser(poolId, email, name) {
       { Name: 'name', Value: name },
     ]),
   ]);
+  return true;
 }
 
 // Deletes the user. A user that is not there is fine, because the caller

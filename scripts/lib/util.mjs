@@ -42,6 +42,28 @@ export function mask(text) {
     .replace(ACCOUNT, '<acct>');
 }
 
+// The names of errors that a line may repeat: those of the language, those that
+// the scripts give, and those of the AWS answers that the scripts act on.
+const ERROR_NAMES = new Set([
+  'Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'AbortError', 'TimeoutError',
+  'AwsCliMissing', 'AwsCliOutput', 'NoAccount', 'NoRegion', 'SignInFailed', 'StackUnreadable', 'UserIdMissing',
+  'AccessDeniedException', 'ExpiredTokenException', 'InvalidParameterException', 'InvalidPasswordException',
+  'LimitExceededException', 'NotAuthorizedException', 'ResourceNotFoundException', 'ThrottlingException',
+  'TooManyRequestsException', 'UserNotFoundException', 'UsernameExistsException', 'ValidationError',
+]);
+
+// The kind of an error, for a line. The message of an error may quote what was
+// sent, such as a password, so no line repeats it. A name outside the list
+// could be any text too, so it becomes `UnlistedError`.
+export function errorName(error) {
+  return ERROR_NAMES.has(error?.name) ? error.name : 'UnlistedError';
+}
+
+// A commit hash for a line, or `unknown` for any text that is not one.
+export function commitHash(text) {
+  return typeof text === 'string' && /^[0-9a-f]{7,40}$/.test(text) ? text : 'unknown';
+}
+
 // Runs `work` and then `cleanup`, also when `work` threw. The caller sees the
 // error of `work`. A cleanup that fails after it goes to `report` and is not
 // thrown, because a throw from a `finally` block would replace the error that
@@ -60,4 +82,11 @@ export async function withCleanup(work, cleanup, report) {
   }
   await cleanup();
   return result;
+}
+
+// A four-digit code that is not `code`: the next one, and 0000 after 9999. The
+// smoke script sends it as the wrong handoff code.
+export function wrongCode(code) {
+  if (typeof code !== 'string' || !/^\d{4}$/.test(code)) throw new Error('wrongCode: a code has four digits');
+  return String((Number(code) + 1) % 10000).padStart(4, '0');
 }

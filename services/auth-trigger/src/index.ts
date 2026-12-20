@@ -9,9 +9,10 @@ const CANNOT_SIGN_UP = 'This email address cannot sign up here';
 
 const SIGN_UP_SOURCES = ['PreSignUp_SignUp', 'PreSignUp_AdminCreateUser'];
 
-// Tested before the domain is lower-cased. The Kelvin sign lower-cases to "k",
-// so a look-alike would otherwise match a listed domain.
-const ASCII_DOMAIN = /^[A-Za-z0-9.-]+$/;
+// One label of a domain. Tested before the domain is lower-cased. The Kelvin
+// sign lower-cases to "k", so a look-alike would otherwise match a listed
+// domain.
+const ASCII_LABEL = /^[A-Za-z0-9-]+$/;
 
 export type SignUpMode = 'closed' | 'open';
 
@@ -43,6 +44,15 @@ const normalise = (domain: string): string => domain.trim().toLowerCase();
 
 const refused = (message: string): Decision => ({ verdict: 'refused', message });
 
+// A domain has two labels or more, and no label is empty or has a hyphen at
+// either end. "listed.example." equals no listed domain, so without this rule
+// it would sign up as a guest on an open stage. Each label is read once, so
+// the time grows with the length of the input and no faster.
+function isDomain(written: string): boolean {
+  const labels = written.split('.');
+  return labels.length >= 2 && labels.every((label) => ASCII_LABEL.test(label) && !label.startsWith('-') && !label.endsWith('-'));
+}
+
 // The one verdict for a sign-up. The first rule that fits decides.
 export function decide(email: string, triggerSource: string, cfg: DomainConfig): Decision {
   if (!SIGN_UP_SOURCES.includes(triggerSource)) return refused(CANNOT_SIGN_UP);
@@ -51,7 +61,7 @@ export function decide(email: string, triggerSource: string, cfg: DomainConfig):
   // address with a space around it is malformed.
   const at = email.lastIndexOf('@');
   const written = email.slice(at + 1);
-  if (at < 1 || !ASCII_DOMAIN.test(written)) return refused(CANNOT_SIGN_UP);
+  if (at < 1 || !isDomain(written)) return refused(CANNOT_SIGN_UP);
   const domain = written.toLowerCase();
 
   // The smoke domain belongs to the seeded users. It never signs up in public,

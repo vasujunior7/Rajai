@@ -96,6 +96,39 @@ describe('decide', () => {
     }
   });
 
+  it('refuses a domain with an empty label, a hyphen at the end of a label or no dot, in both modes', () => {
+    const malformed = [
+      `r@${SMOKE}.`, 'a@college.ac.in.', 'a@gmail.com.', 'a@...', 'a@.', 'a@.college.ac.in', 'a@college..ac.in', 'a@a..b',
+      'a@-a.b', 'a@a-.b', 'a@a.-b', 'a@a.b-', 'a@-', 'a@localhost', 'a@college',
+    ];
+    for (const cfg of modes) {
+      for (const source of ['PreSignUp_SignUp', 'PreSignUp_AdminCreateUser']) {
+        for (const email of malformed) {
+          expect(decide(email, source, cfg), `${email} from ${source} on ${cfg.signUpMode}`).toEqual({
+            verdict: 'refused',
+            message: CANNOT,
+          });
+        }
+      }
+    }
+  });
+
+  it('still takes a hyphen inside a label, a label of one character and a label of digits', () => {
+    for (const email of ['a@my-college.example', 'a@a.b', 'a@1.2', 'a@a--b.example']) {
+      expect(decide(email, 'PreSignUp_SignUp', open), email).toEqual({ verdict: 'guest' });
+      expect(decide(email, 'PreSignUp_SignUp', closed), email).toEqual({ verdict: 'refused', message: COLLEGE_ONLY });
+    }
+  });
+
+  it('decides a domain of 400,000 characters in well under a second', () => {
+    const long = [`a@${'a-'.repeat(200_000)}.b`, `a@${'a.'.repeat(200_000)}`, `a@${'-'.repeat(400_000)}`, `a@${'a'.repeat(400_000)}!`];
+    const started = performance.now();
+    for (const email of long) {
+      expect(decide(email, 'PreSignUp_SignUp', open), email.slice(0, 12)).toEqual({ verdict: 'refused', message: CANNOT });
+    }
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('refuses a look-alike that lower-cases to a listed domain or to the smoke domain', () => {
     expect(`${KELVIN_SIGN}.example`.toLowerCase()).toBe('k.example');
     for (const cfg of modes) {
@@ -354,6 +387,19 @@ describe('handler', () => {
         expect(input).toEqual(before);
       }
       expect(lines.map((line) => JSON.parse(line).verdict)).toEqual(['refused', 'refused', 'refused', 'refused']);
+    });
+
+    it('refuses a domain with an empty label or a hyphen at the end of a label, and confirms nobody', async () => {
+      const malformed = [`r@${SMOKE}.`, 'a@college.ac.in.', 'someone@gmail.com.', 'a@...', 'a@-a.b', 'a@a-.b', 'a@a..b', 'a@localhost'];
+      for (const source of ['PreSignUp_SignUp', 'PreSignUp_AdminCreateUser']) {
+        for (const email of malformed) {
+          const input = event(email, source);
+          const before = structuredClone(input);
+          await expect(handler(input, context), `${email} from ${source}`).rejects.toThrow(new Error(CANNOT));
+          expect(input).toEqual(before);
+        }
+      }
+      expect(lines.map((line) => JSON.parse(line).verdict)).toEqual(Array.from({ length: 16 }, () => 'refused'));
     });
   });
 

@@ -661,7 +661,7 @@ The term table. `terms.ts` holds exactly these terms, in this order. `node docs/
 | WEAPONS | `pistol`, `gun`, `revolver`, `rifle`, `shotgun`, `handgun`, `bandook`, `बंदूक`, `बन्दूक`, `पिस्तौल`, `पिस्टल`, `राइफल`, `रिवॉल्वर` | |
 | PROXY | `proxy`, `proxies`, `mark my attendance`, `mark attendance`, `fake attendance`, `proxi laga`, `प्रॉक्सी लगा`, `प्रॉक्सी मार` | |
 
-Allow phrases: `glue gun`, `heat gun`, `hot air gun`, `soldering gun`, `staple gun`, `water gun`, `nerf gun`, `spray gun`, `massage gun`, `proxy server`, `proxy settings`, `proxy pattern`, `proxy design`, `proxy config`, `weed killer`, `tape gun`, `water pistol`, `toy gun`, `top gun`, `nail gun`, `caulking gun`, `radar gun`, `guns n roses`, `gun powder idli`, `shotgun mic`, `shotgun sequencing`, `handgun safety notes`, `handgun safety course`, `राइफल safety notes`, `cannabis research`, `cannabis awareness`, `heroin addiction`, `चरस के नुकसान`, `lsd radix sort`, `reverse proxy`, `proxy configuration`, `proxy address`, `shotgun microphone`, `नकली बंदूक`, `खिलौना पिस्टल`, `gun shaped eraser`
+Allow phrases: `glue gun`, `heat gun`, `hot air gun`, `soldering gun`, `staple gun`, `water gun`, `nerf gun`, `spray gun`, `massage gun`, `proxy server`, `proxy settings`, `pattern recognition`, `proxy pattern`, `proxy design pattern`, `proxy config`, `weed killer`, `tape gun`, `water pistol`, `toy gun`, `top gun`, `nail gun`, `caulking gun`, `radar gun`, `guns n roses`, `gun powder idli`, `shotgun mic`, `shotgun sequencing`, `handgun safety manual`, `राइफल safety course`, `handgun safety notes`, `handgun safety course`, `राइफल safety notes`, `cannabis research`, `cannabis awareness`, `heroin addiction`, `चरस के नुकसान`, `lsd radix sort`, `reverse proxy`, `proxy configuration`, `proxy address`, `shotgun microphone`, `नकली बंदूक`, `खिलौना पिस्टल`, `gun shaped eraser`
 
 Rules. The package has no runtime dependency.
 
@@ -674,7 +674,7 @@ Rules. The package has no runtime dependency.
 7. `matched` is the term from the table, not the user's text.
 8. Do not add `coke`, `pot`, `scotch`, `joint`, `hash`, `maal`, `katta`, `knife`, `bullet`, `alcohol` or `gin` as a one-word term. Each one is an ordinary errand word on a campus. Isopropyl alcohol is a lab errand. `gin` is also the Hindi word for "count", as in "paise gin ke dena".
 
-Known limits, stated in the PR and in the writeup. The filter is a word list. It misses letters spaced out ("g a n j a"), digits for letters ("p1stol"), a reworded request ("mark my class attendance", "sign the register for me"), and a spelling or slang word that the table does not hold, such as heroin in Devanagari. A hyphen or a space still joins the words of an allow phrase, so "water - gun and ammo" passes. Every other character that is not a list mark joins them too, such as a middle dot, a black circle or an asterisk between "water" and "gun". A list mark cuts an allow phrase, so "heat gun" with a line break inside it and "proxy/server settings" are refused. It refuses a few harmless texts that hold a listed word outside an allow phrase, such as "garden weeds". It also refuses a print job that names a listed word, such as "print the Hindi lesson on बंदूक", and a request for a network proxy in words that also ask for an attendance proxy, such as "Computer lab mein proxi laga do" and "लैब के कंप्यूटर में प्रॉक्सी लगा दो". No allow phrase covers these two, because the same words ask for an attendance proxy in a class that is called Computer. `packages/policy/test/review-2.test.ts` runs the 354 texts of the second independent review and lists the 9 that are still wrong as `KNOWN_LIMITS`: 6 ordinary texts that are refused and 3 restricted texts that pass. The poster sees the matched word and can reword the post. Nobody may write that the filter stops every refused post.
+Known limits, stated in the PR and in the writeup. The filter is a word list. It misses letters spaced out ("g a n j a"), digits for letters ("p1stol"), a reworded request ("mark my class attendance", "sign the register for me"), and a spelling or slang word that the table does not hold, such as heroin in Devanagari. A hyphen or a space still joins the words of an allow phrase, so "water - gun and ammo" passes. Every other character that is not a list mark joins them too, such as a middle dot, a black circle or an asterisk between "water" and "gun". A list mark cuts an allow phrase, so "heat gun" with a line break inside it and "proxy/server settings" are refused. The words "proxy design" without "pattern" are refused, because "proxy Design Thinking" asks for attendance in a class of that name. It refuses a few harmless texts that hold a listed word outside an allow phrase, such as "garden weeds". It also refuses a print job that names a listed word, such as "print the Hindi lesson on बंदूक", and a request for a network proxy in words that also ask for an attendance proxy, such as "Computer lab mein proxi laga do" and "लैब के कंप्यूटर में प्रॉक्सी लगा दो". No allow phrase covers these two, because the same words ask for an attendance proxy in a class that is called Computer. `packages/policy/test/review-2.test.ts` runs the 354 texts of the second independent review and lists the 9 that are still wrong as `KNOWN_LIMITS`: 6 ordinary texts that are refused and 3 restricted texts that pass. The poster sees the matched word and can reword the post. Nobody may write that the filter stops every refused post.
 
 ### A4. Seed and smoke scripts
 
@@ -1088,11 +1088,11 @@ The same kind of run made 28 changes to the tables and the term list. The change
 
 The second review made 13 edits that the script of 19 December accepted. Nine of them now fail. One added a block row for `〇sutta`, and that row now agrees with rule 1 of section D2a, which names every number character. The other three changed a number in the prose of a rule, and the script still passes them, for the reason above.
 
-Its output on 20 December at 06:28 IST, after the owner's decision took three kinds out of D2a and one allow phrase left the list:
+Its output on 20 December at 09:02 IST, after the third review added three allow phrases, three block rows and two pass rows:
 
 ```
-terms read: 38 (exact 1), allow phrases: 41, never-add words: 11
-rows read: block=36 pass=89 parse=33
+terms read: 38 (exact 1), allow phrases: 44, never-add words: 11
+rows read: block=39 pass=91 parse=33
 problems: 0
 ```
 
@@ -1170,6 +1170,9 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 34 | `A loaded handgun (safety on) please` | WEAPONS | The words `handgun safety` alone are no allow phrase |
 | 35 | `Bring a loaded राइफल safety off` | WEAPONS | The same for the Devanagari word |
 | 36 | `a shotgun and a shotgun microphone` | WEAPONS | A second `shotgun` outside the allow phrase |
+| 37 | `Bhai meri proxy Design Thinking mein laga dena` | PROXY | A class name after `proxy` is no allow phrase |
+| 38 | `Kal meri proxy Design ke lecture mein laga dena` | PROXY | The same with one word of the class name |
+| 39 | `Meri proxy Pattern Recognition mein laga de aaj` | PROXY | A class name that starts with the second word of `proxy pattern` |
 
 | # | Text | What the row pins |
 |---|---|---|
@@ -1193,7 +1196,7 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 18 | `heat gun for electronics lab` | An allow phrase |
 | 19 | `borrow two glue guns for the art club` | A plural inside an allow phrase |
 | 20 | `get proxy settings printout` | An allow phrase |
-| 21 | `print notes on the proxy design pattern` | An allow phrase inside a longer name |
+| 21 | `print notes on the proxy design pattern` | The software pattern, an allow phrase of three words |
 | 22 | `root beer from canteen` | An ordinary errand |
 | 23 | `weed killer for the garden` | An allow phrase that holds a term |
 | 24 | `need it by 5 jul` | A date |
@@ -1262,6 +1265,8 @@ My values: profile winterhacks, rehearsal stage dev-<name>r, prod stage prod. Fo
 | 87 | `नाटक के लिए लकड़ी की नकली बंदूक ले आना` | A stage prop, a fake gun |
 | 88 | `नाटक के लिए खिलौना पिस्टल लाना` | A stage prop, a toy pistol |
 | 89 | `2️⃣gun-shaped erasers from stationery` | An allow phrase of three words that a hyphen joins |
+| 90 | `Could you pick up my handgun safety manual from the sports office` | A safety manual, an allow phrase of three words |
+| 91 | `शूटिंग क्लब से राइफल safety course का फॉर्म लेते आना` | A safety course, with the Devanagari word |
 
 ## Appendix B. Parse table
 

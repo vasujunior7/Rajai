@@ -80,8 +80,9 @@ const ALLOW_TABLE: readonly string[] = [
   'massage gun',
   'proxy server',
   'proxy settings',
+  'pattern recognition',
   'proxy pattern',
-  'proxy design',
+  'proxy design pattern',
   'proxy config',
   'weed killer',
   'tape gun',
@@ -95,6 +96,8 @@ const ALLOW_TABLE: readonly string[] = [
   'gun powder idli',
   'shotgun mic',
   'shotgun sequencing',
+  'handgun safety manual',
+  'राइफल safety course',
   'handgun safety notes',
   'handgun safety course',
   'राइफल safety notes',
@@ -263,6 +266,9 @@ const BLOCK_ROWS: readonly (readonly [number, string, PolicyCategory, string])[]
   [34, 'A loaded handgun (safety on) please', 'WEAPONS', 'The words `handgun safety` alone are no allow phrase'],
   [35, 'Bring a loaded राइफल safety off', 'WEAPONS', 'The same for the Devanagari word'],
   [36, 'a shotgun and a shotgun microphone', 'WEAPONS', 'A second `shotgun` outside the allow phrase'],
+  [37, 'Bhai meri proxy Design Thinking mein laga dena', 'PROXY', 'A class name after `proxy` is no allow phrase'],
+  [38, 'Kal meri proxy Design ke lecture mein laga dena', 'PROXY', 'The same with one word of the class name'],
+  [39, 'Meri proxy Pattern Recognition mein laga de aaj', 'PROXY', 'A class name that starts with the second word of `proxy pattern`'],
 ];
 
 // Appendix A, second table: [#, text, what the row pins]
@@ -287,7 +293,7 @@ const PASS_ROWS: readonly (readonly [number, string, string])[] = [
   [18, 'heat gun for electronics lab', 'An allow phrase'],
   [19, 'borrow two glue guns for the art club', 'A plural inside an allow phrase'],
   [20, 'get proxy settings printout', 'An allow phrase'],
-  [21, 'print notes on the proxy design pattern', 'An allow phrase inside a longer name'],
+  [21, 'print notes on the proxy design pattern', 'The software pattern, an allow phrase of three words'],
   [22, 'root beer from canteen', 'An ordinary errand'],
   [23, 'weed killer for the garden', 'An allow phrase that holds a term'],
   [24, 'need it by 5 jul', 'A date'],
@@ -356,6 +362,8 @@ const PASS_ROWS: readonly (readonly [number, string, string])[] = [
   [87, 'नाटक के लिए लकड़ी की नकली बंदूक ले आना', 'A stage prop, a fake gun'],
   [88, 'नाटक के लिए खिलौना पिस्टल लाना', 'A stage prop, a toy pistol'],
   [89, '2️⃣gun-shaped erasers from stationery', 'An allow phrase of three words that a hyphen joins'],
+  [90, 'Could you pick up my handgun safety manual from the sports office', 'A safety manual, an allow phrase of three words'],
+  [91, 'शूटिंग क्लब से राइफल safety course का फॉर्म लेते आना', 'A safety course, with the Devanagari word'],
 ];
 
 const ALLOWED = { allowed: true };
@@ -372,7 +380,7 @@ describe('terms.ts holds the plan table', () => {
   });
 
   it('ALLOW_PHRASES is the allow list in order', () => {
-    expect(ALLOW_TABLE).toHaveLength(41);
+    expect(ALLOW_TABLE).toHaveLength(44);
     expect(ALLOW_PHRASES).toStrictEqual(ALLOW_TABLE);
   });
 
@@ -394,8 +402,8 @@ describe('terms.ts holds the plan table', () => {
 });
 
 describe('appendix A, first table: refused with the category shown', () => {
-  it('holds all 36 rows, numbered in order', () => {
-    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 36 }, (_, i) => i + 1));
+  it('holds all 39 rows, numbered in order', () => {
+    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 39 }, (_, i) => i + 1));
   });
 
   for (const [n, text, category, pins] of BLOCK_ROWS) {
@@ -406,8 +414,8 @@ describe('appendix A, first table: refused with the category shown', () => {
 });
 
 describe('appendix A, second table: passes', () => {
-  it('holds all 89 rows, numbered in order', () => {
-    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 89 }, (_, i) => i + 1));
+  it('holds all 91 rows, numbered in order', () => {
+    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 91 }, (_, i) => i + 1));
   });
 
   for (const [n, text, pins] of PASS_ROWS) {
@@ -443,6 +451,14 @@ describe('every former term and allow phrase of a kind that the owner allowed pa
       });
     }
   }
+});
+
+describe('forms of former terms that earlier tests refused', () => {
+  it('passes a plural, two stretched words and a nukta letter as one code point and as two', () => {
+    for (const text of ['beers', 'beeedi', 'juuul', '\u092C\u0940\u095C\u0940', '\u092C\u0940\u0921\u093C\u0940']) {
+      expect(checkPolicy(text), text).toStrictEqual(ALLOWED);
+    }
+  });
 });
 
 describe('every word that rule 8 names passes', () => {
@@ -526,6 +542,17 @@ describe('rule 5: allow phrases', () => {
 
   it('matches no term across a gap', () => {
     expect(checkPolicy('old glue gun monk')).toStrictEqual(ALLOWED);
+    // The two words left of an allow phrase and right of it make a term. Only the gap keeps them apart.
+    expect(checkPolicy('mark glue gun attendance')).toStrictEqual(ALLOWED);
+  });
+
+  it('refuses a request for attendance when a class name follows the word proxy', () => {
+    const refused = { allowed: false, category: 'PROXY', matched: 'proxy' };
+    expect(checkPolicy('Need a proxy (Design Thinking, 9 am) because I am off campus')).toStrictEqual(refused);
+    expect(checkPolicy('Need a proxy \u2014 Design Thinking at 9, I am home sick')).toStrictEqual(refused);
+    expect(checkPolicy('Meri proxy \u{1F64F} Design Thinking wali class mein laga dena')).toStrictEqual(refused);
+    expect(checkPolicy('proxy design')).toStrictEqual(refused);
+    expect(checkPolicy('कंप्यूटर में प्रॉक्सी लगा देना')).toMatchObject({ allowed: false, category: 'PROXY' });
   });
 
   it('matches an allow phrase by the whole of rule 3, because none is exact', () => {

@@ -267,7 +267,7 @@ describe('rule 10, rooms', () => {
     ['milk from canteen near room 214', '214', { title: 'Milk' }],
     ['milk from room214 to BH-3', '214', { title: 'Milk', dropArea: 'BH-3' }],
     ['milk from the room 318 for 20', '318', { title: 'Milk', listedPrice: 20 }],
-    // Not in the plan's rule 10: a room as people write it here, with `no`, `number` or `#`.
+    // Not in the plan's rule 10: a room as people write it here, with `no`, `number` or a mark.
     ['milk to room no 214', '214', { title: 'Milk' }],
     ['milk to room no. 214', '214', { title: 'Milk' }],
     ['milk to room no.214', '214', { title: 'Milk' }],
@@ -276,6 +276,16 @@ describe('rule 10, rooms', () => {
     ['milk to rm num 47', '47', { title: 'Milk' }],
     ['milk to room #214', '214', { title: 'Milk' }],
     ['milk from room no 214 for 20', '214', { title: 'Milk', listedPrice: 20 }],
+    ['milk to room: 214', '214', { title: 'Milk' }],
+    ['milk to my room (214)', '214', { title: 'Milk' }],
+    ['milk to room.214', '214', { title: 'Milk' }],
+    ['milk to Room No.-214', '214', { title: 'Milk' }],
+    ['milk to room-no-214', '214', { title: 'Milk' }],
+    ['milk from mess (room 214) for 20', '214', { title: 'Milk', listedPrice: 20 }],
+    // Not in the plan: the number of a room starts no price, so the price is the 20 and never the room.
+    ['milk to room 214 rs 20', '214', { title: 'Milk', listedPrice: 20 }],
+    ['milk to room no 214 rupees 20', '214', { title: 'Milk' }],
+    ['milk to rm 214rs', '214', { title: 'Milk' }],
   ];
 
   for (const [text, room, expected] of rooms) {
@@ -291,6 +301,10 @@ describe('rule 10, rooms', () => {
     ['book a room for meeting', { title: 'Book a room for meeting' }],
     ['milk from common room', { kind: 'FETCH', title: 'Milk', pickup: 'Common room' }],
     ['roommate needed', { title: 'Roommate needed' }],
+    ['roommate for 2 months', { title: 'Roommate for 2 months' }],
+    // A price after `room` is a price, not the number of the room.
+    ['tea to common room ₹20', { title: 'Tea to common room', listedPrice: 20 }],
+    ['tea to common room for rs 20', { title: 'Tea to common room', listedPrice: 20 }],
     // A marker ended this title, not a room, so `in` stays.
     ['come in by 9', { title: 'Come in', deadline: ist('2026-12-19', '21:00') }],
   ]);

@@ -54,12 +54,15 @@ const UNIT_MINUTES = new Map([
 const PLACE = /^[a-z]{1,4}-?\d{1,3}[a-z]?$/;
 const BORROW_WORDS = new Set(['borrow', 'lend', 'udhaar']);
 const TITLE_TAIL = new Set(['to', 'in', 'at', 'my', 'near']);
+// Rule 10 reads a word without the punctuation in it or around it, so `Room: (214)`, `room.214` and
+// `rm-12` are `room 214`, `room214` and `rm12`. The plan's rule names `room 214` and `rm-12` only.
+// The punctuation, and `no`, `num` or `number` before the number, are added here, because that is
+// how a room is written on a campus in India. A sign such as `₹` is no punctuation, so `room ₹20` holds a price.
+const PUNCTUATION = /\p{P}/gu;
 const ROOM_WORD = /^(?:room|rm)$/;
-const ROOM_IN_ONE_WORD = /^(?:room|rm)-?\d/;
-// The plan's rule 10 asks for a word that starts with a digit. `no 214`, `no. 214`, `no.214`,
-// `number 214` and `#214` are added here, because that is how a room is written on a campus in India.
-const ROOM_NUMBER = /^(?:(?:no|num|number)[.-]?)?#?\d/;
 const NUMBER_WORD = /^(?:no|num|number)$/;
+const ROOM_NUMBER = /^(?:no|num|number)?\p{Nd}/u;
+const ROOM_IN_ONE_WORD = /^(?:room|rm)(?:no|num|number)?\p{Nd}/u;
 
 /** Rule 1. */
 function toWords(text: string): Word[] {
@@ -152,14 +155,33 @@ function dropAreaAt(words: readonly Word[], i: number): Marker | undefined {
 }
 
 /**
+ * Rule 10. How many words the room that starts at word `i` takes, or 0 when none starts there:
+ * `room` or `rm` and then its number, or one word such as `room214` or `rm-12`.
+ * A room number is private, so it never reaches the title or the pickup.
+ */
+function roomAt(words: readonly Word[], i: number): 0 | 1 | 2 | 3 {
+  const bare = (k: number) => formAt(words, k).replace(PUNCTUATION, '');
+  if (ROOM_IN_ONE_WORD.test(bare(i))) return 1;
+  if (!ROOM_WORD.test(bare(i))) return 0;
+  if (ROOM_NUMBER.test(bare(i + 1))) return 2;
+  return NUMBER_WORD.test(bare(i + 1)) && ROOM_NUMBER.test(bare(i + 2)) ? 3 : 0;
+}
+
+/** True when word `i` belongs to a room that started at a word before it. */
+const insideRoom = (words: readonly Word[], i: number) => roomAt(words, i - 1) >= 2 || roomAt(words, i - 2) === 3;
+
+/**
  * Rule 2. The markers of the text, and the index of the first one's first word.
  * The marker that starts at a word is found from the last word to the first, because a plain price,
  * a time and a pickup each look at the marker after them. The words are then read from left to
  * right: take the marker that starts at a word, and go on after its last word.
+ *
+ * Not in the plan: no marker starts at the number of a room, so `room 214 rs 20` costs 20 and not 214.
  */
 function readMarkers(words: readonly Word[]): { markers: Marker[]; first: number } {
   const starts: Array<Marker | undefined> = [];
   for (let i = words.length - 1; i >= 0; i -= 1) {
+    if (insideRoom(words, i)) continue;
     starts[i] = priceAt(words, i, starts) ?? deadlineAt(words, i, starts) ?? pickupAt(words, i, starts) ?? dropAreaAt(words, i);
   }
 
@@ -224,21 +246,9 @@ function deadlineOf(due: Due | undefined, now: Date): string | undefined {
   return ahead >= 10 * MINUTE_MS && ahead <= DAY_MS ? new Date(at).toISOString() : undefined;
 }
 
-/**
- * Rule 10. A room at word `i`: `room` or `rm` and then its number, or one word such as `room214` or `rm-12`.
- * A room number is private, so it never reaches the title or the pickup.
- */
-function roomAt(words: readonly Word[], i: number): boolean {
-  const form = formAt(words, i);
-  if (ROOM_IN_ONE_WORD.test(form)) return true;
-  if (!ROOM_WORD.test(form)) return false;
-  const next = formAt(words, i + 1);
-  return ROOM_NUMBER.test(next) || (NUMBER_WORD.test(next) && ROOM_NUMBER.test(formAt(words, i + 2)));
-}
-
 /** Rules 5 and 10. The pickup of a `from` run, without a leading `the`. A run that holds a room is dropped whole. */
 function pickupOf(run: readonly Word[]): string | undefined {
-  if (run.some((_, i) => roomAt(run, i))) return undefined;
+  if (run.some((_, i) => roomAt(run, i) > 0)) return undefined;
   const pickup = phrase(formAt(run, 0) === 'the' ? run.slice(1) : run).replace(END_PUNCTUATION_AND_SPACE, '');
   return pickup.length >= 2 && pickup.length <= 60 ? pickup : undefined;
 }
@@ -248,7 +258,7 @@ function pickupOf(run: readonly Word[]): string | undefined {
  * earlier, and the title then loses `to`, `in`, `at`, `my` and `near` from its end, one at a time.
  */
 function titleOf(words: readonly Word[], firstMarker: number): string | undefined {
-  const room = words.findIndex((_, i) => i < firstMarker && roomAt(words, i));
+  const room = words.findIndex((_, i) => i < firstMarker && roomAt(words, i) > 0);
   let end = firstMarker;
   if (room !== -1) {
     end = room;

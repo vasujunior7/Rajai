@@ -3,7 +3,7 @@ import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHandler } from '../src/http';
-import { buildRoutes } from '../src/index';
+import { buildRoutes, CACHE_TIMEOUT_MS, OPEN_METEO_TIMEOUT_MS } from '../src/index';
 import {
   coldTip,
   conditionFromCode,
@@ -371,6 +371,30 @@ describe('openMeteoPort', () => {
     expect(reading).toEqual({ tempC: 11.8, weatherCode: 3, utcOffsetSeconds: 19800 });
     expect(['Clear', 'Cloudy', 'Fog', 'Rain', 'Snow', 'Thunderstorm']).toContain(conditionFromCode(reading.weatherCode));
     expect(conditionFromCode(reading.weatherCode)).toBe('Cloudy');
+  });
+});
+
+describe('the real handler', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('waits 2.9 s for Open-Meteo: a new connection (1.4 s), slow DNS (0.5 s) and one resent packet (1 s)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { fetch } = fetchStub(
+      () => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(RECORDED, { status: 200 })), 2900)),
+    );
+
+    const reading = openMeteoPort({ fetch, timeoutMs: OPEN_METEO_TIMEOUT_MS }).current(here());
+    await vi.advanceTimersByTimeAsync(2900);
+
+    await expect(reading).resolves.toEqual({ tempC: 11.8, weatherCode: 3, utcOffsetSeconds: 19800 });
+  });
+
+  it('ends its three waits inside the 10 s that the template gives the function, with a second to spare', () => {
+    const cacheReadOpenMeteoCacheWrite = CACHE_TIMEOUT_MS + OPEN_METEO_TIMEOUT_MS + CACHE_TIMEOUT_MS;
+
+    expect(cacheReadOpenMeteoCacheWrite).toBeLessThanOrEqual(10_000 - 1000);
   });
 });
 

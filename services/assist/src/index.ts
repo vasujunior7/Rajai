@@ -17,17 +17,22 @@ export function buildRoutes(deps: WeatherDeps, fallback?: Cell): Record<string, 
   };
 }
 
+// A cache miss opens a new connection to Open-Meteo, which from ap-southeast-2 is four round trips
+// of about 300 ms. The rest is room for slow DNS and one resent packet.
+export const OPEN_METEO_TIMEOUT_MS = 3500;
+export const CACHE_TIMEOUT_MS = 1000;
+
 export const handler = createHandler(
   buildRoutes(
     {
-      weather: openMeteoPort({ fetch: globalThis.fetch, timeoutMs: 2000 }),
+      weather: openMeteoPort({ fetch: globalThis.fetch, timeoutMs: OPEN_METEO_TIMEOUT_MS }),
       cache: dynamoCachePort({
         // The timer in getWeather is the limit that holds a request. Two attempts only keep a call
         // that lost its race from retrying for long.
         client: new DynamoDBClient({ maxAttempts: 2 }),
         tableName: process.env.TABLE_NAME ?? '',
       }),
-      cacheTimeoutMs: 1000,
+      cacheTimeoutMs: CACHE_TIMEOUT_MS,
     },
     defaultCell(process.env),
   ),

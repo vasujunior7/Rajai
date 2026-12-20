@@ -347,8 +347,8 @@ The API uses `nextActions` to authorise a request, and the web app uses it to de
 | `offer.move` and `offer.move_refused` | jobId, runnerId, move, round, reason |
 | `policy.blocked` | category |
 | `assist.model_call` | adapter, ms, outcome |
-| `weather.fetch` | cache (hit, miss or stale), place (query or default), ms, cacheError (get or put, only when a cache call failed), cacheErrorName |
-| `weather.upstream_error` | reason, upstreamStatus, ms |
+| `weather.fetch` | cache (hit, miss or stale), place (query or default), ms, upstreamMs (the Open-Meteo call alone, only on a miss), cacheError (get or put, only when a cache call failed), cacheErrorName |
+| `weather.upstream_error` | reason, upstreamStatus, upstreamMs, ms |
 
 Every line also carries `requestId` and `stage`. `actorId` is the Cognito `sub`. `stale` means that Open-Meteo failed and the route served a reading up to 3 hours old.
 

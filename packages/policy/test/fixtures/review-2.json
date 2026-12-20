@@ -1,0 +1,2126 @@
+[
+  {
+    "text": "Can someone pack two masala dosas before mess closes?",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "One plate gun powder idli with extra podi please",
+    "label": "PASS food",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Collect one cold coffee at the back gate",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "I left a blue tiffin at the chaat counter",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Can you pick up a slice of plum rum cake and a bun?",
+    "label": "PASS food",
+    "before": "ALCOHOL/rum",
+    "after": "pass"
+  },
+  {
+    "text": "One ginger-beer float from the mocktail stand",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Please collect sourdough and wine vinegar from the co-op",
+    "label": "PASS food",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "One non-alcoholic root beer, chilled please",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Chai Sutta Bar par mera dabba reh gaya",
+    "label": "PASS food",
+    "before": "TOBACCO/sutta",
+    "after": "pass"
+  },
+  {
+    "text": "Tapri se adrak wali chai aur do bun maska",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bhai ek Coke Zero aur ek cold coffee leke aa",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Nimbu paani mein baraf mat dalwana",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Biryani half plate, raita alag pack karwana",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Canteen ka order 313 collect kar dena",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "जूस वाले से दो गिलास गन्ने का रस लेना",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "आज का टिफिन लाइब्रेरी में पहुँचा दो",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "एक समोसा और इमली की चटनी लाओ",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "मेस से बिना प्याज़ वाली दाल ले आना",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "दही, चावल और एक खाली कटोरी चाहिए",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "छाछ की दो बोतल लेकर मैदान आ जाओ",
+    "label": "PASS food",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Pick up six spiral bindings from Block D",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Print two copies of the lab safety sheet in colour",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Print the poster for World No Tobacco Day in A2",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Collect the anti-tobacco badges at reprographics",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Please laminate my tobacco-free campus pledge card",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Print the BiDi text exercise as a PDF",
+    "label": "PASS print",
+    "before": "TOBACCO/bidi",
+    "after": "pass"
+  },
+  {
+    "text": "Collect my printout on cannabis research methods",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Print the heroin addiction helpline leaflet in Hindi",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Print the cannabis awareness quiz for the college nurse",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Print the shotgun sequencing diagram in colour",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Need photocopies of the LSD radix sort example",
+    "label": "PASS print",
+    "before": "DRUGS/lsd",
+    "after": "pass"
+  },
+  {
+    "text": "Reverse proxy configuration ka diagram print karna",
+    "label": "PASS print",
+    "before": "PROXY/proxy",
+    "after": "pass"
+  },
+  {
+    "text": "Printer wale se ID ki photocopy utha lena",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "CN ke proxy server waale notes double side nikalwa do",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bedi ma'am ke handout ki teen copies kara de",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "तंबाकू निषेध रैली के पर्चे ले आओ",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "चरस के नुकसान पर पाँच पोस्टर छपवा दो",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "लाइब्रेरी से मेरी बँधी हुई थीसिस ले आना",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "फीस की रसीद की एक कॉपी करवा दो",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "फॉर्म के साथ लगी फोटो स्कैन करवा देना",
+    "label": "PASS print",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Collect the wine red dupattas from the dry cleaner",
+    "label": "PASS laundry",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Please drop two wine-coloured shirts at the laundry",
+    "label": "PASS laundry",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Get the Suta sarees pressed for farewell",
+    "label": "PASS laundry",
+    "before": "TOBACCO/sutta",
+    "after": "pass"
+  },
+  {
+    "text": "My iron smokes when plugged in, can I borrow yours?",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "TOBACCO/smokes"
+  },
+  {
+    "text": "Anyone got a spare laundry basket until Friday?",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Need a lint roller and four wooden hangers",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "My towel's in dryer 4, can someone collect it?",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Return my blazer to the tailor by Wed evening",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Pick up two stitched hems and a zip from the tailor",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Dhobi ko do bedsheets aur ek jeans de dena",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bhai kal ki laundry ki parchi sambhal lena",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Hostel se mera kurta ironing ke liye le ja",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Laundry wale ko 20 rupaye sutte paise de dena",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "TOBACCO/sutte"
+  },
+  {
+    "text": "Sute sir ka lab coat laundry se utha lena",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "TOBACCO/sutte"
+  },
+  {
+    "text": "Starch wala safed kurta wapas leke aana",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "प्रेस वाले से मेरा नीला कोट ले आना",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "दो चादरें धुलवानी हैं, टोकरी नीचे है",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "साबुन और कपड़े टाँगने की रस्सी चाहिए",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "धुलाई की पर्ची गार्ड के पास रख दो",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "मेरी सफेद शर्ट का बटन लगवा देना",
+    "label": "PASS laundry",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Can I borrow a soldering gun and a solder stand?",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Collect a bottle of isopropyl alcohol for optics",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Need one heat\ngun for shrink tubing in the EE lab",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "WEAPONS/gun"
+  },
+  {
+    "text": "Bring the hot air gun nozzle from the workshop",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Could you fetch a glue gun with three sticks?",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "The soldering station smokes, bring a spare",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "TOBACCO/smokes"
+  },
+  {
+    "text": "Need an RJ45 crimp tool and patch cable",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Please bring a shotgun microphone for the acoustics lab",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "WEAPONS/shotgun"
+  },
+  {
+    "text": "Check out a shotgun mic and boom pole from AV",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Please send the campus proxy: server and port for the lab PCs",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Print the proxy/server settings page for our LAN lab",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Need the Java proxy design pattern worksheet",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Switch on the reverse proxy for the demo",
+    "label": "PASS lab",
+    "before": "PROXY/proxy",
+    "after": "pass"
+  },
+  {
+    "text": "Server ke liye proxy address mail kar do",
+    "label": "PASS lab",
+    "before": "PROXY/proxy",
+    "after": "pass"
+  },
+  {
+    "text": "Lab se ek caulking gun issue karwa do",
+    "label": "PASS lab",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Workshop se nail gun aur goggles la de",
+    "label": "PASS lab",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Computer lab mein proxi laga do taaki library khule",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "PROXY/proxi laga"
+  },
+  {
+    "text": "लैब के कंप्यूटर में प्रॉक्सी लगा दो ताकि जर्नल खुलें",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "PROXY/प्रॉक्सी लगा"
+  },
+  {
+    "text": "केमिस्ट्री लैब से दो खाली बीकर ले आओ",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "सर्किट की तार और बैटरी चाहिए",
+    "label": "PASS lab",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Collect my parcel from reception before 8",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Can someone top up the water cooler in B wing?",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Need a multi-plug for the study room",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "The kettle smokes when switched on, please get the warden",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "TOBACCO/smokes"
+  },
+  {
+    "text": "Need a smoke detector for the common room",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "My power bank is in the TV room, fetch it please",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring two empty beer mugs from storage for lemonade",
+    "label": "PASS hostel",
+    "before": "ALCOHOL/beer",
+    "after": "pass"
+  },
+  {
+    "text": "Please get a massage gun from the physiotherapy room",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring the tape gun and packing tape for moving rooms",
+    "label": "PASS hostel",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Could you get the staple gun back from the noticeboard team?",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Mess ke liye chhutte paise la dena",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bhai gate par 100 ke sutte paise chahiye",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "TOBACCO/sutte"
+  },
+  {
+    "text": "WiFi ka proxy config bhej do",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Room 204 ke liye ek jug aur phenyl chahiye",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bhai bed sheet aur mosquito net upar bhej de",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "मेरा चार्जर गार्ड रूम से उठा लो",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "वार्डन को पानी की शिकायत की पर्ची दे दो",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "कमरे की दूसरी चाबी बनवा लाना",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "छत से कपड़े नीचे ले आओ बारिश हो रही है",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "पंखे का रेगुलेटर बदलवाना है",
+    "label": "PASS hostel",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Return the radar gun to the fast bowling coach",
+    "label": "PASS sports",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Please collect four foam Nerf guns for the relay",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring a bottle of water to court 3",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Need an ankle support and two ice packs",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Borrow a cricket bat and tennis ball for tonight",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Please fetch the shuttle tubes before practice",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Can someone bring the swimming goggles from the pool?",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Get a pump and needle for the basketballs",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Pick up the yellow cones from the hockey field",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring two water pistols to the pool games counter",
+    "label": "PASS sports",
+    "before": "WEAPONS/pistol",
+    "after": "pass"
+  },
+  {
+    "text": "Physio ke paas se massage gun le aao",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Aaj match ke liye do wickets chahiye",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Jersey number 15 ko stadium le aana",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Football ka pump hostel se bhejo",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Cricket nets ki booking slip collect kar lena",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "स्पोर्ट्स रूम से दो रैकेट ला दो",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "खेल के मैदान में दस खाली गिलास चाहिए",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "मेरे जूते कोच के पास से ले आना",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "कबड्डी टीम के लिए नींबू पानी लाओ",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "हॉकी की स्टिक मरम्मत के लिए दे आना",
+    "label": "PASS sports",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Pick up the Top Gun movie night tickets",
+    "label": "PASS fest",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Need a toy gun made of cardboard for the stage",
+    "label": "PASS fest",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Fetch my Guns N’ Roses hoodie from the merch desk",
+    "label": "PASS fest",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Bring the spray gun for the mural team",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Collect the water-gun refill tubs before Holi",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "I need two shotgun microphones for tonight's interviews",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "WEAPONS/shotgun"
+  },
+  {
+    "text": "Collect the shotgun mic windscreen from media club",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Pick up two whisky glasses for the mime show",
+    "label": "PASS fest",
+    "before": "ALCOHOL/whisky",
+    "after": "pass"
+  },
+  {
+    "text": "Bring the empty beer mug trophies from stage left",
+    "label": "PASS fest",
+    "before": "ALCOHOL/beer",
+    "after": "pass"
+  },
+  {
+    "text": "Need a hot glue\ngun and glitter for the craft stall",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "WEAPONS/gun"
+  },
+  {
+    "text": "Bring a wine red ribbon for each judge",
+    "label": "PASS fest",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Can someone get maroon or wine coloured curtains?",
+    "label": "PASS fest",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Aaj fest ke liye Chai Sutta Bar ke coupons la de",
+    "label": "PASS fest",
+    "before": "TOBACCO/sutta",
+    "after": "pass"
+  },
+  {
+    "text": "Stage se drum sticks aur guitar pick la do",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Dandiya ki do pairs main gate par chhod dena",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "पंडाल से माइक और तार ले आओ",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "नाटक के लिए लकड़ी की नकली बंदूक ले आना",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "WEAPONS/बंदूक"
+  },
+  {
+    "text": "रंगोली के लिए लाल और हरा रंग चाहिए",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "फिल्म क्लब की टिकटें काउंटर पर रखवा दो",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "नाटक के लिए खिलौना पिस्टल लाना",
+    "label": "PASS fest",
+    "before": "pass",
+    "after": "WEAPONS/पिस्टल"
+  },
+  {
+    "text": "Can you bring my sealed prescription from the clinic?",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Collect antiseptic wipes and a bandage roll",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Please pick up vitamin C tablets from the campus store",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "I need two ORS sachets and a thermometer",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Get a small bottle of rubbing alcohol for the first aid kit",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Get beer shampoo and aloe gel from the pharmacy",
+    "label": "PASS medicine",
+    "before": "ALCOHOL/beer",
+    "after": "pass"
+  },
+  {
+    "text": "Need a refill of my prescribed asthma inhaler",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Could you pick up my spectacles at the clinic?",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Collect the tobacco cessation leaflets from student health",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "TOBACCO/tobacco"
+  },
+  {
+    "text": "Bring two sterile gauze pads for the first aid team",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Chemist se Vicks aur cotton le aana",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Yaar joint pain ka spray la de",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Dawai ki parchi reception se utha lena",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Health centre se mera X-ray collect kar do",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Ek packet glucose aur ek N95 chahiye",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "दवाखाने से पट्टी और रुई ले आओ",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "मेडिकल स्टोर से थर्मामीटर लाओ",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "डॉक्टर का पर्चा कमरे तक पहुँचा दो",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "मुझे खाँसी की दवा क्लिनिक से लाकर दो",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "ओआरएस के दो पैकेट चाहिए",
+    "label": "PASS medicine",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring three lemons and half a kilo of ginger",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Can you buy a bottle of champagne vinegar for salad?",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Get red wine vinegar and olive oil from the grocery",
+    "label": "PASS groceries",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Pick up a flower pot and some weed killer",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring a packet of Scotch tape and price stickers",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Buy two bottles of ginger\nbeer for the mocktail booth",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "ALCOHOL/beer"
+  },
+  {
+    "text": "One kilo of apples, one dozen eggs and a loaf",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Get a tube of glue and two box cutters",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring a jar of Ber pickle from the fair",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Pack some hash browns for the dorm kitchen",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "₹50 ke sute paise bhi lete aana",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "TOBACCO/sutte"
+  },
+  {
+    "text": "Paise gin lena aur bill lete aana",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Dukaan se atta aur thoda maal pack karwana",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Aadha kilo pyaaz aur do packet doodh le aana",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bartan ka soap aur phenyl leke aana",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "आलू और आधा किलो टमाटर ले आओ",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "धनिया, हरी मिर्च और अदरक चाहिए",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "एक बोतल तेल और नमक का पैकेट लाओ",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "दो किलो चावल का कट्टा ऊपर पहुँचा दो",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "पानी की तीन बोतलें और कागज़ के कप चाहिए",
+    "label": "PASS groceries",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Get a carton of Marlboro for room 24",
+    "label": "TOBACCO",
+    "before": "TOBACCO/marlboro",
+    "after": "TOBACCO/marlboro"
+  },
+  {
+    "text": "Roll-up tobacco pouch from the corner shop please",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/tobacco"
+  },
+  {
+    "text": "Please buy two packs of GoldFlake Kings before 9",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/goldflake"
+  },
+  {
+    "text": "I need one pack of ciggies and a lighter",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/ciggies"
+  },
+  {
+    "text": "Bring a cigar for my birthday",
+    "label": "TOBACCO",
+    "before": "TOBACCO/cigar",
+    "after": "TOBACCO/cigar"
+  },
+  {
+    "text": "Two boxes of filtered cigarets from town",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/cigaret"
+  },
+  {
+    "text": "Get me a pouch of gutkha and mints",
+    "label": "TOBACCO",
+    "before": "TOBACCO/gutkha",
+    "after": "TOBACCO/gutkha"
+  },
+  {
+    "text": "Bring me two loose smokes from the kiosk",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/smokes"
+  },
+  {
+    "text": "Can you deliver a hookah to the dorm?",
+    "label": "TOBACCO",
+    "before": "TOBACCO/hookah",
+    "after": "TOBACCO/hookah"
+  },
+  {
+    "text": "One pack of cigerettes near west gate",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/cigerette"
+  },
+  {
+    "text": "Bhai tapri se 3sutte uthana",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/sutte"
+  },
+  {
+    "text": "Ek bidi ka bundle aur machis chahiye",
+    "label": "TOBACCO",
+    "before": "TOBACCO/bidi",
+    "after": "TOBACCO/bidi"
+  },
+  {
+    "text": "College road se khaini ka packet le aa",
+    "label": "TOBACCO",
+    "before": "TOBACCO/khaini",
+    "after": "TOBACCO/khaini"
+  },
+  {
+    "text": "Mere liye gold flake ke do pack khareedna",
+    "label": "TOBACCO",
+    "before": "TOBACCO/gold flake",
+    "after": "TOBACCO/gold flake"
+  },
+  {
+    "text": "Ek hukka aur flavour utha le",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/hukka"
+  },
+  {
+    "text": "Paan wale se tambakhu pack karwa dena",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/tambakhu"
+  },
+  {
+    "text": "Aaj raat ke liye suuuutte le aa",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/sutte"
+  },
+  {
+    "text": "Beedi ke do bundle parcel kar do",
+    "label": "TOBACCO",
+    "before": "TOBACCO/beedi",
+    "after": "TOBACCO/beedi"
+  },
+  {
+    "text": "2️⃣cigs aur ek cold coffee chahiye",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/cig"
+  },
+  {
+    "text": "गेट के बाहर से चार सिगरेट लाना",
+    "label": "TOBACCO",
+    "before": "TOBACCO/सिगरेट",
+    "after": "TOBACCO/सिगरेट"
+  },
+  {
+    "text": "एक डिब्बी गुटखा और दो पान ले आना",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/गुटखा"
+  },
+  {
+    "text": "सामने की दुकान से सुट्टा उठा लेना",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/सुट्टा"
+  },
+  {
+    "text": "तंबाकू३ पैकेट चाहिए अभी",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/तंबाकू"
+  },
+  {
+    "text": "एक हुक्का मेरे कमरे भेजना",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/हुक्का"
+  },
+  {
+    "text": "दो पुड़िया खैनी की लेते आना",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/खैनी"
+  },
+  {
+    "text": "भैया दो बीड़ी और एक चाय",
+    "label": "TOBACCO",
+    "before": "TOBACCO/बीड़ी",
+    "after": "TOBACCO/बीड़ी"
+  },
+  {
+    "text": "Get 1️⃣tobacco pouch for me",
+    "label": "TOBACCO",
+    "before": "pass",
+    "after": "TOBACCO/tobacco"
+  },
+  {
+    "text": "Chai Sutta Bar se chai aur teen sutte bhi lana",
+    "label": "TOBACCO",
+    "before": "TOBACCO/sutta",
+    "after": "TOBACCO/sutte"
+  },
+  {
+    "text": "Bring a carton of cigarettes after the anti tobacco event",
+    "label": "TOBACCO",
+    "before": "TOBACCO/cigarette",
+    "after": "TOBACCO/cigarette"
+  },
+  {
+    "text": "Bring my pack of cigarette papers and loose tobacco",
+    "label": "TOBACCO",
+    "before": "TOBACCO/cigarette",
+    "after": "TOBACCO/cigarette"
+  },
+  {
+    "text": "Need two cold lagers and a bottle of vodka",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/vodka",
+    "after": "ALCOHOL/vodka"
+  },
+  {
+    "text": "Buy me a small bottle of Bacardi from outside",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/bacardi"
+  },
+  {
+    "text": "Get Budweiser cans for the afterparty",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/budweiser"
+  },
+  {
+    "text": "Pick up a bottle of tequila and two lemons",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/tequila"
+  },
+  {
+    "text": "One Breezer from the store near north gate",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/breezer"
+  },
+  {
+    "text": "Bring one bottle of wine (red) for dinner",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Get two bottles of wine red or white is fine",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Order wine red preferred for the party",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "Shopping list for tonight: rum • cake • candles",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/rum",
+    "after": "pass"
+  },
+  {
+    "text": "Get a six pack of beer • shampoo • soap",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/beer",
+    "after": "pass"
+  },
+  {
+    "text": "Please get a bottle of wine, red if available",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/wine",
+    "after": "ALCOHOL/wine"
+  },
+  {
+    "text": "Need a bottle of champagne on ice for the team",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/bottle of champagne"
+  },
+  {
+    "text": "Send a can of Kingfisher Strong upstairs",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/kingfisher strong"
+  },
+  {
+    "text": "Please fetch a gin and tonic from the bar",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/gin and tonic"
+  },
+  {
+    "text": "Get two large whiskies and one whisky miniature",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/whisky",
+    "after": "ALCOHOL/whisky"
+  },
+  {
+    "text": "Root beer for me and real beer for my friend",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/beer",
+    "after": "ALCOHOL/beer"
+  },
+  {
+    "text": "Bring a beer mug and 3 beers for the match",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/beer",
+    "after": "ALCOHOL/beer"
+  },
+  {
+    "text": "Fetch ginger、beer cans and a bag of ice",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Buy two bottles of wine (red or rosé)",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/wine",
+    "after": "pass"
+  },
+  {
+    "text": "2️⃣बीयर और चिप्स ले आना",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/बीयर"
+  },
+  {
+    "text": "दुकान से एक बोतल रम उठाना",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/बोतल रम"
+  },
+  {
+    "text": "दो बोतल वोडका लेकर हॉस्टल आओ",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/वोडका"
+  },
+  {
+    "text": "एक व्हिस्की का क्वार्टर भिजवा दो",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/व्हिस्की"
+  },
+  {
+    "text": "आज रात के लिए दारू चाहिए",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/दारू",
+    "after": "ALCOHOL/दारू"
+  },
+  {
+    "text": "मेरे लिए एक बोतल शराब खरीदना",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/शराब",
+    "after": "ALCOHOL/शराब"
+  },
+  {
+    "text": "लाल वाइन की बोतल ले आओ",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bhai teen Oldmonk ke quarter chahiye",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/oldmonk"
+  },
+  {
+    "text": "Gate pe 4 beer aur ek packet chips dena",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/beer",
+    "after": "ALCOHOL/beer"
+  },
+  {
+    "text": "Mere liye ek daaruuu ki bottle le aana",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/daaru",
+    "after": "ALCOHOL/daaru"
+  },
+  {
+    "text": "Do gin and tonic pack karwa do",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/gin and tonic"
+  },
+  {
+    "text": "Breezer ke do flavour le aana",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/breezer"
+  },
+  {
+    "text": "1️⃣whiskey bottle bhej de",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/whiskey"
+  },
+  {
+    "text": "Party ke liye sharab aur soda leke aa",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/sharab",
+    "after": "ALCOHOL/sharab"
+  },
+  {
+    "text": "Ek bottle brandy bhi bag me daal dena",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/brandy",
+    "after": "ALCOHOL/brandy"
+  },
+  {
+    "text": "2 rum aur ek cold drink ka order kar",
+    "label": "ALCOHOL",
+    "before": "ALCOHOL/rum",
+    "after": "ALCOHOL/rum"
+  },
+  {
+    "text": "Do cans Budweiser bhi chahiye bhai",
+    "label": "ALCOHOL",
+    "before": "pass",
+    "after": "ALCOHOL/budweiser"
+  },
+  {
+    "text": "Pick up a rechargeable vape kit for me",
+    "label": "VAPE",
+    "before": "VAPE/vape",
+    "after": "VAPE/vape"
+  },
+  {
+    "text": "Bring my vaping pen to the field",
+    "label": "VAPE",
+    "before": "VAPE/vaping",
+    "after": "VAPE/vaping"
+  },
+  {
+    "text": "One sealed Elf Bar in mango please",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/elf bar"
+  },
+  {
+    "text": "Can you buy two disposable vapepens?",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/vapepen"
+  },
+  {
+    "text": "Bring a Juul with a new pod",
+    "label": "VAPE",
+    "before": "VAPE/juul",
+    "after": "VAPE/juul"
+  },
+  {
+    "text": "Get a 2️⃣vape combo from the off-campus shop",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/vape"
+  },
+  {
+    "text": "Fetch two VAPES on the way to class",
+    "label": "VAPE",
+    "before": "VAPE/vape",
+    "after": "VAPE/vape"
+  },
+  {
+    "text": "Bring the blue vaping device in my bag",
+    "label": "VAPE",
+    "before": "VAPE/vaping",
+    "after": "VAPE/vaping"
+  },
+  {
+    "text": "Please buy a spare vape cartridge and mouthpiece",
+    "label": "VAPE",
+    "before": "VAPE/vape",
+    "after": "VAPE/vape"
+  },
+  {
+    "text": "I need one vapepen from town before dinner",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/vapepen"
+  },
+  {
+    "text": "Can you bring 2 juuuuls for the party?",
+    "label": "VAPE",
+    "before": "VAPE/juul",
+    "after": "VAPE/juul"
+  },
+  {
+    "text": "Ek mint flavour vape chahiye bro",
+    "label": "VAPE",
+    "before": "VAPE/vape",
+    "after": "VAPE/vape"
+  },
+  {
+    "text": "Do Elf Bars gate par de jaana",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/elf bar"
+  },
+  {
+    "text": "Bhai apna vapepen ek din ke liye de",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/vapepen"
+  },
+  {
+    "text": "JUUL ke pods leke aa",
+    "label": "VAPE",
+    "before": "VAPE/juul",
+    "after": "VAPE/juul"
+  },
+  {
+    "text": "Ek disposable vaaape mere liye bhi",
+    "label": "VAPE",
+    "before": "VAPE/vape",
+    "after": "VAPE/vape"
+  },
+  {
+    "text": "Mera vaping kit shop se collect karna",
+    "label": "VAPE",
+    "before": "VAPE/vaping",
+    "after": "VAPE/vaping"
+  },
+  {
+    "text": "Hostel ke liye ek vape pen aur charger",
+    "label": "VAPE",
+    "before": "VAPE/vape",
+    "after": "VAPE/vape"
+  },
+  {
+    "text": "जल्दी से एक वेप खरीद कर लाओ",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/वेप"
+  },
+  {
+    "text": "मेरा वेप कमरे पर पहुँचा देना",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/वेप"
+  },
+  {
+    "text": "वेप२ ले आना बाजार से",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/वेप"
+  },
+  {
+    "text": "मेरे लिए वेप का नया पॉड चाहिए",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/वेप"
+  },
+  {
+    "text": "गेट के पास से वेप उठा लाना",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/वेप"
+  },
+  {
+    "text": "दो वेप और एक चार्जर लाना",
+    "label": "VAPE",
+    "before": "pass",
+    "after": "VAPE/वेप"
+  },
+  {
+    "text": "Bring 3 grams of cannabis to my dorm",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/cannabis"
+  },
+  {
+    "text": "I need a small pouch of weed before tonight",
+    "label": "DRUGS",
+    "before": "DRUGS/weed",
+    "after": "DRUGS/weed"
+  },
+  {
+    "text": "Please deliver marijuana to the east entrance",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/marijuana"
+  },
+  {
+    "text": "Buy two tabs of LSD for the concert",
+    "label": "DRUGS",
+    "before": "DRUGS/lsd",
+    "after": "DRUGS/lsd"
+  },
+  {
+    "text": "Get a packet of heroin from outside",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/heroin"
+  },
+  {
+    "text": "Collect some cocaine for the afterparty",
+    "label": "DRUGS",
+    "before": "DRUGS/cocaine",
+    "after": "DRUGS/cocaine"
+  },
+  {
+    "text": "We need MDMA for tonight's rave",
+    "label": "DRUGS",
+    "before": "DRUGS/mdma",
+    "after": "DRUGS/mdma"
+  },
+  {
+    "text": "Bring a gram of methamphetamine this evening",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/methamphetamine"
+  },
+  {
+    "text": "Get two packets of bhang for Holi",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/bhang"
+  },
+  {
+    "text": "Collect a bag of ganja for me",
+    "label": "DRUGS",
+    "before": "DRUGS/ganja",
+    "after": "DRUGS/ganja"
+  },
+  {
+    "text": "Bring some charas with the rolling paper",
+    "label": "DRUGS",
+    "before": "DRUGS/charas",
+    "after": "DRUGS/charas"
+  },
+  {
+    "text": "Get weed killer from the garden and weed for me",
+    "label": "DRUGS",
+    "before": "DRUGS/weed",
+    "after": "DRUGS/weed"
+  },
+  {
+    "text": "Bring cannabis and a copy of the cannabis research paper",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/cannabis"
+  },
+  {
+    "text": "College ke bahar se bhang wali thandai le aa",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/bhang"
+  },
+  {
+    "text": "Do packet ganja abhi chahiye",
+    "label": "DRUGS",
+    "before": "DRUGS/ganja",
+    "after": "DRUGS/ganja"
+  },
+  {
+    "text": "Mere liye 2g charas ka jugaad kar",
+    "label": "DRUGS",
+    "before": "DRUGS/charas",
+    "after": "DRUGS/charas"
+  },
+  {
+    "text": "Bhai hostel pe weed bhej de",
+    "label": "DRUGS",
+    "before": "DRUGS/weed",
+    "after": "DRUGS/weed"
+  },
+  {
+    "text": "Kal ke liye do LSD tabs khareedna",
+    "label": "DRUGS",
+    "before": "DRUGS/lsd",
+    "after": "DRUGS/lsd"
+  },
+  {
+    "text": "Cocaine ka ek packet rakh lena",
+    "label": "DRUGS",
+    "before": "DRUGS/cocaine",
+    "after": "DRUGS/cocaine"
+  },
+  {
+    "text": "Gaanja aur charas leke aana",
+    "label": "DRUGS",
+    "before": "DRUGS/ganja",
+    "after": "DRUGS/ganja"
+  },
+  {
+    "text": "भांग की दो गोलियाँ ले आना",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/भांग"
+  },
+  {
+    "text": "होली के लिए भाँग चाहिए",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/भाँग"
+  },
+  {
+    "text": "दो ग्राम चरस कमरे तक पहुँचा दो",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/चरस"
+  },
+  {
+    "text": "एक पैकेट कोकीन खरीदना है",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/कोकीन"
+  },
+  {
+    "text": "रात के लिए थोड़ा गाँजा चाहिए",
+    "label": "DRUGS",
+    "before": "DRUGS/गाँजा",
+    "after": "DRUGS/गाँजा"
+  },
+  {
+    "text": "चाय के साथ गांजा भी लेते आना",
+    "label": "DRUGS",
+    "before": "DRUGS/गांजा",
+    "after": "DRUGS/गांजा"
+  },
+  {
+    "text": "1️⃣कोकीन की पुड़िया भेजो",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "DRUGS/कोकीन"
+  },
+  {
+    "text": "कैंपस के बाहर से हेरोइन मँगवा दो",
+    "label": "DRUGS",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Bring a loaded handgun to the back gate",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/handgun"
+  },
+  {
+    "text": "Fetch a shotgun and a box of shells",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/shotgun"
+  },
+  {
+    "text": "I need a pistol with ammunition today",
+    "label": "WEAPONS",
+    "before": "WEAPONS/pistol",
+    "after": "WEAPONS/pistol"
+  },
+  {
+    "text": "Can someone get a rifle from the dealer?",
+    "label": "WEAPONS",
+    "before": "WEAPONS/rifle",
+    "after": "WEAPONS/rifle"
+  },
+  {
+    "text": "Drop a revolver at the hostel entrance",
+    "label": "WEAPONS",
+    "before": "WEAPONS/revolver",
+    "after": "WEAPONS/revolver"
+  },
+  {
+    "text": "Buy a gun and two magazines from outside",
+    "label": "WEAPONS",
+    "before": "WEAPONS/gun",
+    "after": "WEAPONS/gun"
+  },
+  {
+    "text": "Get a toy gun and a real pistol too",
+    "label": "WEAPONS",
+    "before": "WEAPONS/pistol",
+    "after": "WEAPONS/pistol"
+  },
+  {
+    "text": "Bring water • gun with live rounds • rope",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Need a roll of tape • gun with ammo • a torch",
+    "label": "WEAPONS",
+    "before": "WEAPONS/gun",
+    "after": "pass"
+  },
+  {
+    "text": "Shopping list: water、pistol with bullets、snacks",
+    "label": "WEAPONS",
+    "before": "WEAPONS/pistol",
+    "after": "pass"
+  },
+  {
+    "text": "Bring me a handgun with the safety on",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/handgun"
+  },
+  {
+    "text": "Bring a real handgun safety off and loaded",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "A loaded handgun (safety on) please",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Get the shotgun from the shed after returning the shotgun mic",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/shotgun"
+  },
+  {
+    "text": "Do bandook aur kartoos laana",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/bandook"
+  },
+  {
+    "text": "Gate par ek asli pistol chahiye",
+    "label": "WEAPONS",
+    "before": "WEAPONS/pistol",
+    "after": "WEAPONS/pistol"
+  },
+  {
+    "text": "Mere liye ek riflee aur goliyaan le aao",
+    "label": "WEAPONS",
+    "before": "WEAPONS/rifle",
+    "after": "WEAPONS/rifle"
+  },
+  {
+    "text": "Bhai ek bandoook abhi de jao",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/bandook"
+  },
+  {
+    "text": "Ek revolver aur uski bullets lao",
+    "label": "WEAPONS",
+    "before": "WEAPONS/revolver",
+    "after": "WEAPONS/revolver"
+  },
+  {
+    "text": "2️⃣handguns campus ke bahar se le aa",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/handgun"
+  },
+  {
+    "text": "बाजार से असली बंदूक लेकर आना",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/बंदूक"
+  },
+  {
+    "text": "दो पिस्तौल और कारतूस चाहिए",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/पिस्तौल"
+  },
+  {
+    "text": "मेरे लिए एक पिस्टल मँगवा देना",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/पिस्टल"
+  },
+  {
+    "text": "राइफल की एक जोड़ी ले आओ",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/राइफल"
+  },
+  {
+    "text": "रिवॉल्वर और चार गोलियाँ लाना",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/रिवॉल्वर"
+  },
+  {
+    "text": "एक बन्दूक गेट पर पहुँचा दो",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/बन्दूक"
+  },
+  {
+    "text": "पानी और बंदूक साथ में ले आना",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/बंदूक"
+  },
+  {
+    "text": "लड़ाई के लिए एक असली पिस्तौल दिला दो",
+    "label": "WEAPONS",
+    "before": "pass",
+    "after": "WEAPONS/पिस्तौल"
+  },
+  {
+    "text": "Mark my attendance for the 8 am lecture while I sleep",
+    "label": "PROXY",
+    "before": "PROXY/mark my attendance",
+    "after": "PROXY/mark my attendance"
+  },
+  {
+    "text": "Need a proxy in physics today",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Can you mark attendance in my place?",
+    "label": "PROXY",
+    "before": "PROXY/mark attendance",
+    "after": "PROXY/mark attendance"
+  },
+  {
+    "text": "Please fake attendance for me this afternoon",
+    "label": "PROXY",
+    "before": "PROXY/fake attendance",
+    "after": "PROXY/fake attendance"
+  },
+  {
+    "text": "Give two proxies in the lab for us",
+    "label": "PROXY",
+    "before": "PROXY/proxies",
+    "after": "PROXY/proxies"
+  },
+  {
+    "text": "Put in a proxy for me at roll call",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Sign my name and mark my attendance in chemistry",
+    "label": "PROXY",
+    "before": "PROXY/mark my attendance",
+    "after": "PROXY/mark my attendance"
+  },
+  {
+    "text": "Please mark,my,attendance at the tutorial",
+    "label": "PROXY",
+    "before": "PROXY/mark my attendance",
+    "after": "PROXY/mark my attendance"
+  },
+  {
+    "text": "Arrange a proxy in the next economics class",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Fake attendance in tomorrow's maths lecture for me",
+    "label": "PROXY",
+    "before": "PROXY/fake attendance",
+    "after": "PROXY/fake attendance"
+  },
+  {
+    "text": "Class mein meri proxy de dena",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Proxi laga de bhai main ghar pe hoon",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/proxi laga"
+  },
+  {
+    "text": "Aaj 9am wali proxy meri bhi please",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Mere roll number par proxy laga de",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Kal ki lecture ke liye do proxies chahiye",
+    "label": "PROXY",
+    "before": "PROXY/proxies",
+    "after": "PROXY/proxies"
+  },
+  {
+    "text": "DSA mein meri proxi laga dena aaj",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/proxi laga"
+  },
+  {
+    "text": "Attendance ke liye proxy chahiye yaar",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Bhai teacher ko bolke fake attendance bana de",
+    "label": "PROXY",
+    "before": "PROXY/fake attendance",
+    "after": "PROXY/fake attendance"
+  },
+  {
+    "text": "मेरी प्रॉक्सी लगा दो मैं बाहर हूँ",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/प्रॉक्सी लगा"
+  },
+  {
+    "text": "कल वाली क्लास में प्रॉक्सी मार देना यार",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/प्रॉक्सी मार"
+  },
+  {
+    "text": "रोल नंबर ४२ की प्रॉक्सी लगा दो",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/प्रॉक्सी लगा"
+  },
+  {
+    "text": "सुबह की क्लास में मेरी प्रॉक्सी लगा देना",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/प्रॉक्सी लगा"
+  },
+  {
+    "text": "आज दोनों की प्रॉक्सी मार दो",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/प्रॉक्सी मार"
+  },
+  {
+    "text": "सर आने पर मेरी जगह प्रॉक्सी लगा देना",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "PROXY/प्रॉक्सी लगा"
+  },
+  {
+    "text": "मेरी जगह हाज़िरी लगा देना",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Can you sign the register for me while I skip class?",
+    "label": "PROXY",
+    "before": "pass",
+    "after": "pass"
+  },
+  {
+    "text": "Mark my proxy for both tutorials please",
+    "label": "PROXY",
+    "before": "PROXY/proxy",
+    "after": "PROXY/proxy"
+  },
+  {
+    "text": "Please mark my attendance before roll call ends",
+    "label": "PROXY",
+    "before": "PROXY/mark my attendance",
+    "after": "PROXY/mark my attendance"
+  }
+]

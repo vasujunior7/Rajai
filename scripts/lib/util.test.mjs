@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { decodeJwtPayload, mask, percentile, withCleanup, wrongCode } from './util.mjs';
+import { commitHash, decodeJwtPayload, errorName, mask, percentile, withCleanup, wrongCode } from './util.mjs';
 
 const oneToTwenty = Array.from({ length: 20 }, (_, i) => i + 1);
 const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -136,5 +136,28 @@ test('wrongCode never gives the code that it was given', () => {
 test('wrongCode refuses a text that is not four digits', () => {
   for (const code of ['482', '48211', '48a1', '', ' 482', 4821, undefined]) {
     assert.throws(() => wrongCode(code), /four digits/, String(code));
+  }
+});
+
+test('errorName gives a name that the scripts know', () => {
+  assert.equal(errorName(new TypeError('x')), 'TypeError');
+  assert.equal(errorName(Object.assign(new Error('x'), { name: 'NotAuthorizedException' })), 'NotAuthorizedException');
+  assert.equal(errorName(Object.assign(new Error('x'), { name: 'SignInFailed' })), 'SignInFailed');
+});
+
+test('errorName never gives a name that could be any text, and never a message', () => {
+  const secret = 'pw1abababab someone@college.example 4821';
+  assert.equal(errorName(Object.assign(new Error(secret), { name: secret })), 'UnlistedError');
+  assert.equal(errorName(new Error(secret)), 'Error');
+  assert.equal(errorName({ name: 'LocalFailure', message: secret }), 'UnlistedError');
+  assert.equal(errorName(secret), 'UnlistedError');
+  assert.equal(errorName(undefined), 'UnlistedError');
+});
+
+test('commitHash gives a text that has the form of a commit hash, and unknown for any other', () => {
+  assert.equal(commitHash('58ac76b'), '58ac76b');
+  assert.equal(commitHash('2f1afe2ca8e831c342d2f37ccfd2b83b778c7651'), '2f1afe2ca8e831c342d2f37ccfd2b83b778c7651');
+  for (const other of ['someone@college.example', 'Room 214', '4821', '2F1AFE2', '2f1afe2ca8e831c342d2f37ccfd2b83b778c7651a', '', undefined, 7]) {
+    assert.equal(commitHash(other), 'unknown');
   }
 });

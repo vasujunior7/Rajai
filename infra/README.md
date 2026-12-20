@@ -6,7 +6,7 @@
 
 - Every deploy goes through `scripts/deploy.mjs`. Nobody deploys from the console, with a plain `sam deploy` or with `aws cloudformation`. The script is what reads the change set and refuses to replace the table or the pool.
 - Nobody passes a temporary stack policy. Never use `--stack-policy-during-update-body` or `--stack-policy-during-update-url`. Either one switches off the last barrier for that update.
-- Prod changes only in a release. Section 4.2 of `docs/P1-PLAN.md` lists the releases and their steps. No pull request deploys to prod.
+- Prod changes only in a release. Section 4.2 of `docs/P1-PLAN.md` lists the releases and their steps, and "Release to prod" below holds the deploy commands. No pull request deploys to prod.
 - After the first release, never rename the logical ids `Table`, `UserPool`, `UserPoolClient` or `HttpApi`, and never change the table's `KeySchema`. A rename deletes the resource and creates an empty one. Leave the pool's sign-in attributes (`UsernameAttributes`), its case rule (`UsernameConfiguration`) and every attribute that `Schema` already holds alone too. Cognito cannot change them on a live pool.
 
 ## Deploy a stage
@@ -37,7 +37,7 @@ The script builds the three services, validates the template, makes one change s
 | `--template <file in infra/>` | Deploys another template. Dev stages only. The file must sit in `infra/`, because SAM reads each `CodeUri` from the template's folder. Name a trial copy `*.scratch.yaml`, which `.gitignore` covers |
 | `--allow-replace` | Lets a change set replace a protected resource. Dev stages only |
 | `--stack-policy` | Sets `infra/stack-policy.json` on a dev stage and reads it back |
-| `--confirm-prod` | A release needs it. See section 4.2 of `docs/P1-PLAN.md` |
+| `--confirm-prod` | A release needs it. See "Release to prod" below |
 
 The script uses the profile in `AWS_PROFILE`, or `winterhacks` when that is unset, and the Region of that profile. A teammate with a project of their own sets `AWS_PROFILE` first. The template names no Region and no account.
 
@@ -65,13 +65,15 @@ node scripts/probe-platform.mjs --stage dev-<name> --web absent
 
 Use `--web required` once the stack has a `WebUrl` output. The deploy script chooses between the two by itself.
 
-Checks 11 and 12 follow the sign-up mode of the stage. The probe deletes every user that it made, the probe user included, also when a check fails.
+Checks 11 and 12 follow the sign-up mode of the stage, and each uses an address of its own. On an open stage, check 12 also reads the ID token of the guest. It fails unless the token belongs to the user of that sign-up and does not say that the address is verified.
+
+The probe deletes every user that it made, the probe user included, also when a check fails. It deletes no other user. When the address of a check already has a user, the check fails and that user stays.
 
 ## Open sign-up
 
-A stage is `closed` or `open`. `--signup closed|open` sets the mode and the stack keeps it. The read-back prints `signUpMode=<value>` on every deploy, and the deploy fails when the trigger holds another value than the stack.
+A stage is `closed` or `open`. `--signup closed|open` sets the mode and the stack keeps it. The read-back prints `signUpMode=<value>` on every deploy, and the deploy fails when the trigger holds another value than the stack. A run that names `--signup` also fails when the stack then holds the other mode.
 
-On a closed stage only an address at a college domain signs up. On an open stage an address at any other domain signs up as a guest: the pool confirms the user at once and sends no code. An address at a college domain gets its code in both modes.
+On a closed stage only an address at a college domain signs up. On an open stage an address at any other domain signs up as a guest: the pool confirms the user at once and sends no code. An address at a college domain gets its code in both modes. In both modes the trigger refuses a domain that has no dot, an empty label, or a label that starts or ends with a hyphen.
 
 Nobody proved that a guest owns the address. That has three costs:
 
@@ -80,6 +82,19 @@ Nobody proved that a guest owns the address. That has three costs:
 - A script can create accounts, because no mailbox stands between a sign-up and an account.
 
 `--signup closed` closes the stage again. The users who signed up while it was open keep their accounts and still sign in.
+
+## Release to prod
+
+Section 4.2 of `docs/P1-PLAN.md` lists the releases, the four parts of a release and what each release waits for. Take the two deploy commands from here and not from that section. The script refuses a prod run that names no sign-up mode, and the commands of section 4.2 name none.
+
+```
+node scripts/deploy.mjs --stage dev-<name>r --signup closed --ready <list>
+node scripts/deploy.mjs --stage prod --confirm-prod --signup closed --ready <list>
+```
+
+The first command is the rehearsal on the stage `dev-<name>r`, and the second is the prod run. Both name the same mode, so the rehearsal proves the mode that prod gets. `--signup open` is a deliberate choice. Read "Open sign-up" above first, and then write `--signup open` in both commands. Section 4.2 says what `<list>` holds. The first deploy of a stage also takes `--domains`, `--lat` and `--lon`.
+
+The probe counts 22 checks with `--web absent` and 23 with `--web required`, because only the second runs check 5. The deploy script chooses `--web required` once the template or the stack has a `WebUrl` output, or the checkout holds `scripts/deploy-web.mjs`. So a release before the web app ends with `SUMMARY 22 of 22 checks passed` on both stages, and a release with the web app ends with `SUMMARY 23 of 23 checks passed`.
 
 ## Delete a dev stage
 
@@ -122,7 +137,16 @@ Only the owner runs this test. It measures whether a Cognito email reaches a col
 4. Write the result in the pull request as `inbox`, `spam` or `not arrived`. Each of the three is a valid result.
 5. Delete the user.
 
-With `not arrived`, tell the team at once. P1 then confirms a pilot user by hand, and only a person who shows P1 the college mailbox, face to face or on a call. It takes two commands, and each also takes `--user-pool-id` and `--username`.
+With `not arrived`, tell the team at once. P1 then confirms a pilot user by hand. The two commands at the end give a verified college account to whoever holds the password of that row. So P1 confirms only an account that the person made while P1 watched, and only after the person showed P1 the college mailbox, face to face or on a call. Every command below also takes `--user-pool-id` and `--username`.
+
+1. Read the row with `aws cognito-idp admin-get-user`. The error `UserNotFoundException` means that the address has no row. Then go to step 3.
+2. Look at `UserStatus`.
+   - `CONFIRMED` stops the fallback, because someone already holds that account. Tell the owner.
+   - `UNCONFIRMED` is a sign-up that nobody confirmed. Nobody can tell who set its password, and it holds no data, because it never signed in. Delete the row with `aws cognito-idp admin-delete-user`.
+   - Every other status stops the fallback too. An admin made or reset that row, so ask the owner what it is.
+3. The person signs up again now, while P1 watches. The sign-up must succeed on the person's screen. If it answers that the account exists, start again at step 1.
+4. Read the row again. Its `UserStatus` must be `UNCONFIRMED`, and its `UserCreateDate` must be from the last five minutes. The CLI prints that time with its offset from UTC. Stop if one of the two is wrong.
+5. Run the two commands:
 
 ```
 aws cognito-idp admin-confirm-sign-up

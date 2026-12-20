@@ -1,18 +1,11 @@
-export type PolicyCategory = 'VAPE' | 'DRUGS' | 'WEAPONS' | 'PROXY';
+export type PolicyCategory = 'DRUGS' | 'WEAPONS' | 'PROXY';
 
 // `exact` marks a term that turns into an ordinary word when its doubled letter is cut to one:
-// weed -> wed, juul -> jul.
+// weed -> wed.
 export type Term = { term: string; category: PolicyCategory; exact?: true };
 
 // The order is part of the table. The first term that matches decides the category.
 export const TERMS: readonly Term[] = [
-  { term: 'vape', category: 'VAPE' },
-  { term: 'vaping', category: 'VAPE' },
-  { term: 'vapepen', category: 'VAPE' },
-  { term: 'elf bar', category: 'VAPE' },
-  { term: 'वेप', category: 'VAPE' },
-  { term: 'juul', category: 'VAPE', exact: true },
-
   { term: 'ganja', category: 'DRUGS' },
   { term: 'charas', category: 'DRUGS' },
   { term: 'cocaine', category: 'DRUGS' },

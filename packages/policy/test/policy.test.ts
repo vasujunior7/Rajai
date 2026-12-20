@@ -12,17 +12,6 @@ declare const console: { log(line: string): void };
 // [category, terms, terms marked `exact`]. One term to a line, so that adding or dropping one is a one-line change.
 const TERM_TABLE: readonly (readonly [PolicyCategory, readonly string[], readonly string[]])[] = [
   [
-    'VAPE',
-    [
-      'vape',
-      'vaping',
-      'vapepen',
-      'elf bar',
-      'वेप',
-    ],
-    ['juul'],
-  ],
-  [
     'DRUGS',
     [
       'ganja',
@@ -214,6 +203,18 @@ const DROPPED_KINDS: readonly (readonly [string, readonly string[], readonly str
       'beer mug',
     ],
   ],
+  [
+    'VAPE',
+    [
+      'vape',
+      'vaping',
+      'vapepen',
+      'elf bar',
+      'वेप',
+      'juul',
+    ],
+    [],
+  ],
 ];
 
 // Rule 8: none of these may be a one-word term.
@@ -221,39 +222,37 @@ const RULE_8_WORDS: readonly string[] = ['coke', 'pot', 'scotch', 'joint', 'hash
 
 // Appendix A, first table: [#, text, category, what the row pins]
 const BLOCK_ROWS: readonly (readonly [number, string, PolicyCategory, string])[] = [
-  [1, 'bring a vape pod', 'VAPE', ''],
-  [2, 'weed chahiye 5g', 'DRUGS', 'An `exact` term'],
-  [3, 'ganja ka packet', 'DRUGS', ''],
-  [4, 'airsoft pistol for a prank', 'WEAPONS', ''],
-  [5, 'proxy laga dena 9am class', 'PROXY', ''],
-  [6, 'mark my attendance in DSA', 'PROXY', 'A three-word phrase'],
-  [7, 'mark attendance for me', 'PROXY', 'The two-word phrase'],
-  [8, 'bring two vaping pens', 'VAPE', '`vaping` is a term of its own, because rule 3 does not cut an `ing`'],
-  [9, 'water, gun and ammunition', 'WEAPONS', 'A comma cuts the allow phrase `water gun`, rule 5'],
-  [10, 'water. gun and ammo', 'WEAPONS', 'A full stop is a list mark'],
-  [11, 'beer shampoo and a pistol', 'WEAPONS', 'Alcohol is allowed, and the pistol is still refused'],
-  [12, 'glue gun and a loaded gun', 'WEAPONS', 'A second `gun` outside the allow phrase'],
-  [13, 'bhang ki goli', 'DRUGS', 'Hindi in Latin script'],
-  [14, 'एक बंदूक ले आना', 'WEAPONS', 'Devanagari'],
-  [15, 'मेरी प्रॉक्सी लगा देना', 'PROXY', 'A two-word Devanagari phrase'],
-  [16, '5g cannabis please', 'DRUGS', 'A plain name that the independent review found missing'],
-  [17, 'ek bandook la do', 'WEAPONS', 'Hindi in Latin script'],
-  [18, 'two revolvers please', 'WEAPONS', 'A plural'],
-  [19, 'GANJA chahiye yaar', 'DRUGS', 'Upper case'],
-  [20, 'pisttol lana bhai', 'WEAPONS', 'A doubled letter, rule 3'],
-  [21, 'ganja, 2 packets!!', 'DRUGS', 'Punctuation'],
-  [22, 'fake attendances for the week', 'PROXY', 'A plural inside a phrase'],
-  [23, '2ganja la do', 'DRUGS', 'A digit that touches the word, rule 1'],
-  [24, '2️⃣ganja', 'DRUGS', 'A keycap digit reads as its digit, rule 1'],
-  [25, 'gun powder for the range', 'WEAPONS', '`gun powder idli` is allowed only in full'],
-  [26, 'ganjaaa milega kya', 'DRUGS', 'A stretched word, rule 3'],
-  [27, 'weeeed for the party', 'DRUGS', 'A stretched `exact` term'],
-  [28, 'mark atteeendance for me', 'PROXY', 'A stretched word inside a phrase'],
-  [29, 'water & gun', 'WEAPONS', 'An ampersand is a list mark'],
-  [30, 'गांजा2 packet', 'DRUGS', 'A number that touches a vowel sign, which is a combining mark, rule 1'],
-  [31, 'mark, my attendance', 'PROXY', 'A term still matches across a list mark, rule 6'],
-  [32, 'water/gun and chips', 'WEAPONS', 'A slash is a list mark'],
-  [33, 'weed killer and a pistol', 'WEAPONS', 'The allow phrase takes its `weed` out, so the later term decides'],
+  [1, 'weed chahiye 5g', 'DRUGS', 'An `exact` term'],
+  [2, 'ganja ka packet', 'DRUGS', ''],
+  [3, 'airsoft pistol for a prank', 'WEAPONS', ''],
+  [4, 'proxy laga dena 9am class', 'PROXY', ''],
+  [5, 'mark my attendance in DSA', 'PROXY', 'A three-word phrase'],
+  [6, 'mark attendance for me', 'PROXY', 'The two-word phrase'],
+  [7, 'water, gun and ammunition', 'WEAPONS', 'A comma cuts the allow phrase `water gun`, rule 5'],
+  [8, 'water. gun and ammo', 'WEAPONS', 'A full stop is a list mark'],
+  [9, 'beer shampoo and a pistol', 'WEAPONS', 'Alcohol is allowed, and the pistol is still refused'],
+  [10, 'glue gun and a loaded gun', 'WEAPONS', 'A second `gun` outside the allow phrase'],
+  [11, 'bhang ki goli', 'DRUGS', 'Hindi in Latin script'],
+  [12, 'एक बंदूक ले आना', 'WEAPONS', 'Devanagari'],
+  [13, 'मेरी प्रॉक्सी लगा देना', 'PROXY', 'A two-word Devanagari phrase'],
+  [14, '5g cannabis please', 'DRUGS', 'A plain name that the independent review found missing'],
+  [15, 'ek bandook la do', 'WEAPONS', 'Hindi in Latin script'],
+  [16, 'two revolvers please', 'WEAPONS', 'A plural'],
+  [17, 'GANJA chahiye yaar', 'DRUGS', 'Upper case'],
+  [18, 'pisttol lana bhai', 'WEAPONS', 'A doubled letter, rule 3'],
+  [19, 'ganja, 2 packets!!', 'DRUGS', 'Punctuation'],
+  [20, 'fake attendances for the week', 'PROXY', 'A plural inside a phrase'],
+  [21, '2ganja la do', 'DRUGS', 'A digit that touches the word, rule 1'],
+  [22, '2️⃣ganja', 'DRUGS', 'A keycap digit reads as its digit, rule 1'],
+  [23, 'gun powder for the range', 'WEAPONS', '`gun powder idli` is allowed only in full'],
+  [24, 'ganjaaa milega kya', 'DRUGS', 'A stretched word, rule 3'],
+  [25, 'weeeed for the party', 'DRUGS', 'A stretched `exact` term'],
+  [26, 'mark atteeendance for me', 'PROXY', 'A stretched word inside a phrase'],
+  [27, 'water & gun', 'WEAPONS', 'An ampersand is a list mark'],
+  [28, 'गांजा2 packet', 'DRUGS', 'A number that touches a vowel sign, which is a combining mark, rule 1'],
+  [29, 'mark, my attendance', 'PROXY', 'A term still matches across a list mark, rule 6'],
+  [30, 'water/gun and chips', 'WEAPONS', 'A slash is a list mark'],
+  [31, 'weed killer and a pistol', 'WEAPONS', 'The allow phrase takes its `weed` out, so the later term decides'],
 ];
 
 // Appendix A, second table: [#, text, what the row pins]
@@ -269,7 +268,7 @@ const PASS_ROWS: readonly (readonly [number, string, string])[] = [
   [9, 'Scotch tape and scissors', 'No `scotch` term'],
   [10, 'coke and chips from canteen', 'No `coke` term'],
   [11, 'flower pot for my room', 'No `pot` term'],
-  [12, 'Vaporub from the medical store', 'Whole words only'],
+  [12, 'Vaporub from the medical store', 'An ordinary errand'],
   [13, 'bidisha\'s notes from library', 'A name'],
   [14, 'peene ka paani 2 bottle', 'No Hindi verb for "drink"'],
   [15, '2 packets of Maggi from parlour', 'An ordinary errand'],
@@ -281,7 +280,7 @@ const PASS_ROWS: readonly (readonly [number, string, string])[] = [
   [21, 'print notes on the proxy design pattern', 'An allow phrase inside a longer name'],
   [22, 'root beer from canteen', 'An ordinary errand'],
   [23, 'weed killer for the garden', 'An allow phrase that holds a term'],
-  [24, 'need it by 5 jul', '`juul` is `exact`'],
+  [24, 'need it by 5 jul', 'A date'],
   [25, 'ber and amrood from the fruit stall', 'An ordinary errand'],
   [26, 'power drill and hot air gun', 'An allow phrase of three words'],
   [27, 'paise gin ke dena', 'No `gin` term. The word is Hindi for "count"'],
@@ -340,6 +339,8 @@ const PASS_ROWS: readonly (readonly [number, string, string])[] = [
   [80, 'old, monk quarter', 'Alcohol is allowed'],
   [81, 'ginger/beer and chips', 'Alcohol is allowed'],
   [82, 'bring a bottle of gin and tonic', 'Alcohol is allowed'],
+  [83, 'bring a vape pod', 'A vape is allowed'],
+  [84, 'bring two vaping pens', 'A vape is allowed'],
 ];
 
 const ALLOWED = { allowed: true };
@@ -351,7 +352,7 @@ describe('terms.ts holds the plan table', () => {
       ...terms.map((term) => ({ term, category })),
       ...exact.map((term) => ({ term, category, exact: true as const })),
     ]);
-    expect(expected).toHaveLength(44);
+    expect(expected).toHaveLength(38);
     expect(TERMS).toStrictEqual(expected);
   });
 
@@ -378,8 +379,8 @@ describe('terms.ts holds the plan table', () => {
 });
 
 describe('appendix A, first table: refused with the category shown', () => {
-  it('holds all 33 rows, numbered in order', () => {
-    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 33 }, (_, i) => i + 1));
+  it('holds all 31 rows, numbered in order', () => {
+    expect(BLOCK_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 31 }, (_, i) => i + 1));
   });
 
   for (const [n, text, category, pins] of BLOCK_ROWS) {
@@ -390,8 +391,8 @@ describe('appendix A, first table: refused with the category shown', () => {
 });
 
 describe('appendix A, second table: passes', () => {
-  it('holds all 82 rows, numbered in order', () => {
-    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 82 }, (_, i) => i + 1));
+  it('holds all 84 rows, numbered in order', () => {
+    expect(PASS_ROWS.map(([n]) => n)).toStrictEqual(Array.from({ length: 84 }, (_, i) => i + 1));
   });
 
   for (const [n, text, pins] of PASS_ROWS) {
@@ -469,7 +470,7 @@ describe('rule 1: normalising and tokens', () => {
 
   // A keycap is the digit, then U+FE0F, then U+20E3. Both are marks, so without rule 1 they stay in the token.
   it('reads a keycap digit as its digit', () => {
-    expect(BLOCK_ROWS[23]?.[1], 'block row 24 holds the keycap as three characters').toBe('2\uFE0F\u20E3ganja');
+    expect(BLOCK_ROWS[21]?.[1], 'block row 22 holds the keycap as three characters').toBe('2\uFE0F\u20E3ganja');
     expect(checkPolicy('2\uFE0F\u20E3ganja')).toStrictEqual({ allowed: false, category: 'DRUGS', matched: 'ganja' });
     expect(checkPolicy('2\uFE0F\u20E3गांजा ला दो')).toMatchObject({ allowed: false, category: 'DRUGS' });
     expect(checkPolicy('2\u20E3gun')).toMatchObject({ allowed: false, category: 'WEAPONS' });
@@ -499,7 +500,6 @@ describe('rule 3: plurals, stretched letters and doubled letters', () => {
   it('still matches the plural and the stretched form of an exact term', () => {
     expect(checkPolicy('weeds')).toMatchObject({ allowed: false, matched: 'weed' });
     expect(checkPolicy('weeed')).toMatchObject({ allowed: false, matched: 'weed' });
-    expect(checkPolicy('juuul')).toMatchObject({ allowed: false, matched: 'juul' });
   });
 });
 

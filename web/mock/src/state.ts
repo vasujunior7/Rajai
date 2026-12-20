@@ -1,5 +1,4 @@
-import type { Job, Offer } from '@oddjobs/contracts';
-import type { Point } from './geo';
+import type { Job, Offer, Point } from '@oddjobs/contracts';
 
 /** Everything the mock remembers. One object, so a reset is one assignment. */
 export type State = {

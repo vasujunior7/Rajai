@@ -1,7 +1,6 @@
 // The two assist routes, with the answer shapes of services/assist and no model and no network.
-import { ParseInput, type JobDraft, type JobKind } from '@oddjobs/contracts';
+import { ParseInput, type JobDraft, type JobKind, type Point } from '@oddjobs/contracts';
 import { checkPolicy } from '@oddjobs/policy';
-import type { Point } from './geo';
 import { jsonBody, ok, Refusal, type Ctx, type Result } from './http';
 import { placeFromQuery, roundTo } from './place';
 

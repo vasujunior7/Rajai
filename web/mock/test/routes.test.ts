@@ -89,7 +89,7 @@ describe('POST /v1/jobs', () => {
 
   it('refuses one value of a place without the other', () => {
     const error = refused(sim.post('/v1/jobs', ASHA, sim.draft({ lat: 28.61 })), 400, 'VALIDATION_FAILED');
-    expect(error.fields).toEqual({ lon: 'Required' });
+    expect(Object.keys(error.fields ?? {})).toEqual(['lon']);
   });
 
   it('refuses a place outside its limits and a place that is not a number', () => {

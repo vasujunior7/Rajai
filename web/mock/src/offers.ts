@@ -107,14 +107,12 @@ export function accept(ctx: Ctx): Result {
   return ok({ job: viewJob(nextJob, ctx.caller.sub), offer: nextOffer });
 }
 
-function close(ctx: Ctx, by: Party, to: OfferStatus): Result {
+function close(ctx: Ctx, by: Party, action: 'decline' | 'withdraw', to: OfferStatus): Result {
   const { job, offer, party } = thread(ctx);
   if (party !== by) throw new Refusal('FORBIDDEN');
-  // Section 5.3 lets the poster decline any PENDING offer. `nextActions` lists `decline` only on the
-  // poster's turn, so the table decides here and not the function.
-  if (offer.status !== 'PENDING' || !isLive(ctx, job)) throw new Refusal('OFFER_CLOSED', { current: offerCurrent(offer) });
+  if (!may(ctx, job, offer, action)) throw new Refusal('OFFER_CLOSED', { current: offerCurrent(offer) });
   return ok({ offer: writeOffer(ctx, offer, { status: to }) });
 }
 
-export const decline = (ctx: Ctx) => close(ctx, 'POSTER', 'DECLINED');
-export const withdraw = (ctx: Ctx) => close(ctx, 'RUNNER', 'WITHDRAWN');
+export const decline = (ctx: Ctx) => close(ctx, 'POSTER', 'decline', 'DECLINED');
+export const withdraw = (ctx: Ctx) => close(ctx, 'RUNNER', 'withdraw', 'WITHDRAWN');

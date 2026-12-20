@@ -3,6 +3,8 @@ import {
   canMove,
   CreateJobInput,
   deadlineProblem,
+  distanceKm,
+  FEED_RADIUS_KM,
   HandoffInput,
   isExpired,
   MAX_WRONG_CODES,
@@ -14,9 +16,8 @@ import {
   type Offer,
 } from '@oddjobs/contracts';
 import { checkPolicy } from '@oddjobs/policy';
-import { distanceKm, FEED_RADIUS_KM } from './geo';
-import { created, fieldsOf, jsonBody, ok, param, parseBody, Refusal, type Ctx, type Result } from './http';
-import { placeFromBody, placeFromQuery, roundTo } from './place';
+import { created, ok, param, parseBody, Refusal, type Ctx, type Result } from './http';
+import { placeFromQuery, roundTo } from './place';
 import { handoffCodeFor, offerKey, ulid } from './state';
 
 /** How many open jobs one feed query reads, as one page of the index does. */
@@ -48,18 +49,10 @@ const sortKey = (job: Job) => `${job.createdAt}#${job.jobId}`;
 const newestFirst = (a: Job, b: Job) => (sortKey(a) < sortKey(b) ? 1 : -1);
 
 export function createJob(ctx: Ctx): Result {
-  const body = jsonBody(ctx);
-  const input = CreateJobInput.safeParse(body);
-  const place = placeFromBody(body);
-  const fields = {
-    ...(input.success ? {} : fieldsOf(input.error)),
-    ...(place.kind === 'invalid' ? place.fields : {}),
-  };
-  const late = input.success ? deadlineProblem(input.data.deadline, ctx.now) : undefined;
-  if (late !== undefined) fields.deadline = late;
-  if (!input.success || Object.keys(fields).length > 0) throw new Refusal('VALIDATION_FAILED', { fields });
+  const { kind, title, details, pickup, dropArea, dropExact, listedPrice, deadline, lat, lon } = parseBody(ctx, CreateJobInput);
+  const late = deadlineProblem(deadline, ctx.now);
+  if (late !== undefined) throw new Refusal('VALIDATION_FAILED', { fields: { deadline: late } });
 
-  const { kind, title, details, pickup, dropArea, dropExact, listedPrice, deadline } = input.data;
   // Each text on its own: a refused term must not form across two fields.
   for (const text of [title, details, pickup, dropArea, dropExact ?? '']) {
     const policy = checkPolicy(text);
@@ -91,10 +84,10 @@ export function createJob(ctx: Ctx): Result {
     updatedAt: at,
   };
   ctx.state.jobs.set(job.jobId, job);
-  if (place.kind === 'place') {
-    ctx.state.places.set(job.jobId, { lat: roundTo(place.place.lat, 2), lon: roundTo(place.place.lon, 2) });
-  }
-  ctx.events.push({ event: 'job.posted', jobId: job.jobId, kind, hasPlace: place.kind === 'place' });
+  // The schema lets `lat` and `lon` in only together.
+  const hasPlace = lat !== undefined && lon !== undefined;
+  if (hasPlace) ctx.state.places.set(job.jobId, { lat: roundTo(lat, 2), lon: roundTo(lon, 2) });
+  ctx.events.push({ event: 'job.posted', jobId: job.jobId, kind, hasPlace });
   return created({ job: viewJob(job, ctx.caller.sub) });
 }
 

@@ -1,6 +1,5 @@
-// A place is a `lat` and a `lon` that come together (docs/PLAN.md, section 5.1, "A place").
-import { z } from 'zod';
-import type { Point } from './geo';
+// The caller's place in a query: `lat` and `lon` as plain decimals that come together (docs/PLAN.md, section 5.4).
+import type { Point } from '@oddjobs/contracts';
 
 export type PlaceRead =
   | { kind: 'place'; place: Point }
@@ -29,21 +28,9 @@ function fromText(text: string | undefined, axis: 'lat' | 'lon'): number | 'abse
   return Math.abs(value) <= LIMITS[axis] ? value : 'bad';
 }
 
-function fromJson(value: unknown, axis: 'lat' | 'lon'): number | 'absent' | 'bad' {
-  if (value === undefined) return 'absent';
-  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= LIMITS[axis] ? value : 'bad';
-}
-
 /** The caller's place from the query of a GET, as plain decimals. */
 export function placeFromQuery(query: Readonly<Record<string, string>>): PlaceRead {
   return together(fromText(query.lat, 'lat'), fromText(query.lon, 'lon'));
-}
-
-/** The place of a job from the body of a post, as numbers. */
-export function placeFromBody(body: unknown): PlaceRead {
-  const read = z.record(z.string(), z.unknown()).safeParse(body);
-  if (!read.success) return { kind: 'absent' };
-  return together(fromJson(read.data.lat, 'lat'), fromJson(read.data.lon, 'lon'));
 }
 
 // Adding 0 turns -0 into 0.

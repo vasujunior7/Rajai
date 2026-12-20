@@ -1,6 +1,6 @@
 // Who is calling. The mock decodes the payload of the token and checks no signature.
+import { resolveBoard } from '@oddjobs/contracts';
 import { z } from 'zod';
-import { resolveBoard } from './geo';
 
 /** The one listed domain of the mock stage, and the smoke domain of section 5.8. */
 export const LISTED_DOMAINS: readonly string[] = ['campus.example'];

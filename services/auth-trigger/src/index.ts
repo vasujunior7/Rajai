@@ -3,19 +3,35 @@
 
 const DEFAULT_SMOKE_DOMAIN = 'smoke.oddjobs.test';
 
-// Cognito appends a full stop to the message, so this text has none.
-const REFUSAL = 'Use your college email address to sign up';
+// Cognito appends a full stop to the message, so these texts have none.
+const COLLEGE_ONLY = 'Use your college email address to sign up';
+const CANNOT_SIGN_UP = 'This email address cannot sign up here';
+
+const SIGN_UP_SOURCES = ['PreSignUp_SignUp', 'PreSignUp_AdminCreateUser'];
+
+// Tested before the domain is lower-cased. The Kelvin sign lower-cases to "k",
+// so a look-alike would otherwise match a listed domain.
+const ASCII_DOMAIN = /^[A-Za-z0-9.-]+$/;
+
+export type SignUpMode = 'closed' | 'open';
 
 export interface DomainConfig {
   domains: string[];
   smokeDomain: string;
+  // Closed unless it is exactly 'open'.
+  signUpMode?: SignUpMode;
 }
 
-// The parts of the Cognito event that the trigger reads. The event goes back
-// to Cognito unchanged, so every other key is kept.
+// `listed` gets Cognito's code email. `smoke` is a seeded user. `guest` is any
+// other address on an open stage.
+export type Decision = { verdict: 'refused'; message: string } | { verdict: 'listed' | 'smoke' | 'guest' };
+
+// The parts of the Cognito event that the trigger reads or sets. Every other
+// key goes back to Cognito as it came.
 export interface PreSignUpEvent {
   triggerSource?: string;
   request?: { userAttributes?: Record<string, string | undefined> };
+  response?: Record<string, unknown>;
   [key: string]: unknown;
 }
 
@@ -25,49 +41,68 @@ export interface TriggerContext {
 
 const normalise = (domain: string): string => domain.trim().toLowerCase();
 
-export function isAllowed(email: string, triggerSource: string, cfg: DomainConfig): boolean {
+const refused = (message: string): Decision => ({ verdict: 'refused', message });
+
+// The one verdict for a sign-up. The first rule that fits decides.
+export function decide(email: string, triggerSource: string, cfg: DomainConfig): Decision {
+  if (!SIGN_UP_SOURCES.includes(triggerSource)) return refused(CANNOT_SIGN_UP);
+
   // The domain is the text after the last "@". It is not trimmed, so an
-  // address with a space around it matches no domain.
+  // address with a space around it is malformed.
   const at = email.lastIndexOf('@');
-  if (at < 1 || at === email.length - 1) return false;
-  const domain = email.slice(at + 1).toLowerCase();
+  const written = email.slice(at + 1);
+  if (at < 1 || !ASCII_DOMAIN.test(written)) return refused(CANNOT_SIGN_UP);
+  const domain = written.toLowerCase();
 
   // The smoke domain belongs to the seeded users. It never signs up in public,
   // also when someone lists it among the allowed domains.
-  const smokeDomain = normalise(cfg.smokeDomain);
-  if (smokeDomain !== '' && domain === smokeDomain) {
-    return triggerSource === 'PreSignUp_AdminCreateUser';
+  if (domain === normalise(cfg.smokeDomain)) {
+    return triggerSource === 'PreSignUp_AdminCreateUser' ? { verdict: 'smoke' } : refused(CANNOT_SIGN_UP);
   }
 
-  return cfg.domains.some((listed) => {
-    const allowed = normalise(listed);
-    return allowed !== '' && allowed === domain;
-  });
+  if (cfg.domains.some((listed) => normalise(listed) === domain)) return { verdict: 'listed' };
+  return cfg.signUpMode === 'open' ? { verdict: 'guest' } : refused(COLLEGE_ONLY);
 }
 
-function readConfig(): DomainConfig {
+export function isAllowed(email: string, triggerSource: string, cfg: DomainConfig): boolean {
+  return decide(email, triggerSource, cfg).verdict !== 'refused';
+}
+
+function readConfig(): Required<DomainConfig> {
   return {
     domains: (process.env.ALLOWED_EMAIL_DOMAINS ?? '').split(',').map(normalise).filter((d) => d !== ''),
     smokeDomain: normalise(process.env.SMOKE_EMAIL_DOMAIN ?? '') || DEFAULT_SMOKE_DOMAIN,
+    signUpMode: process.env.SIGN_UP_MODE === 'open' ? 'open' : 'closed',
   };
 }
 
 export const handler = async (event: PreSignUpEvent, context: TriggerContext): Promise<PreSignUpEvent> => {
   const triggerSource = event.triggerSource ?? 'unknown';
   const email = event.request?.userAttributes?.email ?? '';
-  const domainAllowed = isAllowed(email, triggerSource, readConfig());
+  const cfg = readConfig();
+  const decision = decide(email, triggerSource, cfg);
 
-  // One line per event. It holds the verdict and never the address.
+  // One line per event. It holds the verdict and never the address or its domain.
   process.stdout.write(
     `${JSON.stringify({
       event: 'auth.presignup',
       triggerSource,
-      domainAllowed,
+      domainAllowed: decision.verdict !== 'refused',
+      verdict: decision.verdict,
+      signUpMode: cfg.signUpMode,
       requestId: context.awsRequestId ?? 'unknown',
       stage: process.env.STAGE ?? 'unknown',
     })}\n`,
   );
 
-  if (!domainAllowed) throw new Error(REFUSAL);
+  if (decision.verdict === 'refused') throw new Error(decision.message);
+
+  // A guest is confirmed at once and gets no code email. The pool's sender
+  // has a daily cap for the whole project, and an open stage asks no proof of
+  // the address. Nobody proved it, so autoVerifyEmail is never set. Cognito
+  // ignores both flags for a user whom an admin creates.
+  if (decision.verdict === 'guest' && triggerSource === 'PreSignUp_SignUp') {
+    event.response = { ...event.response, autoConfirmUser: true };
+  }
   return event;
 };

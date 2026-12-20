@@ -1,6 +1,6 @@
 # P1 status and asks for P2 and P3
 
-This file is the state of the repo at commit `d15e785` on Sunday 20 December at 07:00 IST. Every time below is IST on Sunday.
+This file is the state of the repo at commit `e6d07ee` on Sunday 20 December at 08:27 IST. Every time below is IST on Sunday.
 
 P1 owns lane A, the AWS platform, and the code of lane D, the policy package and the assist service. `docs/P1-PLAN.md` is P1's plan. Its section 3 lists every rule that binds lanes B and C. This file repeats only what is new or what blocks someone.
 
@@ -8,14 +8,14 @@ P1 owns lane A, the AWS platform, and the code of lane D, the policy package and
 
 | # | Who | Ask | By | Why |
 |---|---|---|---|---|
-| 1 | P2 | Open a pull request for the branch `lane-b/b1-contracts-skeleton`. It has one commit, pushed at 02:31, and no pull request. It is 5 commits behind `main`, so merge `main` into it first | Now | CP0 at 08:00 needs the contract on `main`. Release R1 cannot start before B1 is merged, and its latest start is 09:00. P3 needs the types for C1 |
+| 1 | P2 | Open a pull request for the branch `lane-b/b1-contracts-skeleton`. It has one commit, pushed at 02:31, and no pull request. It is 6 commits behind `main`, so merge `main` into it first | Now | CP0 was due at 08:00 and needs the contract on `main`. Release R1 cannot start before B1 is merged, and its latest start is 09:00. P3 needs the types for C1 |
 | 2 | P2 | In `readCaller`, answer 401 `UNAUTHENTICATED` when the claim `token_use` is not `id` | In the B1 pull request | The deploy script sends an access token to the API and fails the deploy when the API accepts it. Issue #11 has the details |
 | 3 | P3 | Send your GitHub login to the team chat | Now | The repo lists two collaborators at 04:32. You need push access for your first branch |
 | 4 | Repo owner | Add P3 as a collaborator | Now | Same reason |
 | 5 | P2 and P3 | Say yes or no to the contract change in this file. Pull request #10 holds its full text | When you read this | P2 builds the feed in B2, and P3 builds the sign-up page in C1 and the feed page in C2 |
 | 6 | P2 and P3 | Say yes or no to a freeze at 16:00. See "The clock" | When you read this | By the budgets, lane C cannot reach a freeze at 13:00 |
 | 7 | P2 and P3 | Say whether you have an AWS project of your own for a dev stage | Now | Nobody has tried an invitation to P1's project yet. P1 tries it for whoever has none |
-| 8 | Repo owner | Make the repo public. It is private at 07:00 | 08:00 | The event rules ask for a public repo. It is checkpoint CP0 |
+| 8 | Repo owner | Make the repo public. It is private at 08:27 | Now | The event rules ask for a public repo. It is checkpoint CP0 |
 | 9 | P2 and P3 | Say yes or no to row 18 of section 3 in `docs/P1-PLAN.md` | 09:00 | Release R1 waits for the answer. The row is explained below |
 
 **Row 18 in one paragraph.** The team plan says that no IAM statement pairs a write action with `Resource: "*"`. SAM's managed log policy does that for three log actions, and `DynamoDBCrudPolicy` allows more actions than the API uses, on the one table. Yes means the team accepts both. No means P1 writes three roles by hand before R1, which costs time on Sunday morning. P1 recommends yes.
@@ -27,16 +27,18 @@ P1 owns lane A, the AWS platform, and the code of lane D, the policy package and
 | #1 | CI on every pull request. It runs the lane guard and each package's `npm test`. A `lane-b/` branch may touch only `packages/contracts/` and `services/api/`. A `lane-c/` branch may touch only `web/` |
 | #4 | `docs/P1-PLAN.md`, and `docs/PLAN.md` brought in line with it |
 | #3 | The assist service. It builds to `dist/index.js`, answers the error shape of section 5.5, and answers 401 to an access token |
-| #6 and #8 | `GET /v1/assist/weather?lat=&lon=`, the weather at the caller's place, cached for 15 minutes. On P1's dev stage it answers 200 with a temperature (measured at 06:57) |
+| #6 and #8 | `GET /v1/assist/weather?lat=&lon=`, the weather at the caller's place, cached for 15 minutes. On P1's dev stage it answered 200 with a temperature at 07:02, and a second call a minute later came from the cache in 5 ms |
+| #14 | The weather route waits up to 3.5 seconds for Open-Meteo, up from 2. Its log line `weather.fetch` holds `upstreamMs`, the time of that call alone |
 
 ## What is open
 
 | Work | State |
 |---|---|
-| #5, `packages/policy` | `checkPolicy(text)` with the signature of section 5.7 of `docs/PLAN.md`. P1 has decided that the app refuses three kinds of job, which are drugs, weapons and proxy attendance. `category` is `DRUGS`, `WEAPONS` or `PROXY`. Two independent reviews ran, and the fix round for the three kinds is done. The table holds 38 terms. On the 354 texts of the second review, 6 of 270 ordinary posts are refused and 3 of 84 restricted posts pass. The third check waits for the reviewer, whose provider is out of quota until 08:34. P2 can code against the signature now |
-| #7, the stack | `infra/template.yaml`, `scripts/deploy.mjs` and the platform probe. It holds the open sign-up mode below. Two independent reviews asked for fixes, and both fix rounds are done. P1's dev stage passes 22 of 22 platform checks on a closed and on an open stage. The check of the second fix round waits for the same reviewer |
+| #5, `packages/policy` | `checkPolicy(text)` with the signature of section 5.7 of `docs/PLAN.md`. P1 has decided that the app refuses three kinds of job, which are drugs, weapons and proxy attendance. `category` is `DRUGS`, `WEAPONS` or `PROXY`. Two independent reviews ran, and the fix round for the three kinds is done. The table holds 38 terms. On the 354 texts of the second review, 6 of 270 ordinary posts are refused and 3 of 84 restricted posts pass. The third check starts at 08:36, when the reviewer's provider has quota again. P2 can code against the signature now |
+| #7, the stack | `infra/template.yaml`, `scripts/deploy.mjs` and the platform probe. It holds the open sign-up mode below. Two independent reviews asked for fixes, and both fix rounds are done. P1's dev stage passes 22 of 22 platform checks on a closed and on an open stage. The check of the second fix round starts at 08:36 with the same reviewer |
 | #10, the contract text | The contract change of this file, written into section 5 of `docs/PLAN.md`. It merges after a yes from P2 and from P3 |
-| In progress | Hosting (A3) and the seed and smoke scripts (A4). Each is a pull request on top of #7 and merges after it |
+| #12, hosting | The stack owns an Amplify app, and `scripts/deploy-web.mjs` builds `web/` and publishes it. P1's dev stage serves a placeholder page at its web address, and a path such as `/jobs/abc` gets `index.html` (measured after 08:19). It merges after #7. See "Hosting, for P3" |
+| #13, seed and smoke | `scripts/smoke.mjs` runs the ten steps of section 5.10 of `docs/PLAN.md` as eleven smoke users, and exits with the number of failed steps. Against today's stub API it prints `SUMMARY 2 of 10 passed`. `/health` and the 401 pass, and the eight steps that need real routes fail. It merges after #7. An independent review of its pass rules runs before release R3. See "The smoke run, for P2" |
 | Not started | The sentence box (D3b), which waits for B1. The sample jobs of the `open` board, which wait for a post route. Evidence for the video (A5) |
 
 No prod stack exists yet. Only P1 releases to prod, and no release has run.
@@ -99,8 +101,28 @@ The smoke users post no place, so the ten smoke steps do not change.
 - Call `GET /v1/assist/weather?lat=<lat>&lon=<lon>` with the same two-decimal values. The answer is 200 `{ tempC, condition, coldTip, at }`.
 - When the person gave no place, leave both values out. The route then uses the default place of the stage.
 - 400 `VALIDATION_FAILED` means that the stage has no default place, or that a value is bad. Hide the strip.
-- 503 `UPSTREAM_DOWN` means that Open-Meteo failed and no reading under 3 hours old exists. Show a fixed line.
+- 503 `UPSTREAM_DOWN` means that Open-Meteo failed and no reading under 3 hours old exists. Show a fixed line, such as "Weather is not available right now".
+- Ask for the weather in its own request, and do not hold the feed for it. In the handler, a cached answer took 5 and 8 ms. The first call in an area in 15 minutes took 1.2 to 2.1 seconds (5 calls on 20 December). The handler's worst case is 5.5 seconds, so give up after about 7 seconds and show the fixed line.
 - Show "Weather data by Open-Meteo.com" as a link to `https://open-meteo.com/` beside the strip.
+
+## Hosting, for P3
+
+Pull request #12 holds this. It merges after #7.
+
+- `web/` needs a `package.json` whose `npm run build` writes `web/dist`, with `index.html` at its top level.
+- The build gets four values: `VITE_API_URL`, `VITE_USER_POOL_ID`, `VITE_USER_POOL_CLIENT_ID` and `VITE_REGION`. Read them from `import.meta.env`, and write no address of a stack into a file.
+- A path with no file extension gets `index.html`, so a page such as `/jobs/abc` survives a reload. A script or an image that does not exist stays a 404.
+- The API takes browser calls from two origins only: the web address of the stage and `http://localhost:5173`. Run the dev server on port 5173. The API allows the methods GET and POST and the headers `authorization` and `content-type`.
+- `node scripts/deploy-web.mjs --stage dev-<name>` publishes the commit that you have checked out, merged or not. That puts a branch on a phone before its merge. Only P1 publishes to prod.
+
+## The smoke run, for P2
+
+Pull request #13 holds this. Release R3 goes ahead only when `node scripts/smoke.mjs` prints `SUMMARY 10 of 10 passed`. Its ten steps are section 5.10 of `docs/PLAN.md`, and it reads the statuses and error codes of sections 5.4 and 5.5 exactly. Two places are worth a look before B3:
+
+- Step 6. A runner who accepts the runner's own offer gets 409 `NOT_YOUR_TURN`.
+- Steps 9 and 10. A person who is neither the poster nor the assigned runner gets `offers` as an empty list. The field is there, and it is empty.
+
+The smoke users sign in with ID tokens and post on the board of the smoke domain, so a run puts no job on a real person's feed.
 
 ## The clock
 
@@ -116,7 +138,7 @@ These are the latest times that still reach a freeze at 13:00. They come from se
 
 The budgets in `docs/TEAM.md` add up to 7 hours for B2 to B5 and to 8 hours 30 minutes for C1 to C5. From a start at 07:00, B5 ends at 14:00 and C5 ends at 15:30, before any wait for a review or for CI. Both are after a freeze at 13:00. These numbers are sums of budgets. Nobody has measured them.
 
-**CP0 at 07:00.** One of its four parts is true. `/health` answers 200 and `/v1/jobs` answers 401 on P1's dev stage (measured at 06:57). The repo is private, B1 has no pull request, and the remote has no `lane-c/` branch.
+**CP0 at 08:27.** It was due at 08:00, and one of its four parts is true. `/health` answers 200 and `/v1/jobs` answers 401 on P1's dev stage (the smoke run of 07:18 passed both steps). The repo is private, B1 has no pull request, and the remote has no `lane-c/` branch. Release R1 needs B1 merged, the answers to row 18 and the review of #7. Its latest start of 09:00 holds only if all three arrive by then, and each hour of delay moves R1 by an hour.
 
 **P1 proposes a freeze at 16:00.** Every time in the table then moves by three hours, so R3 starts by 14:30. By the budgets C5 is then still an hour late for R3, so lane C needs a cut or a second pair of hands. Say in the team chat which screens come first. The form closes at midnight, and the team's own target is 20:00. A freeze at 16:00 leaves four hours for the video and the writeup.
 

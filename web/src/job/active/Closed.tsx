@@ -4,8 +4,16 @@ import { ButtonLink } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { CheckIcon } from '../../components/Icons';
 import { Price } from '../../components/Price';
+import { repostOf } from '../../post/check';
 import type { Role } from './screenLog';
 import { firstName, priceOf } from './words';
+
+/** For the poster of a closed job: the same errand in the post form, ready to check and post. */
+const postAgain = (job: Job) => (
+  <ButtonLink to="/post" state={{ repost: repostOf(job) }}>
+    Post again
+  </ButtonLink>
+);
 
 const toBoard = (
   <ButtonLink to="/" kind="secondary">
@@ -30,6 +38,7 @@ export function DoneView({ job, role }: { job: Job; role: Exclude<Role, 'other'>
       <p className="rj-done__job">{job.title}</p>
       <Price amount={price} size="large" />
       <p className="rj-done__pay">{price === 0 ? thanks : paid}</p>
+      {role === 'poster' && postAgain(job)}
       {toBoard}
     </div>
   );
@@ -46,5 +55,12 @@ export function CalmLine({ title, children }: { title: string; children?: string
 
 export function CancelledView({ job, role }: { job: Job; role: Role }) {
   const line = { poster: 'Nobody is coming for it now.', runner: `${firstName(job.posterName)} cancelled it. You don't need to go.`, other: undefined }[role];
+  if (role === 'poster') {
+    return (
+      <EmptyState title="This job was cancelled" action={<div className="rj-done__again">{postAgain(job)}{toBoard}</div>}>
+        {line}
+      </EmptyState>
+    );
+  }
   return <CalmLine title="This job was cancelled">{line}</CalmLine>;
 }

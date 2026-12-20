@@ -194,3 +194,10 @@
   font-weight: 600;
   text-wrap: balance;
 }
+
+/* "Post again" and "Back to the board" under a cancelled job, one above the other. */
+.rj-done__again {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}

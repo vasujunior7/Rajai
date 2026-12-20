@@ -9,6 +9,7 @@ import { Haggle } from './open/Haggle';
 import { JobFacts } from './open/JobFacts';
 import { openLog } from './open/log';
 import { PriceSheet } from './open/PriceSheet';
+import { ShareJob } from './open/ShareJob';
 import { isConflict, useMoves } from './open/useMoves';
 import { acceptLabel, askedHint, claimBody, claimTitle, counterLabel, lastCounterLine, listedHint, offerLabel } from './open/words';
 import type { JobPanelProps } from './panel';
@@ -191,6 +192,8 @@ export function OpenJob({ job, offers, refresh, say }: JobPanelProps) {
           </Button>
         </div>
       )}
+
+      {!expired && <ShareJob job={job} />}
 
       {!own && (
         <ConfirmSheet

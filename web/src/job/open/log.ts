@@ -6,7 +6,8 @@ import type { Action, ErrorCode } from '@oddjobs/contracts';
  */
 export type OpenLine =
   | { event: 'job.shown'; jobId: string; status: 'OPEN'; role: 'poster' | 'runner' }
-  | { event: 'job.move'; jobId: string; move: Action; outcome: 'ok' | 'refused' | 'failed'; status?: number; code?: ErrorCode; requestId?: string };
+  | { event: 'job.move'; jobId: string; move: Action; outcome: 'ok' | 'refused' | 'failed'; status?: number; code?: ErrorCode; requestId?: string }
+  | { event: 'job.shared'; jobId: string; via: 'sheet' | 'whatsapp' };
 
 export function openLog(line: OpenLine): void {
   console.info(JSON.stringify({ at: new Date().toISOString(), ...line }));

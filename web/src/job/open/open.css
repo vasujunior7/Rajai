@@ -155,3 +155,8 @@
 .rj-pricesheet .rj-sheet__actions {
   margin-top: var(--space-2);
 }
+
+/* Share sits after the job's own actions, as a quiet second step. */
+.rj-share {
+  margin-top: var(--space-2);
+}

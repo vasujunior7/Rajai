@@ -6,8 +6,8 @@ import { BLANK, FIELDS_OF, type FieldErrors, type PostValues } from './check';
  * The values of the form that posts a job. `fill` sets several fields at once,
  * and a field that changes loses what the API said about it.
  */
-export function usePostForm() {
-  const [values, setValues] = useState<PostValues>(BLANK);
+export function usePostForm(start: Partial<PostValues> = {}) {
+  const [values, setValues] = useState<PostValues>(() => ({ ...BLANK, ...start }));
   const [refused, refuse] = useState<FieldErrors>({});
 
   const fill = useCallback((patch: Partial<PostValues>) => {

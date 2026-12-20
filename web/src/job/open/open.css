@@ -1,0 +1,157 @@
+/*
+ * The page of an open job. Every value comes from tokens.css, and the shared
+ * pieces keep their classes from components.css.
+ */
+
+/* ---- The job, on one patch ---- */
+
+.rj-facts {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rj-facts__title {
+  font-size: var(--text-xl);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.rj-facts__way {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.rj-facts__way .rj-route {
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: 0;
+  font-size: var(--text-md);
+}
+
+.rj-facts__foot {
+  margin-top: 0;
+}
+
+.rj-facts__details {
+  padding-top: var(--space-3);
+  border-top: var(--stitch-width) dashed var(--stitch);
+  overflow-wrap: anywhere;
+}
+
+/* ---- One offer: its thread, its round and whose turn it is ---- */
+
+.rj-haggle {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rj-haggle + .rj-haggle {
+  padding-top: var(--space-5);
+  border-top: var(--stitch-width) dashed var(--stitch);
+}
+
+.rj-haggle__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.rj-haggle__title {
+  font-size: var(--text-lg);
+}
+
+/* Six knots on the stitch, one for each round. A tied knot is a round that was played. */
+.rj-rounds {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.rj-rounds__knots {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.rj-rounds__knot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border: var(--stitch-width) solid var(--haldi-400);
+  transform: rotate(45deg);
+}
+
+.rj-rounds__knot--tied {
+  background: var(--haldi-400);
+}
+
+.rj-haggle__turn {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+.rj-haggle__turn--closed {
+  color: var(--fg-muted);
+}
+
+/* ---- Buttons and quiet lines on the field ---- */
+
+.rj-open__actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rj-open__actions .rj-btn--quiet {
+  justify-self: center;
+}
+
+/* Cancelling is about the whole job, so a stitch keeps it apart from the answers to an offer. */
+.rj-haggle + .rj-open__leave {
+  padding-top: var(--space-4);
+  border-top: var(--stitch-width) dashed var(--stitch);
+}
+
+.rj-open__aside {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.rj-open__note {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--stitch-width) dashed var(--stitch);
+  border-radius: var(--radius-patch);
+  color: var(--fg-muted);
+}
+
+.rj-open__note--ended {
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+/* ---- The sheet that asks for a price ---- */
+
+.rj-pricesheet {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.rj-pricesheet__lead {
+  color: var(--fg-muted);
+}
+
+.rj-pricesheet .rj-sheet__actions {
+  margin-top: var(--space-2);
+}

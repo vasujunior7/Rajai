@@ -1,0 +1,91 @@
+/* "My jobs": three tabs on the field, and one patch for each job. Every value comes from tokens.css. */
+.rj-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.rj-tabs__tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: calc(var(--space-1) / 2) var(--space-2) 0;
+  border: var(--stitch-width) dashed var(--stitch-on-field);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--on-field-muted);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rj-tabs__tab[aria-selected='true'] {
+  border-color: var(--stitch-on-cotton);
+  background: var(--rui-50);
+  color: var(--ink);
+  box-shadow: var(--loft);
+}
+
+.rj-tabs__count {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A group that needs the person carries a knot beside its count. */
+.rj-tabs__tab--needs .rj-tabs__count::after {
+  content: '';
+  display: inline-block;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin-left: var(--space-1);
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.rj-minerow__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.rj-minerow__status {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.rj-minerow__status--done {
+  color: var(--patta-600);
+}
+
+.rj-minerow__status--over {
+  color: var(--ink-muted);
+}
+
+.rj-minerow__needs {
+  flex: none;
+  padding: var(--space-1) var(--space-2) calc(var(--space-1) / 2);
+  background: var(--neel-900);
+  color: var(--rui-50);
+  border-radius: var(--radius-tag);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.rj-minerow__hint {
+  margin-top: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

@@ -65,6 +65,16 @@
     min-block-size: 7rem;
   }
 
+  .rj-board-head:has(.rj-today) .rj-weather-slot {
+    grid-row-end: 4;
+  }
+
+  .rj-board-head .rj-today {
+    margin: 0;
+    text-align: start;
+    color: var(--on-field-muted);
+  }
+
   .rj-board-head .rj-weather-strip {
     min-block-size: inherit;
     align-content: center;

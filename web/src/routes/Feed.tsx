@@ -47,8 +47,8 @@ export function Component({ Weather, Today }: { Weather?: ComponentType<{ place:
         </h1>
         <PlaceAsk where={where} />
         {Weather !== undefined && <Weather key={weatherPlaceKey(where.place)} place={where.place} />}
+        {Today !== undefined && <Today />}
       </div>
-      {Today !== undefined && <Today />}
       {state.status === 'loading' && <Loading label="Loading jobs" />}
       {state.status === 'error' && <Banner onRetry={reload}>{errorSentence(state.error)}</Banner>}
       {stale && (

@@ -220,6 +220,7 @@ test('an API that follows the contract passes the ten steps', async () => {
   assert.equal(passed, STEPS);
   assert.deepEqual(lines.map((line) => line.slice(0, 7)), Array.from({ length: STEPS }, (_, i) => `PASS ${String(i + 1).padStart(2, '0')}`));
   assert.deepEqual(pauses, []);
+  assert.deepEqual(lines.filter((line) => line.includes('rereads=')), []);
 });
 
 test('each request goes out as the user and with the body that the contract names for it', async () => {
@@ -407,12 +408,12 @@ test('an error with a name that the script does not know is called by no name', 
 
 test('step 5 waits for a feed that lags, and gives up after five reads', async () => {
   const lagging = await run(fakeApi({ feedLagsReads: 2 }).call);
-  assert.match(lagging.line(5), /^PASS 05 .*after 3 feed reads/);
+  assert.match(lagging.line(5), /^PASS 05 .*after 3 feed reads.* rereads=2$/);
   assert.deepEqual(lagging.pauses, [500, 500]);
   assert.equal(lagging.passed, STEPS);
 
   const never = await run(fakeApi({ feedShowsNoJob: true }).call);
-  assert.match(never.line(5), /^FAIL 05 .*the job is in none of the 5 feed reads$/);
+  assert.match(never.line(5), /^FAIL 05 .*the job is in none of the 5 feed reads rereads=4$/);
   assert.deepEqual(never.pauses, [500, 500, 500, 500]);
   assert.deepEqual(failed(never.lines), [5]);
 });
@@ -439,22 +440,25 @@ test('step 5 stops after five pages of one read of the feed', async () => {
       : res;
   };
   const { line } = await run(endless);
-  assert.match(line(5), /^FAIL 05 .*the job is in none of the 25 feed reads$/);
+  assert.match(line(5), /^FAIL 05 .*the job is in none of the 25 feed reads rereads=4$/);
   assert.equal(api.sent.filter((entry) => entry === 'GET /v1/jobs?cursor=more as runner-01').length, 20);
 });
 
-test('a read of a job that lags its write once is read again, in steps 8, 9 and 10', async () => {
+test('a read of a job that lags its write once is read again, in steps 8 and 9', async () => {
   const { passed, pauses, lines } = await run(fakeApi({ detailReadsLag: 1 }).call);
   assert.deepEqual(failed(lines), []);
   assert.equal(passed, STEPS);
-  // The poster's read of the race job, of the assigned job and of the closed job.
+  // The poster's read of the race job in step 8, and of the assigned job and
+  // of the closed job in step 9.
   assert.deepEqual(pauses, [500, 500, 500]);
+  // A line that read again says how many times, and no other line does.
+  assert.deepEqual(lines.filter((line) => line.includes('rereads=')).map((line) => `${line.slice(5, 7)}${line.slice(line.lastIndexOf(' '))}`), ['08 rereads=1', '09 rereads=2']);
 });
 
 test('a read of a job that still lags after five reads fails its step', async () => {
   const { lines, line } = await run(fakeApi({ detailReadsLag: 5 }).call);
   assert.deepEqual(failed(lines), [8, 9, 10]);
-  assert.match(line(9), /^FAIL 09 .*the poster's read: job\.status is not "ASSIGNED"$/);
+  assert.match(line(9), /^FAIL 09 .*the poster's read: job\.status is not "ASSIGNED" rereads=4$/);
 });
 
 test('step 6 reads the job again when the read lags the offer', async () => {
@@ -467,9 +471,10 @@ test('step 6 reads the job again when the read lags the offer', async () => {
     lagged = true;
     return answer(200, { ...res.body, offers: [] });
   };
-  const { passed, pauses } = await run(lagging);
+  const { passed, pauses, line } = await run(lagging);
   assert.equal(passed, STEPS);
   assert.deepEqual(pauses, [500]);
+  assert.match(line(6), /^PASS 06 .* rereads=1$/);
 });
 
 test('a read that lags its write and shows a hidden key fails at once', async () => {
@@ -483,7 +488,9 @@ test('a read that lags its write and shows a hidden key fails at once', async ()
   };
   const { line } = await run(leaking);
   assert.match(line(9), /^FAIL 09 .*runner 2's read: the answer holds dropExact$/);
-  assert.match(line(10), /^FAIL 10 .*runner 2's read: the answer holds dropExact$/);
+  // Step 9 stopped at the leak, so the poster's read of step 10 waits for a
+  // close that never came.
+  assert.match(line(10), /^FAIL 10 .*runner 2's read: the answer holds dropExact rereads=4$/);
   // One read in step 9 and one in step 10, and no second try of either.
   assert.equal(api.sent.filter((entry) => entry === `GET ${job} as runner-02`).length, 2);
 });
@@ -523,7 +530,7 @@ test('step 10 reads the closed job again when a read lags the close', async () =
     return readsAfterCancel[reader] === lagAt[reader] ? assigned.get(reader) : res;
   };
   const { passed, pauses, line } = await run(lagging);
-  assert.match(line(10), /^PASS 10 /);
+  assert.match(line(10), /^PASS 10 .* rereads=2$/);
   assert.equal(passed, STEPS);
   assert.deepEqual(pauses, [500, 500]);
 });
@@ -544,7 +551,7 @@ test('step 9 reads the job again when a runner\'s read lags the accept', async (
     return stillOpen(res);
   };
   const { passed, pauses, line } = await run(lagging);
-  assert.match(line(9), /^PASS 09 /);
+  assert.match(line(9), /^PASS 09 .* rereads=2$/);
   assert.equal(passed, STEPS);
   assert.deepEqual(pauses, [500, 500]);
 });
@@ -562,7 +569,7 @@ test('step 8 reads the job again when a loser\'s read lags the claim', async () 
     return stillOpen(res);
   };
   const { passed, pauses, line } = await run(lagging);
-  assert.match(line(8), /^PASS 08 /);
+  assert.match(line(8), /^PASS 08 .* rereads=1$/);
   assert.equal(passed, STEPS);
   assert.deepEqual(pauses, [500]);
 });
@@ -634,5 +641,5 @@ test('step 7 is blocked when step 6 gave no offer', async () => {
   assert.match(line(7), /^FAIL 07 .*: blocked, step 6 gave no offer$/);
   // The job was never assigned, so the reads of step 9 and step 10 say so.
   assert.deepEqual(failed(lines), [6, 7, 9, 10]);
-  assert.match(line(9), /the poster's read: job\.status is not "ASSIGNED"$/);
+  assert.match(line(9), /the poster's read: job\.status is not "ASSIGNED" rereads=12$/);
 });

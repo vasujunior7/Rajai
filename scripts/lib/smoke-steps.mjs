@@ -76,12 +76,17 @@ export async function runSteps({ call, people, signInProblem, stage, print, paus
   const get = (as, route) => call(route, { as });
   const post = (as, route, body) => call(route, { as, method: 'POST', body });
 
+  // How many times the step that runs now has read again after a pause.
+  let rereads = 0;
   // Reads until `settled` says that no later read can change the verdict, and
   // returns every read.
   const readUntil = async (read, settled) => {
     const answers = [];
     for (let i = 0; i < READS; i += 1) {
-      if (i > 0) await pause(READ_GAP_MS);
+      if (i > 0) {
+        rereads += 1;
+        await pause(READ_GAP_MS);
+      }
       answers.push(await read());
       if (settled(answers.at(-1))) break;
     }
@@ -112,8 +117,10 @@ export async function runSteps({ call, people, signInProblem, stage, print, paus
   let passed = 0;
   // Runs one numbered step. `work` returns a verdict, which may carry a `note`
   // of ids and counts for the end of the line. A step that throws has failed,
-  // and the line names the kind of the error.
+  // and the line names the kind of the error. A step that waited for a write
+  // ends its line with how many times it read again.
   const step = async (number, name, work) => {
+    rereads = 0;
     let verdict;
     try {
       verdict = await work();
@@ -122,7 +129,8 @@ export async function runSteps({ call, people, signInProblem, stage, print, paus
     }
     if (verdict.ok) passed += 1;
     const note = verdict.note === undefined ? '' : ` ${verdict.note}`;
-    print(`${verdict.ok ? 'PASS' : 'FAIL'} ${String(number).padStart(2, '0')} ${name}: ${verdict.reason}${note}`);
+    const waited = rereads === 0 ? '' : ` rereads=${rereads}`;
+    print(`${verdict.ok ? 'PASS' : 'FAIL'} ${String(number).padStart(2, '0')} ${name}: ${verdict.reason}${note}${waited}`);
   };
   const blocked = (why) => ({ ok: false, reason: `blocked, ${why}` });
   const noPeople = people === undefined ? signInProblem : peopleProblem(people);

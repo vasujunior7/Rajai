@@ -14,7 +14,7 @@ export function Component() {
   const { state, reload } = useLoad(() => api.listMine(), [api], { pollMs: POLL_MS });
 
   return (
-    <Screen title="My jobs">
+    <Screen wide title="My jobs">
       {state.status === 'loading' && <Loading label="Loading your jobs" />}
       {state.status === 'error' && <Banner onRetry={reload}>{errorSentence(state.error)}</Banner>}
       {state.status === 'ready' && <Groups mine={state.data} />}

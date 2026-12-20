@@ -1,14 +1,14 @@
-import { Outlet } from 'react-router';
+import { Outlet, ScrollRestoration } from 'react-router';
 
 import { Loading } from './Loading';
 import { TabBar } from './TabBar';
 
-/** What every signed-in route shares: the phone-wide column and the tab bar. */
 export function Shell() {
   return (
-    <div className="rj-app">
+    <div className="rj-app rj-shell">
       <Outlet />
       <TabBar />
+      <ScrollRestoration />
     </div>
   );
 }

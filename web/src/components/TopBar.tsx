@@ -18,18 +18,17 @@ interface Props {
 export function TopBar({ title, back }: Props) {
   return (
     <header className={back ? 'rj-topbar rj-topbar--back' : 'rj-topbar'}>
-      {back && (
-        <Link to={back} className="rj-iconbtn" aria-label="Back">
-          <BackIcon />
-        </Link>
-      )}
-      {title ? (
-        <h1 className="rj-topbar__title">{title}</h1>
-      ) : (
+      <div className="rj-topbar__identity">
         <Link to="/" className="rj-topbar__brand" aria-label="Rajai, the board">
           <Wordmark />
         </Link>
-      )}
+        {back && (
+          <Link to={back} className="rj-iconbtn" aria-label="Back">
+            <BackIcon />
+          </Link>
+        )}
+        {title && <h1 className="rj-topbar__title">{title}</h1>}
+      </div>
       <LangSwitch />
       <Account />
     </header>

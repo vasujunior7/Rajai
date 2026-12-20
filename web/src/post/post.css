@@ -121,3 +121,39 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
+
+@media (min-width: 48em) {
+  .rj-main .rj-sentence {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: var(--space-4);
+  }
+
+  .rj-sentence__feedback {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 74em) {
+  .rj-main:has(> .rj-post) {
+    width: min(var(--board-width), 86rem);
+    gap: var(--board-gap);
+  }
+
+  .rj-post {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--board-gap);
+  }
+
+  .rj-post__patch {
+    align-content: start;
+  }
+
+  .rj-post > .rj-banner {
+    grid-column: 1 / -1;
+  }
+
+  .rj-post > .rj-btn {
+    grid-column: -2 / -1;
+  }
+}

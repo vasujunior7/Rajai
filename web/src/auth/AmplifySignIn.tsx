@@ -62,6 +62,7 @@ export default function AmplifySignIn() {
         <header className="rj-signin__head">
           <Wordmark size="large" />
           <p className="rj-signin__tagline">Stay in your quilt. Someone is already going that way.</p>
+          <p className="rj-signin__intro">Post a campus errand or earn a few rupees on a trip you’re already making.</p>
         </header>
         <Authenticator loginMechanisms={['email']} signUpAttributes={['name']} formFields={formFields} components={components} />
       </main>

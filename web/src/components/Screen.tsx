@@ -7,15 +7,15 @@ interface Props {
   title?: string;
   /** Where the back arrow goes, on a screen that was opened from another. */
   back?: string;
+  wide?: boolean;
   children: ReactNode;
 }
 
-/** The layout of one route: the top bar and the body. The tab bar comes from the shell. */
-export function Screen({ title, back, children }: Props) {
+export function Screen({ title, back, wide, children }: Props) {
   return (
     <>
       <TopBar title={title} back={back} />
-      <main className="rj-main">{children}</main>
+      <main className={wide ? 'rj-main rj-main--wide' : 'rj-main'}>{children}</main>
     </>
   );
 }

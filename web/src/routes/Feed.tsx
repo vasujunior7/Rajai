@@ -34,19 +34,21 @@ export function Component({ Weather, Today }: { Weather?: ComponentType<{ place:
   const w = useWords();
 
   return (
-    <Screen>
-      <h1 className="rj-heading">
-        {w.openJobs}
-        {jobs.length > 0 && (
-          <span className="rj-heading__count">
-            {jobs.length}
-            {hasMore && '+'} {w.onBoard}
-          </span>
-        )}
-      </h1>
-      <PlaceAsk where={where} />
-      {Weather !== undefined && <Weather key={weatherPlaceKey(where.place)} place={where.place} />}
-      {Today !== undefined && <Today />}
+    <Screen wide>
+      <div className="rj-board-head">
+        <h1 className="rj-heading">
+          {w.openJobs}
+          {jobs.length > 0 && (
+            <span className="rj-heading__count">
+              {jobs.length}
+              {hasMore && '+'} {w.onBoard}
+            </span>
+          )}
+        </h1>
+        <PlaceAsk where={where} />
+        {Weather !== undefined && <Weather key={weatherPlaceKey(where.place)} place={where.place} />}
+        {Today !== undefined && <Today />}
+      </div>
       {state.status === 'loading' && <Loading label="Loading jobs" />}
       {state.status === 'error' && <Banner onRetry={reload}>{errorSentence(state.error)}</Banner>}
       {stale && (

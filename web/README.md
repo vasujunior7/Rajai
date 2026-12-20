@@ -16,8 +16,8 @@ A rajai is a quilt, and the quilts of Jaipur are block-printed cotton held by a 
 - **Colour.** Indigo `neel` (950 tab bar, 900 ink, 700 field), cotton `rui` (50 patch), turmeric `haldi` (400), madder
   red `majith` (600) for what went wrong, leaf green `patta` (600) for done. Every pair of text and surface is tested
   for WCAG AA in `test/contrast.test.ts`.
-- **Space.** Steps of 4 px: 4, 8, 12, 16, 24, 32, 48. The gutter is 16 px. The app is one column, 430 px at most, centred
-  on the printed field on a wide screen. A touch target is 44 px or more, a control is 48 px.
+- **Space.** Phones use one column with 16 px gutters and bottom navigation. From 768 px, navigation moves to the top
+  and the centred board fits two to four columns of jobs. A touch target is 44 px or more, a control is 48 px.
 - **A card** is a patch: cotton, a 14 px corner, a stitch 6 px inside the edge, and a hard 3 px edge below it in the
   deepest indigo, which is the thickness of the cloth. Title left, price tag right and a little askew, then the way
   from pickup to drop as two dots joined by a dotted line.
@@ -38,7 +38,7 @@ npm ci
 npm run dev:mock   # the app on http://localhost:5173, signed in through the mock server (npm start in web/mock)
 npm run dev        # the app against a real pool: put the four VITE_ values of section 5.8 in .env.local
 npm test           # type-check, then the unit tests, one of which builds the app
-npm run e2e        # a real browser at 390 x 844 on mocks; screenshots go to SHOTS_DIR or e2e/shots
+npm run e2e        # Chromium on mocks at phone, tablet and desktop widths. Screenshots go to SHOTS_DIR or e2e/shots
 npm run build      # what scripts/deploy-web.mjs runs
 ```
 

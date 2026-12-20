@@ -7,6 +7,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scroll-padding-block: calc(var(--bar) + var(--space-6));
 }
 
 body {
@@ -78,19 +79,23 @@ a {
   border: 0;
 }
 
-/* The app is one phone-wide column, centred on the printed field. */
 .rj-app {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: var(--column);
   min-height: 100dvh;
   margin-inline: auto;
   background: var(--neel-700) var(--buti);
 }
 
-@media (min-width: 480px) {
+@media (width < 48em) {
+  .rj-app {
+    max-width: var(--column);
+  }
+}
+
+@media (480px <= width < 48em) {
   .rj-app {
     box-shadow:
       -1px 0 0 var(--neel-600),

@@ -177,6 +177,8 @@ test('a control reached by keyboard shows where the focus is', async ({ page }) 
     const style = getComputedStyle(document.activeElement!);
     return { tag: document.activeElement!.tagName, style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
   });
-  expect(ring).toEqual({ tag: 'A', style: 'solid', width: 3 });
+  // The third stop is the board's "Use my place" button.
+  expect(ring).toEqual({ tag: 'BUTTON', style: 'solid', width: 3 });
+  await expect(page.locator(':focus')).toHaveText(/my place/i);
   await shot(page, 'feed-focus');
 });

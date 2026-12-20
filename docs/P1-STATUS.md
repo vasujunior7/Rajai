@@ -1,6 +1,6 @@
 # P1 status and asks for P2 and P3
 
-This file is the state of the repo at commit `d15e785` on Sunday 20 December at 05:18 IST. Every time below is IST on Sunday.
+This file is the state of the repo at commit `d15e785` on Sunday 20 December at 05:41 IST. Every time below is IST on Sunday.
 
 P1 owns lane A, the AWS platform, and the code of lane D, the policy package and the assist service. `docs/P1-PLAN.md` is P1's plan. Its section 3 lists every rule that binds lanes B and C. This file repeats only what is new or what blocks someone.
 
@@ -33,12 +33,14 @@ P1 owns lane A, the AWS platform, and the code of lane D, the policy package and
 
 | Work | State |
 |---|---|
-| #5, `packages/policy` | `checkPolicy(text)` with the signature of section 5.7 of `docs/PLAN.md`. Two independent reviews ran. The second asks for four more fixes to the word list. They wait until P1 has decided which kinds of job the app refuses. P2 can code against the signature now |
+| #5, `packages/policy` | `checkPolicy(text)` with the signature of section 5.7 of `docs/PLAN.md`. P1 has decided that the app refuses three kinds of job, which are drugs, weapons and proxy attendance. `category` is `DRUGS`, `WEAPONS` or `PROXY`. Two independent reviews ran. A fix round for the three kinds is running, and a third check follows. P2 can code against the signature now |
 | #7, the stack | `infra/template.yaml`, `scripts/deploy.mjs` and the platform probe. Its tests pass in CI, and P1's dev stage passed 20 of 20 platform checks. An independent review asked for fixes. P1 is making them, together with the open sign-up mode below |
 | #10, the contract text | The contract change of this file, written into section 5 of `docs/PLAN.md`. It merges after a yes from P2 and from P3 |
 | Not started | Seed and smoke scripts (A4), hosting (A3), the sentence box (D3b), evidence for the video (A5) |
 
 No prod stack exists yet. Only P1 releases to prod, and no release has run.
+
+**Refused jobs changed.** The app now allows tobacco, alcohol and vape jobs. P3, a page that lists what the app refuses names only drugs, weapons and proxy attendance. Smoke step 4 and the refusal scene of the demo use a proxy request, "mark my attendance in the 9 am class". Pull request #10 has the text.
 
 ## Contract change: anyone can sign up, and the feed shows jobs near you
 
